@@ -238,10 +238,11 @@ test('игра: демонстрационная цель у компьютер�
   // Рядом со столом в кабинете (стол: клетки 4–5, ряд 2).
   game.player.placeAtTile(SCENE_ID.OFFICE, 4, 3);
   const idle = moveIntent({ x: 0, y: 0 });
+  const desk = game.scenes.get(SCENE_ID.OFFICE).objects.find((o) => o.type === 'computer-desk');
   game.update(0.05, idle);
-  assert.equal(game.interaction.selected?.id, 'office:computer-desk:4,2');
+  assert.equal(game.interaction.selected?.id, desk.id);
   const events = game.update(0.05, { ...idle, interactPressed: true, interactHeld: true });
-  assert.deepEqual(events, [{ type: 'interact', targetId: 'office:computer-desk:4,2' }]);
+  assert.deepEqual(events, [{ type: 'interact', targetId: desk.id }]);
 });
 
 test('игра: демо-касса держит игрока на месте, пока кнопка зажата', () => {

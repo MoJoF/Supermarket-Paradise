@@ -4,13 +4,14 @@
 
 import { GAME_CONFIG } from '../core/config.js';
 import { TILE } from '../game/world/tile-map.js';
-import { PROP_TYPES } from '../game/world/props.js';
+import { EQUIPMENT_TYPES, fillState } from '../game/world/equipment-catalog.js';
+import { getProduct } from '../game/data/products.js';
 import { computeCamera } from '../game/world/camera.js';
 import { walkFrame } from '../game/player/walk-animation.js';
 import { drawPixelText } from './pixel-shapes.js';
 import { ATLAS_SPRITES, WALL_COLOR } from './sprite-catalog.js';
 import { drawInteraction } from './interaction-renderer.js';
-import { atlasSpriteSize, drawAtlasSprite, drawCharacter, drawSheetRect } from './sprite-draw.js';
+import { atlasSpriteSize, drawAtlasSprite, drawCharacter, drawGoodsSprite, drawSheetRect } from './sprite-draw.js';
 
 const DOOR_COLOR = '#8a5a2b';
 const SIDEWALK_A = '#c9c9c4';
@@ -42,7 +43,7 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
   drawTiles(ctx, assets, map, cam, width, height, ts);
 
   // Оборудование и персонаж сортируются по нижнему краю: кто ниже, тот ближе к зрителю.
-  const drawables = scene.props.map((prop) => propDrawable(prop, ts));
+  const drawables = scene.objects.map((object) => objectDrawable(object, ts));
   drawables.push({
     sortY: py,
     draw: () => drawPlayer(ctx, assets, player, px, py, cam),
@@ -119,17 +120,34 @@ function drawFloor(ctx, assets, col, row, x, y) {
   );
 }
 
-function propDrawable(prop, ts) {
-  const type = PROP_TYPES[prop.type];
+/** Товары на полке: пустой слот — ничего, не полностью — один товар, заполнен — два (с наложением). */
+const SHELF_ROW_OFFSETS = { partial: [8], full: [8, 26] };
+
+function objectDrawable(object, ts) {
+  const type = EQUIPMENT_TYPES[object.type];
   const { w, h } = atlasSpriteSize(type.sprite);
-  const bottom = (prop.row + 1) * ts;
+  const bottom = (object.row + 1) * ts;
   return {
     sortY: bottom,
     draw: (ctx, assets, cam) => {
-      const dx = prop.col * ts + (type.cols * ts - w) / 2 - cam.x;
-      drawAtlasSprite(ctx, assets, type.sprite, dx, bottom - h - cam.y);
+      const dx = object.col * ts + (type.cols * ts - w) / 2 - cam.x;
+      const dy = bottom - h - cam.y;
+      drawAtlasSprite(ctx, assets, type.sprite, dx, dy);
+      if (object.slots) drawShelfGoods(ctx, assets, object, ts, cam, bottom);
     },
   };
+}
+
+function drawShelfGoods(ctx, assets, object, ts, cam, bottom) {
+  object.slots.forEach((slot, i) => {
+    const state = fillState(slot.count);
+    if (state === 'empty' || !getProduct(slot.productId)) return;
+    const goods = atlasSpriteSize(slot.productId, true);
+    for (const offset of SHELF_ROW_OFFSETS[state]) {
+      const gx = (object.col + i) * ts + (ts - goods.w) / 2 - cam.x;
+      drawGoodsSprite(ctx, assets, slot.productId, gx, bottom - cam.y - offset - goods.h);
+    }
+  });
 }
 
 function drawPlayer(ctx, assets, player, px, py, cam) {

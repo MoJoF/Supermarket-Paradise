@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GAME_CONFIG, PLAYER_CONFIG } from '../../client/src/core/config.js';
 import { Game, moveIntent } from '../../client/src/game/game.js';
-import { PROP_TYPES, propTiles } from '../../client/src/game/world/props.js';
+import { EQUIPMENT_TYPES, objectTiles } from '../../client/src/game/world/equipment-catalog.js';
 import { createScenes, SCENE_ID } from '../../client/src/game/world/scenes.js';
 import { TILE } from '../../client/src/game/world/tile-map.js';
 import { ATLAS_SPRITES, SPRITE_SCALE } from '../../client/src/rendering/sprite-catalog.js';
@@ -11,20 +11,20 @@ const DT = 1 / GAME_CONFIG.simulationHz;
 const scenes = createScenes();
 
 test('у каждого типа оборудования есть спрайт в каталоге', () => {
-  for (const [name, type] of Object.entries(PROP_TYPES)) {
+  for (const [name, type] of Object.entries(EQUIPMENT_TYPES)) {
     assert.ok(ATLAS_SPRITES[type.sprite], name);
   }
 });
 
 test('ширина области оборудования не меньше ширины спрайта (спрайт не торчит в стороны)', () => {
-  for (const [name, type] of Object.entries(PROP_TYPES)) {
+  for (const [name, type] of Object.entries(EQUIPMENT_TYPES)) {
     const spriteWidth = ATLAS_SPRITES[type.sprite][2] * SPRITE_SCALE;
     assert.ok(type.cols * GAME_CONFIG.tileSize >= spriteWidth, name);
   }
 });
 
 test('стартовый набор: 2 торговых стеллажа и касса в зале, компьютер в кабинете, стеллажи на складе', () => {
-  const count = (scene, type) => scenes.get(scene).props.filter((p) => p.type === type).length;
+  const count = (scene, type) => scenes.get(scene).objects.filter((p) => p.type === type).length;
   assert.equal(count(SCENE_ID.HALL, 'shelf-small') + count(SCENE_ID.HALL, 'shelf-wide'), 2);
   assert.equal(count(SCENE_ID.HALL, 'checkout'), 1);
   assert.equal(count(SCENE_ID.OFFICE, 'computer-desk'), 1);
@@ -34,10 +34,11 @@ test('стартовый набор: 2 торговых стеллажа и ка
 test('оборудование стоит на полу: не в стенах, дверях и вне карты, и не пересекается друг с другом', () => {
   for (const scene of scenes.values()) {
     const used = new Set();
-    for (const prop of scene.props) {
-      for (const { col, row } of propTiles(prop)) {
+    for (const prop of scene.objects) {
+      for (const { col, row } of objectTiles(prop)) {
         assert.ok(scene.map.inBounds(col, row), `${scene.id} ${prop.type} вне карты`);
-        assert.equal(scene.map.kindAt(col, row), TILE.FLOOR, `${scene.id} ${prop.type} на ${col},${row}`);
+        const wanted = EQUIPMENT_TYPES[prop.type].surface === 'sidewalk' ? TILE.SIDEWALK : TILE.FLOOR;
+        assert.equal(scene.map.kindAt(col, row), wanted, `${scene.id} ${prop.type} на ${col},${row}`);
         assert.ok(scene.map.isBlocked(col, row));
         const key = `${col},${row}`;
         assert.equal(used.has(key), false, `${scene.id}: пересечение на ${key}`);
@@ -61,7 +62,7 @@ test('оборудование не перекрывает двери, их то
 });
 
 test('неизвестный тип оборудования отвергается', () => {
-  assert.throws(() => propTiles({ type: 'spaceship', col: 0, row: 0 }));
+  assert.throws(() => objectTiles({ type: 'spaceship', col: 0, row: 0 }));
 });
 
 test('игрок не проходит сквозь стеллаж, а упирается в нижнюю грань его области', () => {

@@ -2,6 +2,7 @@
 
 import { GAME_CONFIG, PLAYER_CONFIG } from '../core/config.js';
 import { createScenes, SCENE_ID } from './world/scenes.js';
+import { ObjectIdGenerator } from './world/world-objects.js';
 import { Player } from './player/player.js';
 import { InteractionController } from './interaction/interaction-controller.js';
 
@@ -10,7 +11,9 @@ export const moveIntent = (move) => ({ move, interactPressed: false, interactHel
 
 export class Game {
   constructor() {
-    this.scenes = createScenes();
+    /** Генератор постоянных ID объектов; его счётчик сохраняется вместе с миром. */
+    this.objectIds = new ObjectIdGenerator();
+    this.scenes = createScenes(this.objectIds);
     this.player = new Player({
       sceneId: SCENE_ID.OFFICE,
       x: 0,

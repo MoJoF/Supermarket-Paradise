@@ -46,6 +46,12 @@ const game = new Game();
 const START_POINTS = { street: ['hall', 10, 11], shop: ['hall', 8, 6], checkout: ['hall', 14, 9], warehouse: ['warehouse', 5, 5] };
 // ?debug=targets включает демонстрационные цели взаимодействия (не игровые механики).
 if (params.get('debug') === 'targets') game.targets = createDemoTargets(game.scenes);
+// ?debug=stock раскладывает товары по полкам трёх торговых слотов: пусто, 8/16, 16/16 (проверка видов).
+if (params.get('debug') === 'stock') {
+  const [first] = game.scenes.get('hall').objects.filter((o) => o.slots);
+  const demo = [[0, 'bread'], [8, 'rice'], [16, 'sugar']];
+  first.slots.forEach((slot, i) => Object.assign(slot, { productId: demo[i][1], count: demo[i][0] }));
+}
 const switchButtons = document.getElementById('switch-buttons');
 const startPoint = START_POINTS[params.get('start')];
 if (startPoint) game.player.placeAtTile(...startPoint);

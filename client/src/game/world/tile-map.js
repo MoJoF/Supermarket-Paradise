@@ -43,6 +43,11 @@ export class TileMap {
     this.blocked[row * this.cols + col] = 1;
   }
 
+  unblock(col, row) {
+    if (!this.inBounds(col, row)) throw new Error(`TileMap: unblock out of bounds ${col},${row}`);
+    this.blocked[row * this.cols + col] = 0;
+  }
+
   isBlocked(col, row) {
     return this.inBounds(col, row) && this.blocked[row * this.cols + col] === 1;
   }

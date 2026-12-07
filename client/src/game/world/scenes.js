@@ -10,7 +10,7 @@
 //   - автоматический переход при входе в клетку двери.
 
 import { TileMap } from './tile-map.js';
-import { propTiles } from './props.js';
+import { ObjectIdGenerator, placeInitialObject } from './world-objects.js';
 
 export const SCENE_ID = Object.freeze({
   HALL: 'hall',
@@ -72,15 +72,18 @@ const WAREHOUSE_ROWS = [
  */
 
 /**
- * ВРЕМЕННАЯ расстановка оборудования по стартовому набору docs/01 §7:
- * два торговых стеллажа и одна обычная касса в зале, компьютер в кабинете,
- * складские стеллажи на складе («несколько» — взято 2). Позиции не утверждены.
+ * ВРЕМЕННАЯ начальная расстановка (позиции не утверждены): по стартовому набору docs/01 §7 —
+ * два торговых стеллажа и касса в зале, компьютер в кабинете, складские стеллажи на складе
+ * («несколько» — взято 2). Мусорка в зале и почтовый ящик на улице — решение пользователя
+ * 2026-12-07 (местоположение не названо, поставлены по краям).
  */
-const SCENE_PROPS = {
+const INITIAL_OBJECTS = {
   [SCENE_ID.HALL]: [
     { type: 'shelf-small', col: 3, row: 2 },
     { type: 'shelf-wide', col: 12, row: 2 },
     { type: 'checkout', col: 13, row: 8 },
+    { type: 'trash-can', col: 18, row: 1 },
+    { type: 'mailbox', col: 2, row: 11 },
   ],
   [SCENE_ID.OFFICE]: [{ type: 'computer-desk', col: 4, row: 2 }],
   [SCENE_ID.WAREHOUSE]: [
@@ -89,24 +92,25 @@ const SCENE_PROPS = {
   ],
 };
 
-function createScene(id, rows, doors) {
+function createScene(id, rows, doors, ids) {
   const map = TileMap.fromRows(rows);
-  const props = (SCENE_PROPS[id] ?? []).map((prop) => ({ ...prop }));
-  for (const prop of props) {
-    for (const { col, row } of propTiles(prop)) map.block(col, row);
-  }
-  return { id, map, doors, props };
+  const scene = { id, map, doors, objects: [] };
+  for (const spec of INITIAL_OBJECTS[id] ?? []) placeInitialObject(scene, ids, spec.type, spec.col, spec.row);
+  return scene;
 }
 
-/** @returns {Map<string, { id: string, map: TileMap, doors: Door[], props: object[] }>} */
-export function createScenes() {
+/**
+ * @param {ObjectIdGenerator} [ids]  общий генератор постоянных ID объектов
+ * @returns {Map<string, { id: string, map: TileMap, doors: Door[], objects: object[] }>}
+ */
+export function createScenes(ids = new ObjectIdGenerator()) {
   const scenes = new Map();
 
   scenes.set(
     SCENE_ID.HALL,
     createScene(SCENE_ID.HALL, HALL_ROWS, [
       { col: 0, row: 5, toScene: SCENE_ID.OFFICE, spawnCol: 8, spawnRow: 4 },
-    ]),
+    ], ids),
   );
 
   scenes.set(
@@ -114,14 +118,14 @@ export function createScenes() {
     createScene(SCENE_ID.OFFICE, OFFICE_ROWS, [
       { col: 0, row: 4, toScene: SCENE_ID.WAREHOUSE, spawnCol: 8, spawnRow: 4 },
       { col: 9, row: 4, toScene: SCENE_ID.HALL, spawnCol: 1, spawnRow: 5 },
-    ]),
+    ], ids),
   );
 
   scenes.set(
     SCENE_ID.WAREHOUSE,
     createScene(SCENE_ID.WAREHOUSE, WAREHOUSE_ROWS, [
       { col: 9, row: 4, toScene: SCENE_ID.OFFICE, spawnCol: 1, spawnRow: 4 },
-    ]),
+    ], ids),
   );
 
   return scenes;

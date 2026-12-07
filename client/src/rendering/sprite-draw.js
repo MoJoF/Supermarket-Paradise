@@ -2,7 +2,7 @@
 // Если ресурса нет, рисуется пурпурная заглушка того же размера (контролируемая обработка).
 
 import { reportError } from '../core/error-reporter.js';
-import { ATLAS_SPRITES, SPRITE_SCALE, characterFrame } from './sprite-catalog.js';
+import { ATLAS_SPRITES, GOODS_SPRITES, SPRITE_SCALE, characterFrame } from './sprite-catalog.js';
 
 const MISSING_COLOR = '#ff00ff';
 const reportedMissing = new Set();
@@ -14,8 +14,8 @@ function reportOnce(key, message) {
 }
 
 /** Размер спрайта атласа на экране, px. */
-export function atlasSpriteSize(id) {
-  const rect = ATLAS_SPRITES[id];
+export function atlasSpriteSize(id, goods = false) {
+  const rect = (goods ? GOODS_SPRITES : ATLAS_SPRITES)[id];
   if (!rect) return { w: 0, h: 0 };
   return { w: rect[2] * SPRITE_SCALE, h: rect[3] * SPRITE_SCALE };
 }
@@ -46,6 +46,16 @@ export function drawAtlasSprite(ctx, assets, id, dx, dy) {
   const rect = ATLAS_SPRITES[id];
   if (!rect) {
     reportOnce(id, `Unknown atlas sprite "${id}"`);
+    return;
+  }
+  drawSheetRect(ctx, assets.atlas, rect, dx, dy);
+}
+
+/** Спрайт товара по id товара. */
+export function drawGoodsSprite(ctx, assets, productId, dx, dy) {
+  const rect = GOODS_SPRITES[productId];
+  if (!rect) {
+    reportOnce(productId, `Unknown goods sprite "${productId}"`);
     return;
   }
   drawSheetRect(ctx, assets.atlas, rect, dx, dy);
