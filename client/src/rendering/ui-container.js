@@ -77,6 +77,16 @@ export function drawUiKey(ctx, atlas, label, centerX, bottomY) {
     ctx.fillRect(left + 7, top, 1, 8);
     return;
   }
+  if (label === 'CROSS') {
+    // × — две диагонали 8×8 (кнопка PlayStation после переназначения, этап 12а).
+    const left = Math.floor(x + sw / 2) - 4;
+    const top = y + 4;
+    for (let i = 0; i < 8; i += 1) {
+      ctx.fillRect(left + i, top + i, 1, 1);
+      ctx.fillRect(left + 7 - i, top + i, 1, 1);
+    }
+    return;
+  }
   const text = label === 'CIRCLE' ? 'O' : label;
   drawPixelText(ctx, text, x + Math.round((sw - text.length * CHAR_W) / 2), y + 4, UI_TEXT_COLOR, null);
 }

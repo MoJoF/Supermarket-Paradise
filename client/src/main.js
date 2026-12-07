@@ -1,4 +1,4 @@
-import { GAME_CONFIG, DEFAULT_FPS_LIMIT } from './core/config.js';
+import { GAME_CONFIG } from './core/config.js';
 import { GameLoop } from './core/game-loop.js';
 import { installGlobalErrorHandlers, reportError } from './core/error-reporter.js';
 import { registerServiceWorker } from './core/service-worker-register.js';
@@ -24,6 +24,13 @@ import { ComputerScreen } from './ui/computer-screen.js';
 import { BuildBar } from './ui/build-bar.js';
 import { EXPANSION_COST_CENTS, buyExpansion } from './game/building/expansion.js';
 import { DAY_END_MINUTES, DAY_START_MINUTES } from './game/economy/day-cycle.js';
+import { defaultSettings, loadSettings, saveProfile } from './settings/settings-store.js';
+import { FpsMonitor } from './settings/fps-monitor.js';
+import { drawNotifications } from './rendering/hud.js';
+import { uiPanelSize } from './rendering/ui-container.js';
+import { PauseMenu } from './ui/pause-menu.js';
+import { SettingsScreen } from './ui/settings-screen.js';
+import { TouchLayoutEditor, applyTouchLayout } from './ui/touch-layout-editor.js';
 
 installGlobalErrorHandlers(window);
 
@@ -40,9 +47,10 @@ const joystick = new TouchJoystick(
   document.getElementById('joystick-knob'),
 );
 const interactButton = new TouchInteractButton(document.getElementById('interact-button'));
+const gamepadInput = new GamepadInput(() => navigator.getGamepads?.() ?? []);
 const input = new InputManager({
   keyboard: new KeyboardInput(window),
-  gamepad: new GamepadInput(() => navigator.getGamepads?.() ?? []),
+  gamepad: gamepadInput,
   touch: new TouchControls(
     joystick,
     interactButton,
@@ -54,6 +62,45 @@ const input = new InputManager({
 });
 // ?pad=xbox | ?pad=playstation — подсказки показывают кнопки геймпада без подключённого геймпада.
 if (PAD_KINDS.includes(params.get('pad'))) input.forcedPadKind = params.get('pad');
+
+// ---------- Настройки устройства (docs/10, этап 12а): хранятся в браузере, не в магазине ----------
+/** localStorage может быть недоступен (приватный режим, запрет сайта): тогда настройки живут до перезагрузки. */
+function settingsStorage() {
+  try {
+    return window.localStorage;
+  } catch (error) {
+    reportError('settings', error);
+    return null;
+  }
+}
+const storage = settingsStorage();
+const { settings, problems: settingsProblems } = loadSettings(storage);
+if (settingsProblems.length > 0) reportError('settings', new Error(`Настройки заменены значениями по умолчанию: ${settingsProblems.join('; ')}`));
+gamepadInput.bindings = settings.gamepad.bindings;
+const touchElements = {
+  root: document.documentElement,
+  joystick: [document.getElementById('joystick-base')],
+  // Q, R и «< >» двигаются и масштабируются вместе с E (S12а-4).
+  action: ['interact-button', 'drop-button', 'take-button', 'switch-buttons'].map((id) => document.getElementById(id)),
+};
+applyTouchLayout(settings.touch, touchElements, window);
+window.addEventListener('resize', () => applyTouchLayout(settings.touch, touchElements, window));
+const isTouchUi = () => window.matchMedia?.('(pointer: coarse)').matches || document.documentElement.classList.contains('force-touch');
+/** Игровой цикл: появляется в start(); нужен, чтобы применить ограничение FPS. */
+let loop = null;
+
+/** Применяет изменённый профиль и сохраняет его. */
+function applySettings(profile) {
+  loop?.setFpsLimit(settings.graphics.fpsLimit);
+  if (gamepadInput.bindings !== settings.gamepad.bindings) {
+    gamepadInput.bindings = settings.gamepad.bindings;
+    input.holdPadActions();
+  }
+  applyTouchLayout(settings.touch, touchElements, window);
+  const saved = saveProfile(storage, settings, profile);
+  if (!saved.ok) reportError('settings', new Error(`Не удалось сохранить настройки (${profile}): ${saved.reason}`));
+}
+
 const pointer = new PointerInput(view.canvas, GAME_CONFIG);
 /** Камера последнего кадра: по ней мышь и касание находят полку на экране. */
 let lastCam = null;
@@ -167,6 +214,123 @@ game.balanceChanges = [];
 if (debug.has('expose')) window.game = game;
 const computerScreen = new ComputerScreen(document.getElementById('computer-screen'), view.canvas);
 const buildBar = new BuildBar(document.getElementById('build-bar'), view.canvas);
+// ---------- Меню паузы и настройки (docs/09 §7, docs/10; этап 12а) ----------
+const settingsScreen = new SettingsScreen(document.getElementById('settings-screen'), {
+  settings,
+  onChange: applySettings,
+  onBack: () => {},
+  onEditTouch: () => {},
+  isTouch: isTouchUi,
+  padKind: () => input.padKind,
+});
+const touchEditor = new TouchLayoutEditor(document.getElementById('touch-editor'), touchElements, {
+  getLayout: () => settings.touch,
+  onChange: () => applySettings('touch'),
+  onDone: () => {},
+  defaults: () => defaultSettings().touch,
+});
+const pauseMenu = new PauseMenu({
+  root: document.getElementById('pause-menu'),
+  settings: settingsScreen,
+  touchEditor,
+  game,
+  notify: (text) => game.notifications.push(text, 'error'),
+  // Нажатия, сделанные в меню (например, Y, пока мир стоял), не должны сработать в игре после закрытия.
+  onClose: () => input.clearLatches(),
+});
+/** Открывает паузу; старые нажатия не должны сработать в меню или после него. */
+function openPause(options) {
+  if (pauseMenu.open(options)) input.clearLatches();
+}
+const pauseButton = document.getElementById('pause-button');
+pauseButton.addEventListener('click', () => {
+  pauseButton.blur();
+  openPause();
+});
+/** Кнопка «||» в пикселях мира: справа сверху, под временем (ВРЕМЕННО, S12а-1). */
+const PAUSE_BUTTON = { x: GAME_CONFIG.width - 6 - 20, y: 32, size: 20 };
+const overlayCanvas = document.getElementById('overlay-canvas');
+overlayCanvas.width = GAME_CONFIG.width;
+overlayCanvas.height = GAME_CONFIG.height;
+const overlayCtx = overlayCanvas.getContext('2d');
+overlayCtx.imageSmoothingEnabled = false;
+const fpsMonitor = new FpsMonitor();
+const computerClose = document.getElementById('computer-close');
+
+/** Каждый кадр: меню, верхний холст и кнопка «||» повторяют положение и масштаб холста мира. */
+function layoutOverlays() {
+  const rect = view.canvas.getBoundingClientRect();
+  pauseMenu.layout(rect);
+  Object.assign(overlayCanvas.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+  const k = rect.width / GAME_CONFIG.width;
+  Object.assign(pauseButton.style, {
+    left: `${rect.left + PAUSE_BUTTON.x * k}px`,
+    top: `${rect.top + PAUSE_BUTTON.y * k}px`,
+    width: `${PAUSE_BUTTON.size * k}px`,
+    height: `${PAUSE_BUTTON.size * k}px`,
+    fontSize: `${8 * k}px`,
+  });
+  pauseButton.hidden = pauseMenu.isOpen || game.computerOpen || Boolean(game.build) || Boolean(game.defeat);
+}
+
+/** Уведомления и FPS — на верхнем холсте: видны поверх меню паузы и компьютера (docs/09 §10). */
+function drawOverlay(assets) {
+  overlayCtx.clearRect(0, 0, GAME_CONFIG.width, GAME_CONFIG.height);
+  drawNotifications(overlayCtx, assets, game.notifications, GAME_CONFIG.width, GAME_CONFIG.height);
+  if (settings.graphics.showFps) {
+    // Слева от часов в верхней полосе HUD: не перекрывается меню и настройками.
+    // Ширины панелей часов (5 знаков) и статуса (6 знаков) — как в hud.js.
+    const text = `${fpsMonitor.current} FPS`;
+    let right = GAME_CONFIG.width - 6 - uiPanelSize(6 * 8).w - 4 - uiPanelSize(5 * 8).w - 6;
+    // y = 9: над верхней рамкой экрана настроек (панель начинается на 6% высоты).
+    let y = 9;
+    if (game.computerOpen) {
+      // Компьютер занимает весь холст: FPS — в его заголовке, вплотную слева от кнопки X.
+      const canvasRect = view.canvas.getBoundingClientRect();
+      const close = computerClose.getBoundingClientRect();
+      const k = canvasRect.width / GAME_CONFIG.width;
+      right = (close.left - canvasRect.left) / k - 4;
+      y = (close.top - canvasRect.top) / k + (close.height / k - 8) / 2;
+    }
+    drawPixelText(overlayCtx, text, right - text.length * 8, y);
+  }
+  if (debug.has('pad')) drawPadDebug();
+}
+
+// ?debug=pad — что браузер отдаёт игре о геймпадах (поиск причины «геймпад не реагирует»).
+// Gamepad API работает только в защищённом контексте (https или localhost) и показывает геймпад
+// после первого нажатия кнопки на открытой вкладке.
+const padEvents = [];
+window.addEventListener('gamepadconnected', (e) => padEvents.push(`+ ${e.gamepad.index}: ${e.gamepad.id}`));
+window.addEventListener('gamepaddisconnected', (e) => padEvents.push(`- ${e.gamepad.index}: ${e.gamepad.id}`));
+
+function drawPadDebug() {
+  const lines = [
+    `SECURE: ${window.isSecureContext ? 'да' : 'НЕТ (нужен localhost или https)'}`,
+    `API: ${typeof navigator.getGamepads === 'function' ? 'есть' : 'НЕТ'}`,
+    `ВВОД: ${input.lastDevice}  ПОДПИСИ: ${input.labelDevice()}`,
+    ...padEvents.slice(-2),
+  ];
+  let pads = [];
+  try {
+    pads = Array.from(navigator.getGamepads?.() ?? []);
+  } catch (error) {
+    lines.push(`ОШИБКА: ${error.message}`);
+  }
+  if (!pads.some(Boolean)) lines.push('ГЕЙМПАДОВ НЕТ: нажмите любую кнопку');
+  for (const pad of pads) {
+    if (!pad) continue;
+    const pressed = pad.buttons.map((b, i) => (b.pressed || b.value > 0.5 ? i : null)).filter((i) => i !== null);
+    lines.push(`#${pad.index} ${pad.connected ? 'connected' : 'off'} map=${pad.mapping || '-'}`);
+    lines.push(pad.id.slice(0, 70));
+    lines.push(`axes ${pad.axes.map((a) => a.toFixed(2)).join(' ')}`);
+    lines.push(`buttons ${pressed.join(',') || '-'}`);
+  }
+  overlayCtx.fillStyle = '#000';
+  overlayCtx.fillRect(0, 60, GAME_CONFIG.width, lines.length * 11 + 4);
+  lines.forEach((line, i) => drawPixelText(overlayCtx, line, 4, 62 + i * 11, '#fff', null));
+}
+
 const newGameButton = document.getElementById('new-game-button');
 // Новая игра после поражения: загрузка сохранений — этап 13.
 newGameButton.addEventListener('click', () => window.location.reload());
@@ -185,9 +349,48 @@ async function start() {
     document.fonts.load(PIXEL_FONT, 'ТОРГОВЫЙ ЗАЛ').catch((error) => reportError('font', error)),
   ]);
 
-  const loop = new GameLoop({
+  loop = new GameLoop({
     update: (dt) => {
       input.poll();
+      // Меню паузы (этап 12а): пока оно открыто, стрелки / крестовина / стик выбирают пункт,
+      // E / A (×) — нажимает, Esc / Q / B (○) / кнопка паузы — назад, LB / RB (L1 / R1) — вкладки.
+      if (pauseMenu.isOpen) {
+        const keyNav = input.consumeMenuNav();
+        const padNav = input.consumeNav();
+        pauseMenu.handleInput({
+          nav: keyNav.x !== 0 || keyNav.y !== 0 ? keyNav : padNav,
+          select: input.consumeMenuSelect(),
+          back: input.consumePause() || input.consumeMenuBack(),
+          tab: input.consumeMenuTab(),
+          padPresses: input.consumePadPresses(),
+        });
+      } else if (game.computerOpen) {
+        // Компьютер управляется так же, как настройки (пользователь 2026-12-07); B / Esc / Q — как кнопка X.
+        const keyNav = input.consumeMenuNav();
+        const padNav = input.consumeNav();
+        const back = input.consumePause() || input.consumeMenuBack();
+        computerScreen.handleInput({
+          nav: keyNav.x !== 0 || keyNav.y !== 0 ? keyNav : padNav,
+          select: input.consumeMenuSelect(),
+          back,
+          tab: input.consumeMenuTab(),
+        });
+        input.consumePadPresses();
+        // Компьютер закрыт (B / Esc / Q) или нажатый пункт увёл из него («Купить и поставить» включает
+        // строительство): то же нажатие A / E не должно сработать в игре как «взаимодействие» —
+        // иначе стеллаж ставился сразу после покупки (баг, пользователь 2026-12-07).
+        if (!game.computerOpen) input.clearLatches();
+      } else {
+        // Вне меню эти нажатия не нужны: сбрасываем, чтобы они не сработали при открытии.
+        input.consumeMenuNav();
+        input.consumeMenuSelect();
+        input.consumeMenuBack();
+        input.consumeMenuTab();
+        input.consumePadPresses();
+        if (input.consumePause()) openPause();
+      }
+      // После возврата на вкладку мир стоит, пока игрок не нажмёт «Продолжить» (docs/10 §5).
+      if (pauseMenu.frozen) return;
       // Мышь/касание по полке стеллажа: какую полку указали — по последней отрисованной камере.
       const point = pointer.consume();
       // Режим строительства: мышь и касание двигают курсор по клеткам, клик мыши — как E (этап 11а).
@@ -222,9 +425,13 @@ async function start() {
     },
     render: (alpha) => {
       input.poll(); // кадры чаще шагов симуляции: короткие нажатия не теряются
+      // Средний FPS ниже 30 за 5 с — предупреждение, не чаще раза в минуту (S12а-6, ВРЕМЕННО).
+      const lowFps = fpsMonitor.frame(performance.now(), loop.fpsLimit);
+      if (lowFps !== null && !spriteSheetGroup) game.notifications.push(`Низкая производительность: ${lowFps} FPS`, 'warning');
       if (spriteSheetGroup) {
         renderSpriteSheet(view.ctx, assets, spriteSheetGroup, GAME_CONFIG.width, GAME_CONFIG.height);
       } else {
+        layoutOverlays();
         switchButtons.hidden = game.interaction.candidates.length < 2;
         // Кнопка Q видна, только когда в руках предмет (решение пользователя).
         // За кассой та же кнопка — выйти из-за кассы (пользователь 2026-12-07).
@@ -234,7 +441,13 @@ async function start() {
         computerScreen.update(game);
         buildBar.update(game, input.getLabels());
         newGameButton.hidden = !game.defeat;
-        lastCam = renderScene(view.ctx, game, alpha, assets, { interactLabel: input.getInteractLabel(), dropLabel: input.getDropLabel(), takeLabel: input.getTakeLabel() });
+        lastCam = renderScene(view.ctx, game, alpha, assets, {
+          interactLabel: input.getInteractLabel(),
+          dropLabel: input.getDropLabel(),
+          takeLabel: input.getTakeLabel(),
+          flashes: settings.graphics.flashes,
+        });
+        drawOverlay(assets);
         if (showInputDebug) {
           drawPixelText(view.ctx, `INPUT: ${input.lastDevice}`, 4, 60);
           drawPixelText(view.ctx, `INTERACT: ${input.getInteractLabel()}`, 4, 72);
@@ -245,15 +458,21 @@ async function start() {
     },
     stepHz: GAME_CONFIG.simulationHz,
     maxCatchUpSteps: GAME_CONFIG.maxCatchUpSteps,
-    fpsLimit: DEFAULT_FPS_LIMIT,
+    fpsLimit: settings.graphics.fpsLimit,
     schedule: (cb) => requestAnimationFrame(cb),
     cancel: (handle) => cancelAnimationFrame(handle),
   });
   loop.start();
-  // Одиночная игра: при смене вкладки симуляция останавливается (docs/09).
+  // Одиночная игра: при смене вкладки симуляция останавливается; после возвращения — меню паузы,
+  // мир стоит до «Продолжить» (docs/10 §5; решение пользователя 2026-12-07, S12а-8).
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) loop.stop();
-    else loop.start();
+    if (document.hidden) {
+      loop.stop();
+      return;
+    }
+    fpsMonitor.reset();
+    if (!spriteSheetGroup) openPause({ frozen: true });
+    loop.start();
   });
 }
 

@@ -8,11 +8,13 @@ const UP = ['KeyW', 'ArrowUp'];
 const DOWN = ['KeyS', 'ArrowDown'];
 
 /** Клавиши, которые игра забирает у браузера (стрелки иначе прокручивают страницу). */
-const GAME_KEYS = new Set([...LEFT, ...RIGHT, ...UP, ...DOWN, 'KeyE', 'KeyQ', 'KeyR', 'KeyZ', 'KeyX']);
+const GAME_KEYS = new Set([...LEFT, ...RIGHT, ...UP, ...DOWN, 'KeyE', 'KeyQ', 'KeyR', 'KeyZ', 'KeyX', 'Escape']);
 
 /** Поле ввода (имя сотрудника на компьютере): туда печатают, клавиши не управляют игрой. */
 function isTyping(target) {
   const tag = target?.tagName;
+  // Ползунок громкости (этап 12а) — не поле для текста: Esc и выбор пунктов меню работают.
+  if (tag === 'INPUT' && target.type === 'range') return false;
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(target?.isContentEditable);
 }
 

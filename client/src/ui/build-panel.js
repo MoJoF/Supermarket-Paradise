@@ -74,7 +74,7 @@ export class BuildPanel {
 
   #html(game) {
     const scenes = BUILD_SCENES.map(
-      (id) => `<button type="button" data-action="scene" data-scene="${id}" class="${id === this.sceneId ? 'build-scene active' : 'build-scene'}">${escape(BUILD_SCENE_NAMES[id])}</button>`,
+      (id) => `<button type="button" data-action="scene" data-scene="${id}" class="${id === this.sceneId ? 'build-scene active' : 'build-scene'}" aria-pressed="${id === this.sceneId}">${escape(BUILD_SCENE_NAMES[id])}</button>`,
     ).join(' ');
     const rows = BUILD_CATALOG[this.sceneId].map((typeId) => {
       const type = EQUIPMENT_TYPES[typeId];
@@ -94,7 +94,7 @@ export class BuildPanel {
       <p><button type="button" data-action="edit">Переставить / продать</button></p>
       ${this.#expansionHtml(game)}
       <p class="staff-dim">Курсор — мышь, стрелки / WASD, стик, касание. E — поставить / взять, R — продать пустой (75%),
-        Q — отменить перенос / выйти, Z — отменить, X — повторить (геймпад: Y, X, B, LB, RB).</p>
+        Q — отменить перенос / выйти, Z — отменить, X — повторить (геймпад по умолчанию: A, X, B, LB, RB).</p>
       <p class="staff-message" role="status">${escape(this.message)}</p>`;
   }
 }

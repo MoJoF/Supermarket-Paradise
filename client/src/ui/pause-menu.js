@@ -1,0 +1,169 @@
+// Меню паузы (docs/09 §7; этап 12а, решения пользователя 2026-12-07 — S12, S12а).
+//
+//   Открытие: Esc, кнопка паузы геймпада (Menu / Options), экранная кнопка «||».
+//   Мир не останавливается; персонаж стоит (game.menuOpen). Нельзя открыть во время уборки (game.menuBlockReason).
+//   Пункты: «Продолжить», «Настройки», «Выйти из супермаркета» (неактивен до сохранений, этап 13).
+//   «Список игроков» — этап 14, «Достижения» — после утверждения списка.
+//   Настройки полностью заменяют меню; Esc / X / «назад» — к паузе (docs/09 §7).
+//   Смена вкладки браузера в одиночной игре (docs/10 §5, S12а-8): при возврате открывается это меню,
+//   и мир стоит (frozen), пока игрок не нажмёт «Продолжить».
+//   Уведомления рисуются поверх меню на отдельном холсте (main.js).
+
+import { ensureFocus, handleMenuInput } from './menu-navigation.js';
+
+/** Длительность пиксельной анимации открытия и закрытия, мс. ВРЕМЕННО (docs: «короткая»). */
+export const MENU_ANIMATION_MS = 150;
+
+export class PauseMenu {
+  /**
+   * @param {object} parts
+   * @param {HTMLElement} parts.root  #pause-menu
+   * @param {import('./settings-screen.js').SettingsScreen} parts.settings
+   * @param {import('./touch-layout-editor.js').TouchLayoutEditor} parts.touchEditor
+   * @param {import('../game/game.js').Game} parts.game
+   * @param {(text: string) => void} parts.notify  сообщение, почему меню не открылось
+   * @param {() => void} [parts.onClose]  меню закрыто
+   */
+  constructor({ root, settings, touchEditor, game, notify, onClose = () => {} }) {
+    this.onClose = onClose;
+    this.root = root;
+    this.panel = root.querySelector('.menu-panel');
+    this.settings = settings;
+    this.touchEditor = touchEditor;
+    this.game = game;
+    this.notify = notify;
+    /** 'closed' | 'pause' | 'settings' | 'touch' */
+    this.state = 'closed';
+    /** Мир стоит (возврат на вкладку), пока не нажали «Продолжить». */
+    this.frozen = false;
+    this.closeTimer = null;
+
+    root.addEventListener('click', (event) => {
+      const action = event.target.closest('[data-menu]')?.dataset.menu;
+      if (action === 'continue') this.close();
+      if (action === 'settings') this.showSettings();
+    });
+    settings.onBack = () => this.showPause();
+    settings.onEditTouch = () => this.#showTouchEditor();
+    touchEditor.onDone = () => this.showSettings();
+  }
+
+  get isOpen() {
+    return this.state !== 'closed';
+  }
+
+  /**
+   * @param {{ frozen?: boolean }} [options]  frozen — после возврата на вкладку: мир стоит до «Продолжить»
+   */
+  open({ frozen = false } = {}) {
+    const result = this.game.openMenu({ force: frozen });
+    if (!result.ok) {
+      this.notify(result.reason);
+      return false;
+    }
+    this.frozen = this.frozen || frozen;
+    if (this.state === 'closed') this.showPause({ animate: true });
+    return true;
+  }
+
+  close() {
+    if (this.state === 'closed') return;
+    this.touchEditor.stop();
+    this.settings.hide();
+    this.state = 'closed';
+    this.frozen = false;
+    this.game.closeMenu();
+    this.onClose();
+    // Короткая анимация закрытия; управление возвращается сразу (docs/09 §7).
+    this.panel.classList.remove('menu-opening');
+    this.panel.classList.add('menu-closing');
+    clearTimeout(this.closeTimer);
+    this.closeTimer = setTimeout(() => {
+      this.panel.classList.remove('menu-closing');
+      if (this.state === 'closed') this.root.hidden = true;
+    }, MENU_ANIMATION_MS);
+    document.activeElement?.blur?.();
+  }
+
+  toggle() {
+    if (this.isOpen) this.close();
+    else this.open();
+  }
+
+  showPause({ animate = false } = {}) {
+    clearTimeout(this.closeTimer);
+    this.touchEditor.stop();
+    this.settings.hide();
+    this.state = 'pause';
+    this.root.hidden = false;
+    this.panel.classList.remove('menu-closing');
+    if (animate) {
+      // Перезапуск анимации: класс снимается и ставится после перерасчёта стилей.
+      this.panel.classList.remove('menu-opening');
+      void this.panel.offsetWidth;
+      this.panel.classList.add('menu-opening');
+    }
+    ensureFocus(this.root);
+  }
+
+  showSettings() {
+    this.touchEditor.stop();
+    this.state = 'settings';
+    this.root.hidden = true;
+    this.settings.show();
+  }
+
+  #showTouchEditor() {
+    this.state = 'touch';
+    this.settings.hide();
+    this.touchEditor.start();
+  }
+
+  /** Назад на один уровень: расстановка → настройки → пауза → игра. */
+  back() {
+    if (this.state === 'touch') this.showSettings();
+    else if (this.state === 'settings') this.settings.back();
+    else if (this.state === 'pause') this.close();
+  }
+
+  /**
+   * Ввод на один шаг симуляции, пока меню открыто (main.js).
+   * @param {{ nav:{x:number,y:number}, select:boolean, back:boolean, tab?:number, padPresses:number[] }} input
+   *   tab — LB / RB (L1 / R1): соседняя вкладка настроек
+   */
+  handleInput({ nav, select, back, tab = 0, padPresses }) {
+    // Ожидание кнопки геймпада: любая новая кнопка назначается, остальной ввод геймпада не действует.
+    if (this.state === 'settings' && this.settings.capturing) {
+      for (const index of padPresses) {
+        if (this.settings.padPressed(index)) return;
+      }
+      if (back) this.settings.back();
+      return;
+    }
+    if (back) {
+      this.back();
+      return;
+    }
+    if (this.state === 'touch') return;
+    if (tab !== 0 && this.state === 'settings') {
+      this.settings.switchTab(tab);
+      return;
+    }
+    const root = this.state === 'settings' ? this.settings.root : this.root;
+    handleMenuInput(root, { nav, select });
+  }
+
+  /** Каждый кадр: меню повторяет положение и масштаб холста. */
+  layout(canvasRect) {
+    const fontSize = `${Math.max(6, (canvasRect.height / 360) * 8)}px`;
+    for (const el of [this.root, this.settings.root]) {
+      Object.assign(el.style, {
+        left: `${canvasRect.left}px`,
+        top: `${canvasRect.top}px`,
+        width: `${canvasRect.width}px`,
+        height: `${canvasRect.height}px`,
+        fontSize,
+      });
+    }
+  }
+}

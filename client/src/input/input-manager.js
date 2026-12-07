@@ -1,14 +1,29 @@
 // Единая система ввода: клавиатура, геймпад и сенсорное управление работают одновременно
 // (docs/10 §7). Менеджер запоминает последнее использованное устройство, чтобы подсказки
 // управления показывали правильные кнопки (docs/01 §6).
+// Этап 12а: пауза (Esc / кнопка паузы геймпада), выбор пунктов меню, подписи по раскладке геймпада.
+
+import { padKeyLabel } from './gamepad.js';
+
+/** Клавиши выбора пунктов меню: стрелки и WASD / ЦФЫВ. */
+const MENU_NAV_KEYS = Object.freeze({
+  ArrowUp: { x: 0, y: -1 },
+  KeyW: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+  KeyS: { x: 0, y: 1 },
+  ArrowLeft: { x: -1, y: 0 },
+  KeyA: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+  KeyD: { x: 1, y: 0 },
+});
 
 /** Подписи кнопки взаимодействия по устройствам. Иконки рисуются в UI позже (этап 12). */
 export const INTERACT_LABELS = Object.freeze({
   keyboard: 'E',
   touch: 'E',
-  xbox: 'Y',
-  generic: 'Y',
-  playstation: 'TRIANGLE', // △
+  xbox: 'A', // решение пользователя 2026-12-07 (было Y)
+  generic: 'A',
+  playstation: 'CROSS', // ×
 });
 
 /** Подписи кнопки «забрать товар с полки» (решение пользователя 2026-12-07). */
@@ -69,6 +84,19 @@ export class InputManager {
     this.move = { x: 0, y: 0 };
     this.interactLatched = false;
     this.#padInteractWasDown = false;
+    /** Пауза: Esc или кнопка паузы геймпада (этап 12а). */
+    this.pauseLatched = false;
+    /** Шаг выбора пункта меню: стрелки / WASD и стик (крестовина — consumeNav). */
+    this.menuNavLatched = { x: 0, y: 0 };
+    /** Кнопки геймпада, нажатые с прошлого consumePadPresses (переназначение в настройках). */
+    this.padPresses = [];
+    /**
+     * Меню (пауза, настройки): «выбрать» — E / экранная E / A (×); «назад» — Q / экранная Q / B (○);
+     * вкладки — LB / RB (L1 / R1). Кнопки геймпада в меню фиксированы (решение пользователя 2026-12-07).
+     */
+    this.menuSelectLatched = false;
+    this.menuBackLatched = false;
+    this.menuTabLatched = 0;
 
     keyboard.onActivity = () => {
       this.lastDevice = 'keyboard';
@@ -85,6 +113,10 @@ export class InputManager {
   #padDropWasDown;
   #padTakeWasDown;
   #padSignature = '';
+  #padPauseWasDown = false;
+  #padMenuWas = { confirm: false, back: false, prevTab: false, nextTab: false };
+  #padStickWas = '0,0';
+  #padPressedWas = new Set();
 
   /**
    * Обновляет состояние. Вызывается каждый кадр и каждый шаг симуляции: повторный вызов безопасен,
@@ -99,7 +131,7 @@ export class InputManager {
     if (pad) this.gamepadKind = pad.kind;
     // Геймпад становится «последним» только при изменении ввода: зажатая кнопка не перебивает
     // клавиатуру, которой игрок пользуется после неё.
-    const signature = pad?.active ? `${pad.move.x},${pad.move.y},${pad.interact},${pad.drop},${pad.take}` : '';
+    const signature = pad?.active ? `${pad.move.x},${pad.move.y},${(pad.pressed ?? []).join('.')}` : '';
     if (signature && signature !== this.#padSignature) this.lastDevice = 'gamepad';
     this.#padSignature = signature;
 
@@ -107,15 +139,24 @@ export class InputManager {
     this.move = [touchMove, padMove, kbMove].find((v) => v.x !== 0 || v.y !== 0) ?? { x: 0, y: 0 };
 
     // Взаимодействие — нажатие (фронт), удержание не повторяет действие.
-    if (this.keyboard.consumePress('KeyE')) this.interactLatched = true;
-    if (this.touch?.consumeInteract()) this.interactLatched = true;
+    // E и экранная E в меню тоже «выбрать»; у геймпада в меню — своя кнопка A (×).
+    if (this.keyboard.consumePress('KeyE')) this.interactLatched = this.menuSelectLatched = true;
+    if (this.touch?.consumeInteract()) this.interactLatched = this.menuSelectLatched = true;
     const padDown = Boolean(pad?.interact);
     if (padDown && !this.#padInteractWasDown) this.interactLatched = true;
     this.#padInteractWasDown = padDown;
 
-    // Сброс (Q) — нажатие.
-    if (this.keyboard.consumePress('KeyQ')) this.dropLatched = true;
-    if (this.touch?.consumeDrop?.()) this.dropLatched = true;
+    // Сброс (Q) — нажатие. Q и экранная Q в меню — «назад».
+    if (this.keyboard.consumePress('KeyQ')) this.dropLatched = this.menuBackLatched = true;
+    if (this.touch?.consumeDrop?.()) this.dropLatched = this.menuBackLatched = true;
+    // Кнопки меню геймпада (фиксированные): A / ×, B / ○, LB / RB.
+    const menu = pad?.menu ?? { confirm: false, back: false, prevTab: false, nextTab: false };
+    const was = this.#padMenuWas;
+    if (menu.confirm && !was.confirm) this.menuSelectLatched = true;
+    if (menu.back && !was.back) this.menuBackLatched = true;
+    if (menu.prevTab && !was.prevTab) this.menuTabLatched = -1;
+    if (menu.nextTab && !was.nextTab) this.menuTabLatched = 1;
+    this.#padMenuWas = { ...menu };
     const padDrop = Boolean(pad?.drop);
     if (padDrop && !this.#padDropWasDown) this.dropLatched = true;
     this.#padDropWasDown = padDrop;
@@ -147,6 +188,107 @@ export class InputManager {
     this.#padSwitchWasDir = navKey;
     this.#addSwitch(this.wheel?.consumeSwitch() ?? 0);
     this.#addSwitch(this.touch?.consumeSwitch() ?? 0);
+
+    // Пауза — по фронту нажатия.
+    if (this.keyboard.consumePress('Escape')) this.pauseLatched = true;
+    const padPause = Boolean(pad?.pause);
+    if (padPause && !this.#padPauseWasDown) this.pauseLatched = true;
+    this.#padPauseWasDown = padPause;
+
+    // Меню: стрелки / WASD (каждое нажатие) и стик (по выходу из центра).
+    for (const [code, dir] of Object.entries(MENU_NAV_KEYS)) {
+      if (this.keyboard.consumePress(code)) this.menuNavLatched = { ...dir };
+    }
+    const stick = pad?.stickNav ?? { x: 0, y: 0 };
+    const stickKey = `${stick.x},${stick.y}`;
+    if ((stick.x !== 0 || stick.y !== 0) && stickKey !== this.#padStickWas) this.menuNavLatched = { ...stick };
+    this.#padStickWas = stickKey;
+
+    // Новые нажатия кнопок геймпада — для «Нажмите кнопку…» в настройках.
+    const pressedNow = new Set(pad?.pressed ?? []);
+    for (const index of pressedNow) {
+      if (!this.#padPressedWas.has(index)) this.padPresses.push(index);
+    }
+    this.#padPressedWas = pressedNow;
+  }
+
+  /** true один раз на нажатие Esc или кнопки паузы геймпада. */
+  consumePause() {
+    const was = this.pauseLatched;
+    this.pauseLatched = false;
+    return was;
+  }
+
+  /** Шаг выбора в меню ({x, y}, каждое -1/0/1) с прошлого вызова. */
+  consumeMenuNav() {
+    const nav = this.menuNavLatched;
+    this.menuNavLatched = { x: 0, y: 0 };
+    return nav;
+  }
+
+  /** «Выбрать» в меню: E, экранная E, A (×). */
+  consumeMenuSelect() {
+    const was = this.menuSelectLatched;
+    this.menuSelectLatched = false;
+    return was;
+  }
+
+  /** «Назад» в меню: Q, экранная Q, B (○). Esc и кнопка паузы — consumePause. */
+  consumeMenuBack() {
+    const was = this.menuBackLatched;
+    this.menuBackLatched = false;
+    return was;
+  }
+
+  /** Соседняя вкладка меню: LB / L1 = -1, RB / R1 = 1, иначе 0. */
+  consumeMenuTab() {
+    const dir = this.menuTabLatched;
+    this.menuTabLatched = 0;
+    return dir;
+  }
+
+  /** Индексы кнопок геймпада, нажатых с прошлого вызова. */
+  consumePadPresses() {
+    const presses = this.padPresses;
+    this.padPresses = [];
+    return presses;
+  }
+
+  /** Сбрасывает все защёлкнутые нажатия (открытие и закрытие меню: старое нажатие не срабатывает позже). */
+  clearLatches() {
+    this.interactLatched = false;
+    this.dropLatched = false;
+    this.takeLatched = false;
+    this.undoLatched = false;
+    this.redoLatched = false;
+    this.switchLatched = 0;
+    this.navLatched = { x: 0, y: 0 };
+    this.menuNavLatched = { x: 0, y: 0 };
+    this.pauseLatched = false;
+    this.menuSelectLatched = false;
+    this.menuBackLatched = false;
+    this.menuTabLatched = 0;
+    this.padPresses = [];
+  }
+
+  /**
+   * После смены раскладки геймпада: кнопка, которую сейчас держат (только что назначенная), не должна
+   * сработать как новое нажатие своего нового действия. Отпущенные кнопки сбросятся следующим опросом.
+   */
+  holdPadActions() {
+    this.#padInteractWasDown = true;
+    this.#padDropWasDown = true;
+    this.#padTakeWasDown = true;
+    this.#padPauseWasDown = true;
+    this.padUndoWasDown = true;
+    this.padRedoWasDown = true;
+    this.#padMenuWas = { confirm: true, back: true, prevTab: true, nextTab: true };
+    this.clearLatches();
+  }
+
+  /** Семейство геймпада для подписей: принудительное (?pad=) или подключённое. */
+  get padKind() {
+    return this.forcedPadKind ?? this.gamepadKind;
   }
 
   #addSwitch(dir) {
@@ -198,19 +340,26 @@ export class InputManager {
     return this.lastDevice === 'gamepad' ? this.gamepadKind : this.lastDevice;
   }
 
+  /** Подпись действия: у геймпада — по текущей раскладке (кнопки могут быть переназначены, этап 12а). */
+  #label(table, action) {
+    const device = this.labelDevice();
+    const button = this.gamepad?.bindings?.[action];
+    if (PAD_KINDS.includes(device) && button !== undefined) return padKeyLabel(device, button);
+    return table[device];
+  }
+
   getTakeLabel() {
-    return TAKE_LABELS[this.labelDevice()];
+    return this.#label(TAKE_LABELS, 'take');
   }
 
   /** Все подписи кнопок для подсказок. */
   getLabels() {
-    const device = this.labelDevice();
     return {
-      interact: INTERACT_LABELS[device],
-      drop: DROP_LABELS[device],
-      take: TAKE_LABELS[device],
-      undo: UNDO_LABELS[device],
-      redo: REDO_LABELS[device],
+      interact: this.#label(INTERACT_LABELS, 'interact'),
+      drop: this.#label(DROP_LABELS, 'drop'),
+      take: this.#label(TAKE_LABELS, 'take'),
+      undo: this.#label(UNDO_LABELS, 'undo'),
+      redo: this.#label(REDO_LABELS, 'redo'),
     };
   }
 
@@ -227,7 +376,7 @@ export class InputManager {
   }
 
   getDropLabel() {
-    return DROP_LABELS[this.labelDevice()];
+    return this.#label(DROP_LABELS, 'drop');
   }
 
   /** Кнопка взаимодействия сейчас зажата (для действий с удержанием). */
@@ -249,6 +398,6 @@ export class InputManager {
 
   /** Подпись кнопки взаимодействия для последнего использованного устройства. */
   getInteractLabel() {
-    return INTERACT_LABELS[this.labelDevice()];
+    return this.#label(INTERACT_LABELS, 'interact');
   }
 }

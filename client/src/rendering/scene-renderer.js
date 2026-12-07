@@ -17,7 +17,8 @@ import { drawPixelText } from './pixel-shapes.js';
 import { ATLAS_SPRITES, SPRITE_SCALE } from './sprite-catalog.js';
 import { HEAD_OFFSET, drawInteraction } from './interaction-renderer.js';
 import { drawUiKey, drawUiLabel, uiPanelSize } from './ui-container.js';
-import { drawDaySummary, drawDefeat, drawHud, drawNotifications } from './hud.js';
+import { drawDaySummary, drawDefeat, drawHud } from './hud.js';
+import { alarmFlashAlpha } from './alarm-flash.js';
 import { atlasSpriteSize, drawAtlasSprite, drawCharacter, drawGoodsSprite, drawSheetRect, goodsSpriteSize } from './sprite-draw.js';
 
 const DOOR_COLOR = '#8a5a2b';
@@ -56,9 +57,10 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
   for (const spot of scene.dirt ?? []) drawDirt(ctx, spot, cam, ts);
 
   // Оборудование и персонаж сортируются по нижнему краю: кто ниже, тот ближе к зрителю.
-  // Ворота мигают, пока не кончилась тревога (вор с товаром прошёл через них): 4 раза в секунду.
-  const alarmOn = game.alarmSeconds > 0 && Math.floor(game.alarmSeconds * 4) % 2 === 0;
-  const drawables = scene.objects.map((object) => objectDrawable(object, ts, alarmOn));
+  // Ворота мигают, пока не кончилась тревога (вор с товаром прошёл через них); частота и яркость —
+  // по настройке «Вспышки и мигание» (docs/10 §10, этап 12а).
+  const alarmAlpha = alarmFlashAlpha(game.alarmSeconds, ui.flashes);
+  const drawables = scene.objects.map((object) => objectDrawable(object, ts, alarmAlpha));
   for (const item of scene.items ?? []) drawables.push(itemDrawable(item));
   if (scene === game.hall) {
     // Покупатели — в торговом зале; товары на ленте и пакет — поверх кассы.
@@ -104,7 +106,6 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
     drawBuildOverlay(ctx, assets, game, build, scene, cam, ts, width, height);
     drawPopups(ctx, game, scene, cam, ts);
     drawHud(ctx, assets, game, width, height);
-    drawNotifications(ctx, assets, game.notifications, width, height);
     return cam;
   }
 
@@ -154,7 +155,7 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
   if (game.cashier) drawCashierHints(ctx, assets, game, footX, footY, ui, width);
   drawPopups(ctx, game, scene, cam, ts);
   drawHud(ctx, assets, game, width, height);
-  drawNotifications(ctx, assets, game.notifications, width, height);
+  // Уведомления — на отдельном холсте поверх меню паузы и компьютера (docs/09 §10, этап 12а): main.js.
   if (game.daySummary) drawDaySummary(ctx, game.daySummary, width, height);
   if (game.defeat) drawDefeat(ctx, game.defeat, width, height);
   return cam;
@@ -589,7 +590,7 @@ function drawPopups(ctx, game, scene, cam, ts) {
 /** Настенный стеллаж поднят над линией пола, чтобы висел на стене (пользователь: 4 + 3 px). Все новые — на этой же высоте. */
 const WALL_MOUNT_LIFT = 7;
 
-function objectDrawable(object, ts, alarmOn = false) {
+function objectDrawable(object, ts, alarmAlpha = 0) {
   const type = EQUIPMENT_TYPES[object.type];
   const { w, h } = atlasSpriteSize(type.sprite);
   const bottom = (object.row + 1) * ts;
@@ -602,9 +603,12 @@ function objectDrawable(object, ts, alarmOn = false) {
       drawAtlasSprite(ctx, assets, type.sprite, dx, dy);
       if (object.slots) drawShelfGoods(ctx, assets, object, type.sprite, dx, dy);
       if (object.cells) drawRackBoxes(ctx, assets, object, dx, dy);
-      if (alarmOn && type.kind === 'gate') {
+      if (alarmAlpha > 0 && type.kind === 'gate') {
+        ctx.save();
+        ctx.globalAlpha = alarmAlpha;
         ctx.fillStyle = ALARM_COLOR;
         ctx.fillRect(Math.round(dx), Math.round(dy), w, h);
+        ctx.restore();
       }
     },
   };

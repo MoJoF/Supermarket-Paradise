@@ -2,10 +2,13 @@
 // закрывается только кнопкой X. Вкладка «Рабочий день» с кнопкой «Начать рабочий день» /
 // «Закончить рабочий день» (пользователь 2026-12-07). Вкладки «Персонал» (этап 9), «Заказ» и «Цены»
 // (пользователь 2026-12-07: простой вариант до этапа 12).
-// ВРЕМЕННО: внешний вид и остальные вкладки (склад, строительство, развитие…) — этап 12;
-// управление геймпадом — этап 12 (сейчас мышь, касание, Tab / Enter).
+// ВРЕМЕННО: внешний вид и остальные вкладки (склад, развитие…) — этап 12г.
+// Управление — как в настройках (пользователь 2026-12-07): стрелки / крестовина / стик — пункты,
+// E / A (×) — нажать, LB / RB (L1 / R1) — вкладки, B (○) / Esc / Q — закрыть (как кнопка X).
+// Вкладки и X в выбор не входят; при открытии и смене вкладки фокус — на первом пункте.
 
 import { formatClock } from '../game/economy/day-cycle.js';
+import { ensureFocus, focusItemAt, focusedIndex, handleMenuInput } from './menu-navigation.js';
 import { formatMoney } from '../rendering/hud.js';
 import { OrderPanel } from './order-panel.js';
 import { PricePanel } from './price-panel.js';
@@ -51,8 +54,34 @@ export class ComputerScreen {
     });
   }
 
+  /** Соседняя вкладка по кругу (LB / RB, L1 / R1). */
+  switchTab(dir) {
+    const names = this.tabs.map((tab) => tab.dataset.tab);
+    const index = names.indexOf(this.tab);
+    this.#showTab(names[(((index + dir) % names.length) + names.length) % names.length]);
+  }
+
+  /**
+   * Ввод клавиатуры и геймпада на один шаг симуляции, пока компьютер открыт (main.js).
+   * @param {{ nav:{x:number,y:number}, select:boolean, back:boolean, tab:number }} input
+   */
+  handleInput({ nav, select, back, tab }) {
+    if (!this.game?.computerOpen) return;
+    if (back) {
+      this.game.closeComputer();
+      return;
+    }
+    if (tab !== 0) {
+      this.switchTab(tab);
+      return;
+    }
+    handleMenuInput(this.root, { nav, select });
+  }
+
   #showTab(name) {
     this.tab = name;
+    /** Фокус — на первый пункт новой вкладки, когда она отрисуется. */
+    this.focusFirst = true;
     for (const tab of this.tabs) {
       const active = tab.dataset.tab === name;
       tab.classList.toggle('active', active);
@@ -75,9 +104,11 @@ export class ComputerScreen {
     if (!this.wasOpen) {
       this.wasOpen = true;
       this.message = '';
-      this.button.focus();
+      this.focusFirst = true;
     }
 
+    // Панели перерисовываются при изменении данных — выбранный пункт остаётся тем же по порядку.
+    const focused = focusedIndex(this.root);
     this.tabPanels[this.tab]?.update(game);
     const day = game.day;
     this.dayText.textContent = `День ${day.day}`;
@@ -94,5 +125,12 @@ export class ComputerScreen {
     const blocked = starting ? day.startBlockReason() : day.endBlockReason(game.customersInside);
     this.button.disabled = Boolean(blocked);
     this.reasonText.textContent = blocked || this.message;
+
+    if (this.focusFirst) {
+      this.focusFirst = false;
+      ensureFocus(this.root);
+    } else if (focused >= 0 && focusedIndex(this.root) === -1) {
+      focusItemAt(this.root, focused);
+    }
   }
 }

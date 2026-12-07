@@ -66,7 +66,7 @@ test('геймпад: стик с мёртвой зоной, крестовин�
   press(both, 13);
   assert.deepEqual(readGamepad(both).nav, { x: 0, y: 0 });
   const q = pad();
-  press(q, 3);
+  press(q, 0);
   assert.equal(readGamepad(q).interact, true);
   assert.equal(readGamepad(q).active, true);
 });
@@ -101,10 +101,10 @@ test('менеджер: клавиатура и геймпад работают 
   assert.equal(manager.getInteractLabel(), 'E');
   assert.equal(manager.consumeInteract(), true);
 
-  press(pads[0], 3);
+  press(pads[0], 0);
   manager.poll();
   assert.equal(manager.lastDevice, 'gamepad');
-  assert.equal(manager.getInteractLabel(), 'Y');
+  assert.equal(manager.getInteractLabel(), 'A');
   assert.equal(manager.consumeInteract(), true);
 
   target.fire('keydown', { code: 'KeyW' });
@@ -112,12 +112,12 @@ test('менеджер: клавиатура и геймпад работают 
   assert.equal(manager.lastDevice, 'keyboard');
 });
 
-test('менеджер: PlayStation показывает △, удержание кнопки не повторяет взаимодействие', () => {
+test('менеджер: PlayStation показывает ×, удержание кнопки не повторяет взаимодействие', () => {
   const ps = pad({ id: 'DualSense Wireless Controller' });
   const { manager } = makeManager([ps]);
-  press(ps, 3);
+  press(ps, 0);
   manager.poll();
-  assert.equal(manager.getInteractLabel(), 'TRIANGLE');
+  assert.equal(manager.getInteractLabel(), 'CROSS');
   assert.equal(manager.consumeInteract(), true);
   manager.poll();
   manager.poll();
@@ -217,8 +217,8 @@ test('?pad=: принудительные подписи геймпада не �
   target.fire('keydown', { code: 'KeyE' });
   manager.poll();
   assert.equal(manager.lastDevice, 'keyboard');
-  assert.deepEqual(manager.getLabels(), { interact: 'Y', drop: 'B', take: 'X', undo: 'LB', redo: 'RB' });
+  assert.deepEqual(manager.getLabels(), { interact: 'A', drop: 'B', take: 'X', undo: 'LB', redo: 'RB' });
   manager.forcedPadKind = 'playstation';
-  assert.deepEqual(manager.getLabels(), { interact: 'TRIANGLE', drop: 'CIRCLE', take: 'SQUARE', undo: 'L1', redo: 'R1' });
-  assert.equal(manager.getInteractLabel(), 'TRIANGLE');
+  assert.deepEqual(manager.getLabels(), { interact: 'CROSS', drop: 'CIRCLE', take: 'SQUARE', undo: 'L1', redo: 'R1' });
+  assert.equal(manager.getInteractLabel(), 'CROSS');
 });

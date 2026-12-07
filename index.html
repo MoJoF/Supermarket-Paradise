@@ -32,14 +32,15 @@
   <!-- Компьютер в кабинете (docs/09 §8): полноэкранный, закрывается только кнопкой X. -->
   <div id="computer-screen" hidden>
     <div class="computer-header">
-      <div class="computer-tabs" role="tablist">
+      <!-- Вкладки и X не входят в выбор геймпадом: вкладки — LB / RB, закрыть — B / Esc (пользователь 2026-12-07). -->
+      <div class="computer-tabs" role="tablist" data-nav-skip>
         <button type="button" class="computer-tab active" role="tab" aria-selected="true" data-tab="day">Рабочий день</button>
         <button type="button" class="computer-tab" role="tab" aria-selected="false" data-tab="staff">Персонал</button>
         <button type="button" class="computer-tab" role="tab" aria-selected="false" data-tab="order">Заказ</button>
         <button type="button" class="computer-tab" role="tab" aria-selected="false" data-tab="prices">Цены</button>
         <button type="button" class="computer-tab" role="tab" aria-selected="false" data-tab="build">Строительство</button>
       </div>
-      <button id="computer-close" type="button" aria-label="Закрыть компьютер">X</button>
+      <button id="computer-close" type="button" aria-label="Закрыть компьютер" data-nav-skip>X</button>
     </div>
     <div class="computer-body" data-panel="day">
       <p id="computer-day"></p>
@@ -66,6 +67,24 @@
       <button type="button" data-build="done">Готово</button>
     </div>
   </div>
+
+  <!-- Меню паузы (docs/09 §7, этап 12а): мир не останавливается. Esc / Menu (Options) / кнопка «||». -->
+  <button id="pause-button" type="button" aria-label="Пауза" hidden>||</button>
+  <div id="pause-menu" hidden>
+    <div class="menu-panel pause-panel">
+      <p class="menu-title">Пауза</p>
+      <button type="button" data-menu="continue">Продолжить</button>
+      <button type="button" data-menu="settings">Настройки</button>
+      <button type="button" data-menu="exit" disabled>Выйти из супермаркета</button>
+      <p class="menu-note">Выход появится вместе с сохранениями</p>
+    </div>
+  </div>
+  <!-- Настройки (docs/10): полностью заменяют меню паузы; содержимое строит settings-screen.js. -->
+  <div id="settings-screen" hidden></div>
+  <!-- Расстановка сенсорного управления (docs/10 §7): панель с размерами, кнопки перетаскиваются. -->
+  <div id="touch-editor" hidden></div>
+  <!-- Уведомления и FPS поверх меню и компьютера (docs/09 §10). Нажатия проходят насквозь. -->
+  <canvas id="overlay-canvas"></canvas>
 
   <!-- Поражение: новая игра (загрузка сохранений — этап 13). -->
   <button id="new-game-button" type="button" hidden>Новая игра</button>

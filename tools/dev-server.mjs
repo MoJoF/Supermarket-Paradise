@@ -5,9 +5,21 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { networkInterfaces } from 'node:os';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const PORT = Number(process.env.PORT) || 8080;
+// Все сетевые интерфейсы: игру можно открыть с телефона, планшета и других компьютеров в локальной сети
+// (просьба пользователя 2026-12-07). HOST=127.0.0.1 — только этот компьютер.
+const HOST = process.env.HOST || '0.0.0.0';
+
+/** IPv4-адреса компьютера в локальной сети. */
+function lanAddresses() {
+  return Object.values(networkInterfaces())
+    .flat()
+    .filter((net) => net && net.family === 'IPv4' && !net.internal && !net.address.startsWith('169.254.'))
+    .map((net) => net.address);
+}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -49,6 +61,10 @@ const server = createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, HOST, () => {
   console.log(`Dev server: http://localhost:${PORT}`);
+  if (HOST !== '0.0.0.0') return;
+  for (const address of lanAddresses()) console.log(`  в локальной сети: http://${address}:${PORT}`);
+  // Браузеры разрешают геймпад, service worker (офлайн) и установку PWA только на localhost и https.
+  console.log('  по адресу сети геймпад и офлайн-режим не работают (нужен localhost или https)');
 });

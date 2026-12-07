@@ -126,6 +126,11 @@ export class Game {
     this.processedCommands = new Map();
     /** Компьютер в кабинете открыт (полноэкранный интерфейс, docs/09 §8). */
     this.computerOpen = false;
+    /**
+     * Меню паузы открыто (docs/09 §7, этап 12а): мир идёт, персонаж стоит, действия не принимаются.
+     * Остановка мира при смене вкладки — забота клиента (main.js), не симуляции.
+     */
+    this.menuOpen = false;
     /** Режим строительства (этап 11а): вход и выход — через компьютер. @type {BuildMode | null} */
     this.build = null;
     /** Итоги закончившегося дня, пока они на экране. @type {{ day: number, stats: object, remaining: number } | null} */
@@ -231,6 +236,35 @@ export class Game {
     this.computerOpen = false;
   }
 
+  // ---------- Меню паузы (docs/09 §7, этап 12а) ----------
+
+  /**
+   * Почему меню паузы сейчас открыть нельзя; null — можно.
+   * Нельзя во время ремонта и уборки (удержание действия, docs/09 §7). ВРЕМЕННО: также при открытом
+   * компьютере, в режиме строительства и после поражения — у них свои кнопки выхода.
+   */
+  menuBlockReason() {
+    if (this.interaction.isHolding) return 'Сначала закончите действие';
+    if (this.computerOpen || this.build) return 'Сначала закройте компьютер';
+    if (this.defeat) return 'Игра окончена';
+    return null;
+  }
+
+  /**
+   * @param {{ force?: boolean }} [options]  force — открыть в любом случае (возврат на вкладку, docs/10 §5)
+   * @returns {{ ok: boolean, reason?: string }}
+   */
+  openMenu({ force = false } = {}) {
+    const reason = force ? null : this.menuBlockReason();
+    if (reason) return { ok: false, reason };
+    this.menuOpen = true;
+    return { ok: true };
+  }
+
+  closeMenu() {
+    this.menuOpen = false;
+  }
+
   /** «Начать рабочий день»: магазин открывается, часы идут с 08:00. */
   startWorkDay() {
     const result = this.day.start();
@@ -322,8 +356,9 @@ export class Game {
     this.customers.update(dt, this, this.hall);
     this.staff.update(dt, this);
     this.notifications.update(dt, this.computerOpen);
-    if (this.computerOpen) {
-      // Персонаж неподвижно стоит перед компьютером (docs/09 §8); мир продолжает симуляцию.
+    if (this.computerOpen || this.menuOpen) {
+      // Персонаж неподвижно стоит перед компьютером (docs/09 §8) или пока открыто меню паузы (docs/09 §7);
+      // мир продолжает симуляцию.
       this.player.update(dt, { x: 0, y: 0 }, this.scenes);
       return [];
     }
