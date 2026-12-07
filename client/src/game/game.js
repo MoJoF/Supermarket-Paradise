@@ -34,6 +34,7 @@ import { StaffSystem } from './staff/staff.js';
 import { clearGoods, isDetainable, returnGoods } from './security/theft.js';
 import { INTERACT_RADIUS, distanceToRect } from './interaction/targets.js';
 import { CLEAN_SECONDS, dirtOf, placeMop, removeDirt, returnMop } from './cleaning/dirt.js';
+import { REASON_TEXT, Reputation } from './reputation/reputation.js';
 
 /** Намерение игрока, в котором есть только движение (для тестов и простых вызовов). */
 export const moveIntent = (move) => ({
@@ -98,8 +99,8 @@ export class Game {
     this.market = new Market();
     this.discounts = new DiscountBook();
     this.progression = new Progression();
-    /** Репутация магазина (docs/01: старт 100). Изменение — этап 10. */
-    this.reputation = 100;
+    /** Репутация магазина (docs/01: старт 100): штрафы раз в игровой час, восстановление в конце дня (этап 10в). */
+    this.rep = new Reputation();
     this.day = new DayCycle();
     /** Купленные расширения зала и склада (этап 11) — от них растёт аренда. */
     this.expansions = 0;
@@ -157,6 +158,15 @@ export class Game {
     return this.scenes.get(SCENE_ID.HALL);
   }
 
+  /** Репутация 0–100 (влияет на поток следующего дня, docs/04 §7). */
+  get reputation() {
+    return this.rep.value;
+  }
+
+  set reputation(value) {
+    this.rep.value = Math.max(0, Math.min(100, value));
+  }
+
   /** Аренда за день. */
   get rentCents() {
     return BASE_RENT_CENTS + RENT_PER_EXPANSION_CENTS * this.expansions;
@@ -185,7 +195,10 @@ export class Game {
   /** «Начать рабочий день»: магазин открывается, часы идут с 08:00. */
   startWorkDay() {
     const result = this.day.start();
-    if (result.ok) this.customers.startDay(this, this.hall);
+    if (result.ok) {
+      this.customers.startDay(this, this.hall);
+      this.rep.startDay(this.day.minutes);
+    }
     return result;
   }
 
@@ -208,9 +221,16 @@ export class Game {
     clearGoods(this.scenes);
     // Швабра возвращается в кабинет (docs/08 §11); пятна остаются (пользователь 2026-12-07).
     returnMop(this, GAME_CONFIG.tileSize);
+    // Без штрафов за день — восстановление репутации (пользователь 2026-12-07).
+    this.rep.endDay();
     this.day.phase = 'summary';
     this.computerOpen = false;
-    this.daySummary = { day: this.day.day, stats: this.ledger.dayStats(), remaining: DAY_SUMMARY_SECONDS };
+    this.daySummary = {
+      day: this.day.day,
+      stats: this.ledger.dayStats(),
+      reputation: { from: this.rep.dayStartValue, to: this.reputation },
+      remaining: DAY_SUMMARY_SECONDS,
+    };
     return { ok: true, defeat: false };
   }
 
@@ -254,6 +274,11 @@ export class Game {
     }
     this.day.update(dt);
     this.#tickDisplay(dt);
+    // Раз в игровой час — штраф за самую сильную проблему (пользователь 2026-12-07).
+    const penalty = this.rep.update(dt, this);
+    if (penalty && penalty.amount !== 0) {
+      this.notifications.push(`Репутация ${penalty.amount}: ${REASON_TEXT[penalty.reason]}`, 'warning');
+    }
     // Покупатели живут независимо от того, где игрок и открыт ли компьютер.
     this.customers.update(dt, this, this.hall);
     this.staff.update(dt, this);

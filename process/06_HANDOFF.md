@@ -33,7 +33,7 @@
 
 ## 3. Следующий шаг
 
-Этапы 7–9, 10а и 10б сделаны (см. 04_WORK_LOG). Следующий — 10в, репутация: спросить значения (docs/15 §4). Загрязнения — `game/cleaning/dirt.js` (пятна в `scene.dirt`), воры — `game/security/theft.js`.
+Этапы 7–10 сделаны (см. 04_WORK_LOG). Репутация — `game/reputation/reputation.js` (`game.rep`; `game.reputation` — геттер), отладка `?rep=40`, SW v30. Открыт вопрос баланса «нет товара» (02, S10в), затем этап 11. Загрязнения — `game/cleaning/dirt.js` (пятна в `scene.dirt`), воры — `game/security/theft.js`.
 Персонал — `game/staff/staff.js` (`StaffSystem`: hire/fire/changeRole/raiseSalary/paySalaries, задачи кассира, грузчика, продавца; переходы через двери `nextDoor`). Ходьба NPC — `game/npc/walker.js` (общая с покупателями). Охраннику этапа 10 — добавить задачу в `#chooseTask` и убрать guard из `ROLES_WITHOUT_TASKS` (`roles.js`). Вкладка компьютера — `ui/staff-panel.js`.
 Покупатели — `game/customers/customers.js` (`CustomerSystem`: состояния outside → entering → shopping/to-shelf/browsing → to-checkout/queued/at-register → leaving → exiting → gone; `scan(game, checkoutId)`; очереди `queues`). Кассир-NPC этапа 9 должен вызывать тот же `scan`. Маршрут — `scene.customerRoutes` в `scenes.js`; места у кассы — `cashierSpot` / `customerSpot` в каталоге. Уведомления — `game.notifications.push(text, type)`.
 
@@ -60,7 +60,7 @@
   - `interaction-renderer.js` — `drawInteraction(ctx, interaction, foot, cam, labelOrLabels, hints, {hintOffsetX, frameRect, headStack})`.
 - `client/src/main.js` — подключение ввода; видимость экранных кнопок Q и R; отладочные параметры.
 - `index.html`, `client/styles/main.css` — экранная кнопка `#take-button`.
-- `service-worker.js` — кэш **v29**. При добавлении модуля — внести его в PRECACHE и поднять версию.
+- `service-worker.js` — кэш **v30**. При добавлении модуля — внести его в PRECACHE и поднять версию.
 
 - Экономика: `game.ledger` (баланс, статьи), `game.market`, `game.discounts`, `game.progression`, `game.day` (`economy/day-cycle.js`), `game.applyMoney(category, cents)` — единственный способ менять деньги.
 - `rendering/hud.js` — HUD, итоги, поражение; `ui/computer-screen.js` — экран компьютера (DOM поверх холста).
@@ -80,6 +80,7 @@
   - `thief` — входит вор; `staff` (+ `&staff=guard,cleaner`) — наняты сотрудники;
   - `dirt` — 4 пятна в зале; `mop` — швабра в руках; `expose` — `window.game`.
 - `?time=21:58` — день начат, часы на этом времени.
+- `?rep=40` — репутация до начала дня (план покупателей считается от неё).
 - `?start=` — точка появления игрока: `street`, `shop`, `shelves`, `shelf`, `checkout`, `warehouse`, `rack`, `computer`.
 - `?touch=1` — показать сенсорное управление на ПК. `?sprites=goods|equipment|characters` — контрольный лист текстур.
 - Примеры:

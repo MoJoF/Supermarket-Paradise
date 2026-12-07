@@ -41,6 +41,7 @@ import {
 } from '../security/theft.js';
 import { dropItem } from '../items/floor-items.js';
 import { DIRT_CHANCE, DIRT_DELAY_MAX, addDirt, canDirty } from '../cleaning/dirt.js';
+import { missedTooMuch } from '../reputation/reputation.js';
 
 /** 80% скорости игрока (пользователь 2026-12-07, как у сотрудников в docs/06). */
 export const CUSTOMER_SPEED = PLAYER_CONFIG.speed * 0.8;
@@ -244,6 +245,8 @@ export class CustomerSystem {
       alarmed: false,
       /** Через сколько секунд в зале оставит пятно (docs/05 §12); null — не оставит. */
       dirtIn: null,
+      /** Игровая минута, когда встал в очередь (репутация: ждёт дольше 15 мин). */
+      queuedAt: null,
     };
     // Пятно оставляет примерно каждый десятый покупатель там, где идёт по залу (пользователь 2026-12-07).
     if (this.dirtChance > 0 && this.rng() < this.dirtChance) customer.dirtIn = this.rng() * DIRT_DELAY_MAX;
@@ -455,7 +458,7 @@ export class CustomerSystem {
         if (c.timer >= BROWSE_SECONDS) this.#takeProduct(c, game, hall);
         break;
       case 'to-checkout':
-        this.#joinQueue(c, hall);
+        this.#joinQueue(c, game, hall);
         break;
       case 'queued':
         this.#walkQueue(dt, c, hall);
@@ -497,6 +500,8 @@ export class CustomerSystem {
       c.skipped = c.skipped.filter((id) => !c.pending.includes(id));
     }
     if (c.pending.length === 0) {
+      // Не нашёл больше половины списка — проблема для репутации в этом часу (пользователь 2026-12-07).
+      if (missedTooMuch(c)) game.rep.note('missing');
       if (c.basket.length === 0) {
         this.plan.leftEmpty += 1;
         this.#setState(c, 'leaving'); // ничего не нашёл — уходит без покупки
@@ -541,6 +546,8 @@ export class CustomerSystem {
     }
     if (index >= 0) {
       // Цена выше 200% закупочной — не покупает (docs/04 §4), без уведомления «нет товара».
+      // Для репутации — проблема «высокие цены» в этом часу (пользователь 2026-12-07).
+      game.rep.note('price');
       c.pending.shift();
       c.shelfTries = 0;
       this.#setState(c, 'shopping');
@@ -558,7 +565,7 @@ export class CustomerSystem {
   }
 
   /** Самая короткая очередь; при равенстве — случайная; выбранную не меняет (docs/05 §8). */
-  #joinQueue(c, hall) {
+  #joinQueue(c, game, hall) {
     const checkouts = hall.objects.filter((o) => EQUIPMENT_TYPES[o.type].kind === 'checkout');
     if (checkouts.length === 0) return; // касс нет — ждёт (docs/05 §8)
     const shortest = Math.min(...checkouts.map((o) => this.queueOf(o.id).length));
@@ -567,6 +574,8 @@ export class CustomerSystem {
     if (!this.queues.has(checkout.id)) this.queues.set(checkout.id, []);
     this.queues.get(checkout.id).push(c.id);
     c.checkoutId = checkout.id;
+    // Начало ожидания у кассы (для репутации); при переходе к другой кассе не сбрасывается.
+    c.queuedAt ??= game.day.minutes;
     this.#setState(c, 'queued');
   }
 

@@ -111,6 +111,8 @@ if (debug.has('rack')) {
     rack.cells[(i * 2) % rack.cells.length] =createBox(game.objectIds, productId ? { productId, count: 32, unitCostCents: 100 } : {});
   });
 }
+// ?rep=40 — репутация на старте, до начала дня — план покупателей считается от неё (проверка шкалы, восстановления и потока; этап 10в).
+if (params.has('rep')) game.reputation = Number(params.get('rep'));
 // ?debug=open — рабочий день уже начат; ?time=21:58 — начат и часы стоят на этом времени (проверка 22:00).
 const timeParam = /^(\d{1,2}):(\d{2})$/.exec(params.get('time') ?? '');
 if (debug.has('open') || timeParam) game.startWorkDay();
@@ -119,6 +121,8 @@ if (timeParam) {
   game.day.minutes = Math.max(DAY_START_MINUTES, Math.min(DAY_END_MINUTES, minutes));
   // Покупатели, которые по плану пришли бы раньше, не появляются толпой.
   game.customers.skipArrivalsBefore(game.day.minutes);
+  // Пропущенные часы репутация не проверяет: первая проверка — в следующий целый час.
+  game.rep.startDay(game.day.minutes);
 }
 // ?debug=customers — рабочий день начат и сразу на тротуаре появляются покупатели (?customers=N, по умолчанию 6).
 if (debug.has('customers')) {

@@ -67,6 +67,13 @@ export function drawHud(ctx, assets, game, width, height) {
   ctx.fillStyle = reputationColor(rep);
   ctx.fillRect(MARGIN + 1, repPanel.y + repPanel.h + 2, Math.round(((barW - 2) * rep) / 100), 2);
   drawUiPanel(ctx, atlas, `Уровень ${game.progression.level}`, repPanel.x + repPanel.w + GAP, repPanel.y);
+  // Изменение репутации — короткая надпись над шкалой (docs/09 §5), гаснет через пару секунд.
+  let repY = repPanel.y - 11;
+  for (const change of game.rep?.changes ?? []) {
+    const label = (change.delta > 0 ? '+' : '') + change.delta;
+    drawPixelText(ctx, label, MARGIN + 4, repY, change.delta > 0 ? PLUS_COLOR : MINUS_COLOR);
+    repY -= 11;
+  }
 
   return y;
 }
@@ -107,7 +114,7 @@ function drawDialog(ctx, width, height, lines) {
 }
 
 /** Строки итогов: выручка, расходы по статьям, прибыль, продано штук (пользователь 2026-12-07). */
-export function summaryLines(day, stats) {
+export function summaryLines(day, stats, reputation = null) {
   const lines = [
     { text: `Итоги дня ${day}`, center: true },
     { text: `Выручка: ${formatMoney(stats.revenueCents)}` },
@@ -117,11 +124,19 @@ export function summaryLines(day, stats) {
   for (const e of stats.expenses) lines.push({ text: `  ${e.label}: -${formatMoney(e.cents)}`, color: CLOSED_COLOR });
   lines.push({ text: `Прибыль: ${formatMoney(stats.profitCents)}`, color: stats.profitCents >= 0 ? OPEN_COLOR : CLOSED_COLOR });
   lines.push({ text: `Продано: ${stats.unitsSold} шт.` });
+  if (reputation) {
+    const delta = reputation.to - reputation.from;
+    const sign = delta > 0 ? '+' : '';
+    lines.push({
+      text: `Репутация: ${reputation.to}/100 (${sign}${delta})`,
+      color: delta > 0 ? OPEN_COLOR : delta < 0 ? CLOSED_COLOR : UI_TEXT_COLOR,
+    });
+  }
   return lines;
 }
 
 export function drawDaySummary(ctx, summary, width, height) {
-  drawDialog(ctx, width, height, summaryLines(summary.day, summary.stats));
+  drawDialog(ctx, width, height, summaryLines(summary.day, summary.stats, summary.reputation));
 }
 
 export function drawDefeat(ctx, defeat, width, height) {
