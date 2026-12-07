@@ -41,9 +41,9 @@ test('первый выбор с пустой коробкой: полка с т
     fill(shelf.slots[5], 'rice', 6);
   });
   assert.equal(selectedIndex(game), 5);
-  game.update(DT, press);
+  game.update(DT, { ...idle, takePressed: true, takeHeld: true });
   game.update(DT, idle);
-  assert.ok(game.carrying.count > 0); // забрал с нижней полки
+  assert.ok(game.carrying.count > 0); // забрал с нижней полки кнопкой «забрать»
 });
 
 test('без подходящей полки с тем же товаром — свободная, при равенстве верхняя', () => {

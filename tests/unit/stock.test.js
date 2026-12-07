@@ -134,33 +134,47 @@ test('в слот с другим товаром выложить нельзя: 
   assert.ok(game.interaction.candidates.every((t) => t.slot.index !== 0));
 });
 
-test('пустая коробка: удержание E забирает из выбранного слота по 1, после 2 с по 2', () => {
+// Забирает отдельная кнопка (R / X / □), пока зажата (решение пользователя 2026-12-07).
+const take = { ...idle, takePressed: true, takeHeld: true };
+const takeHold = { ...idle, takeHeld: true };
+
+test('пустая коробка: удержание R забирает из выбранного слота по 1, после 2 с по 2', () => {
   const { game, shelf } = atShelf();
   Object.assign(shelf.slots[2], { productId: 'rice', count: 16, batches: [{ count: 16, unitCostCents: 150 }] });
   game.update(DT, idle);
   assert.equal(game.interaction.hintTarget.slot.index, 2);
-  assert.equal(game.interaction.hintTarget.hintKey, 'interact');
-  const hold = { ...idle, interactHeld: true };
-  game.update(DT, { ...hold, interactPressed: true });
+  assert.deepEqual(game.interaction.hintTarget.actions, { put: false, take: true });
+  game.update(DT, take);
   assert.equal(game.carrying.count, 1); // первый перенос сразу
-  run(game, hold, 1.9);
+  run(game, takeHold, 1.9);
+  // Интервал 0,25 с (пользователь): за первые 2 с по 1 — 8 штук.
   const afterTwo = game.carrying.count;
-  assert.ok(afterTwo >= 4 && afterTwo <= 5, `за 2 с: ${afterTwo}`);
-  run(game, hold, 1);
+  assert.ok(afterTwo >= 8 && afterTwo <= 9, `за 2 с: ${afterTwo}`);
+  run(game, takeHold, 0.5);
   assert.ok(game.carrying.count - afterTwo >= 3, 'после 2 с по 2');
   assert.equal(game.carrying.productId, 'rice');
   assert.equal(game.carrying.count + shelf.slots[2].count, 16);
 });
 
-test('сбор: отпустили E — остановился; слот опустел — «Слот пуст»', () => {
+test('E с пустой коробкой у полки с товаром ничего не забирает', () => {
+  const { game, shelf } = atShelf();
+  Object.assign(shelf.slots[0], { productId: 'bread', count: 8, batches: [{ count: 8, unitCostCents: 100 }] });
+  game.update(DT, idle);
+  game.update(DT, { ...idle, interactPressed: true, interactHeld: true });
+  run(game, { ...idle, interactHeld: true }, 1);
+  assert.equal(game.carrying.count, 0);
+  assert.equal(shelf.slots[0].count, 8);
+});
+
+test('сбор: отпустили R — остановился; слот опустел — «Слот пуст»', () => {
   const { game, shelf } = atShelf();
   Object.assign(shelf.slots[0], { productId: 'bread', count: 3, batches: [{ count: 3, unitCostCents: 100 }] });
   game.update(DT, idle);
-  game.update(DT, { ...idle, interactPressed: true, interactHeld: true });
+  game.update(DT, take);
   run(game, idle, 1);
   assert.equal(game.carrying.count, 1);
-  game.update(DT, { ...idle, interactPressed: true, interactHeld: true });
-  run(game, { ...idle, interactHeld: true }, 2);
+  game.update(DT, take);
+  run(game, takeHold, 2);
   assert.equal(shelf.slots[0].count, 0);
   assert.equal(game.carrying.count, 3);
   assert.equal(game.interaction.message?.text, 'Слот пуст');
@@ -171,48 +185,61 @@ test('сбор: коробка полная (32) — «Коробка полна
   Object.assign(shelf.slots[0], { productId: 'bread', count: 16, batches: [{ count: 16, unitCostCents: 100 }] });
   Object.assign(shelf.slots[2], { productId: 'bread', count: 16, batches: [{ count: 16, unitCostCents: 100 }] });
   game.update(DT, idle);
-  const hold = { ...idle, interactHeld: true };
-  game.update(DT, { ...hold, interactPressed: true });
-  run(game, hold, 8);
+  game.update(DT, take);
+  for (let i = 0; i < 200 && game.transfer; i += 1) game.update(DT, takeHold);
   assert.equal(game.carrying.count, 16);
-  // Переключаемся на слот 2 и добираем (удержание у слота с тем же товаром).
+  // Переключаемся на слот 2 и добираем.
   game.update(DT, idle);
   for (let i = 0; i < 6 && game.interaction.hintTarget?.slot.index !== 2; i += 1) game.update(DT, { ...idle, switchDir: 1 });
   assert.equal(game.interaction.hintTarget.slot.index, 2);
-  game.update(DT, { ...hold, interactPressed: true });
-  for (let i = 0; i < 200 && game.transfer; i += 1) game.update(DT, hold);
+  game.update(DT, take);
+  for (let i = 0; i < 200 && game.transfer; i += 1) game.update(DT, takeHold);
   assert.equal(game.carrying.count, 32);
+  assert.equal(game.interaction.message?.text, 'Коробка полная');
+  // Полная коробка: R показывает причину.
+  game.update(DT, idle);
+  game.update(DT, take);
   assert.equal(game.interaction.message?.text, 'Коробка полная');
 });
 
-test('слот с тем же товаром: короткое E — выложить, удержание E — добрать в коробку', () => {
+test('слот с тем же товаром: E — выложить, R — добрать в коробку', () => {
   const { game, shelf } = atShelf({ productId: 'bread', count: 10, unitCostCents: 100 });
   Object.assign(shelf.slots[0], { productId: 'bread', count: 4, batches: [{ count: 4, unitCostCents: 100 }] });
   game.update(DT, idle);
   assert.equal(game.interaction.hintTarget.slot.index, 0);
-  // Короткое нажатие.
+  assert.deepEqual(game.interaction.hintTarget.actions, { put: true, take: true });
+  // E — сразу выложить, даже если держать.
   game.update(DT, { ...idle, interactPressed: true, interactHeld: true });
-  game.update(DT, idle);
+  run(game, { ...idle, interactHeld: true }, 1);
   assert.equal(shelf.slots[0].count, 14);
   assert.equal(game.carrying.count, 0);
-  // Удержание с коробкой того же товара: добирает.
-  game.carrying.productId = null;
+  // R с коробкой того же товара — добирает.
   Object.assign(game.carrying, { productId: 'bread', count: 2, batches: [{ count: 2, unitCostCents: 100 }] });
   game.update(DT, idle);
-  const hold = { ...idle, interactHeld: true };
-  game.update(DT, { ...hold, interactPressed: true });
-  run(game, hold, 1);
+  game.update(DT, take);
+  run(game, takeHold, 1);
   assert.ok(game.carrying.count > 2, `в коробке ${game.carrying.count}`);
   assert.equal(game.carrying.count + shelf.slots[0].count, 16);
+});
+
+test('R у свободной полки — «Слот пуст»; полка с чужим товаром не становится целью', () => {
+  const { game, shelf } = atShelf({ productId: 'rice', count: 5, unitCostCents: 150 });
+  Object.assign(shelf.slots[0], { productId: 'bread', count: 4, batches: [{ count: 4, unitCostCents: 100 }] });
+  game.update(DT, idle);
+  assert.ok(game.interaction.candidates.every((t) => t.slot?.index !== 0));
+  game.update(DT, take);
+  assert.equal(game.interaction.message?.text, 'Слот пуст');
+  assert.equal(shelf.slots[0].count, 4);
+  assert.equal(game.carrying.count, 5);
 });
 
 test('во время сбора игрок неподвижен', () => {
   const { game, shelf } = atShelf();
   Object.assign(shelf.slots[0], { productId: 'bread', count: 16, batches: [{ count: 16, unitCostCents: 100 }] });
   game.update(DT, idle);
-  game.update(DT, { ...idle, interactPressed: true, interactHeld: true });
+  game.update(DT, take);
   const x = game.player.x;
-  game.update(DT, { ...idle, move: { x: 1, y: 0 }, interactHeld: true });
+  game.update(DT, { ...takeHold, move: { x: 1, y: 0 } });
   assert.equal(game.player.x, x);
 });
 

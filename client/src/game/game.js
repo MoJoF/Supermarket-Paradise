@@ -30,6 +30,8 @@ export const moveIntent = (move) => ({
   interactPressed: false,
   interactHeld: false,
   switchDir: 0,
+  takePressed: false,
+  takeHeld: false,
   nav: { x: 0, y: 0 },
   pointId: null,
   pointClick: false,
@@ -41,11 +43,6 @@ export const moveIntent = (move) => ({
 export const BALANCE_CHANGE_SECONDS = 2;
 /** Сколько секунд видна надпись над слотом. ВРЕМЕННО. */
 export const POPUP_SECONDS = 1;
-/**
- * У слота с тем же товаром E различает нажатие (выложить) и удержание (добрать в коробку).
- * Порог удержания, с. ВРЕМЕННО.
- */
-export const HOLD_THRESHOLD_SECONDS = 0.3;
 
 /** Стеллажи, с которыми игрок перекладывает товар. */
 const SHELF_TYPES = new Set(['shelf-small', 'wall-shelf']);
@@ -72,10 +69,8 @@ export class Game {
     /** Предмет в руках игрока (docs/08: только один). */
     this.carrying = null;
     /**
-     * Сбор товара из выбранного слота в пустую коробку при удержании E.
-     * pending — E нажата у слота с тем же товаром, ещё не ясно: нажатие или удержание.
-     * @type {{ mode: 'take', shelfId: string, slot: number, timer: TransferTimer }
-     *      | { mode: 'pending', shelfId: string, slot: number, elapsed: number } | null}
+     * Сбор товара из выбранного слота в коробку, пока зажата кнопка «забрать» (R / X / □).
+     * @type {{ shelfId: string, slot: number, timer: TransferTimer } | null}
      */
     this.transfer = null;
     /** Изменения баланса для всплывающего текста у баланса («+$8»). Только отображение. */
@@ -125,6 +120,7 @@ export class Game {
     });
     for (const event of events) this.#handleInteraction(scene, event, events);
     if (intent.dropPressed && !this.transfer) this.#onDropPressed(scene, events);
+    if (intent.takePressed && !this.transfer) this.#onTakePressed();
     this.#updateTransfer(dt, scene, intent, events);
     for (const change of this.balanceChanges) change.remaining -= dt;
     this.balanceChanges = this.balanceChanges.filter((c) => c.remaining > 0);
@@ -160,8 +156,9 @@ export class Game {
       const slotTargets = [];
       object.slots.forEach((slot, index) => {
         // С товаром: выложить (или добрать тот же товар); пустая коробка: забрать.
-        const usable = canStockSlot(object, index, box) || canTakeSlot(object, index, box);
-        if (!usable) return;
+        // put — E выкладывает; take — кнопка «забрать» (R / X / □) забирает (решение пользователя 2026-12-07).
+        const actions = { put: canStockSlot(object, index, box), take: canTakeSlot(object, index, box) };
+        if (!actions.put && !actions.take) return;
         // Левая или правая половина стеллажа: ближайший к игроку слот выбирается первым.
         const half = rect.w / 2;
         const slotRect = { x: rect.x + (index % 2) * half, y: rect.y, w: half, h: rect.h };
@@ -169,7 +166,7 @@ export class Game {
         // потом свободная; с пустой коробкой в цели попадают только полки с товаром.
         const priority = box.count > 0 && object.slots[index].count === 0 ? 1 : 0;
         const grid = { group: object.id, row: Math.floor(index / 2), col: index % 2, priority };
-        slotTargets.push({ ...base, id: `${object.id}#${index}`, rect: slotRect, available: true, unavailableReason: '', slot: { objectId: object.id, index }, grid });
+        slotTargets.push({ ...base, id: `${object.id}#${index}`, rect: slotRect, available: true, unavailableReason: '', slot: { objectId: object.id, index }, grid, actions });
       });
       if (slotTargets.length > 0) targets.push(...slotTargets);
       else {
@@ -232,17 +229,25 @@ export class Game {
     }
     if (slotText === undefined || !SHELF_TYPES.has(object.type)) return;
     const index = Number(slotText);
-    const canPut = canStockSlot(object, index, this.carrying);
-    const canGet = canTakeSlot(object, index, this.carrying);
-    if (canGet && this.carrying.count > 0) {
-      // Слот с тем же товаром: нажать — выложить, удержать — добрать в коробку. Решение — по времени удержания.
-      this.transfer = { mode: 'pending', shelfId: object.id, slot: index, elapsed: 0 };
-    } else if (canPut) {
-      this.#stock(scene, object, index, events);
-    } else if (canGet) {
-      // Удержание E забирает из слота — по 1, после 2 секунд по 2.
-      this.transfer = { mode: 'take', shelfId: object.id, slot: index, timer: new TransferTimer(0) };
+    // E только выкладывает; забирает отдельная кнопка (решение пользователя 2026-12-07).
+    if (canStockSlot(object, index, this.carrying)) this.#stock(scene, object, index, events);
+  }
+
+  /**
+   * Кнопка «забрать» (R / X / □): пока зажата, товар из выбранного слота переходит в коробку —
+   * по 1, после 2 секунд по 2. Работает с пустой коробкой и с коробкой того же товара.
+   */
+  #onTakePressed() {
+    const target = this.interaction.hintTarget;
+    if (!target?.slot || this.player.isMoving || this.interaction.isHolding) return;
+    const box = this.carrying;
+    if (box?.kind !== 'box') return;
+    if (!target.actions?.take) {
+      // Полка с чужим товаром целью не бывает: остаются полная коробка или пустой слот.
+      this.interaction.showMessage(box.count >= BOX_CAPACITY ? 'Коробка полная' : 'Слот пуст');
+      return;
     }
+    this.transfer = { shelfId: target.slot.objectId, slot: target.slot.index, timer: new TransferTimer(0) };
   }
 
   /** E у ячейки складского стеллажа: положить коробку или взять её (мгновенно, как подбор). */
@@ -304,22 +309,7 @@ export class Game {
     if (!transfer) return;
     const shelf = scene.objects.find((o) => o.id === transfer.shelfId);
     const box = this.carrying;
-    if (transfer.mode === 'pending') {
-      transfer.elapsed += dt;
-      if (shelf && box && !intent.interactHeld) {
-        // Короткое нажатие — выложить (если в слоте есть место).
-        this.transfer = null;
-        if (canStockSlot(shelf, transfer.slot, box)) this.#stock(scene, shelf, transfer.slot, events);
-        return;
-      }
-      if (!shelf || !box || transfer.elapsed < HOLD_THRESHOLD_SECONDS) {
-        if (!shelf || !box) this.transfer = null;
-        return;
-      }
-      // Держат дольше порога — добирать из слота.
-      this.transfer = { mode: 'take', shelfId: transfer.shelfId, slot: transfer.slot, timer: new TransferTimer(0) };
-    }
-    if (!intent.interactHeld || !shelf || !box) {
+    if (!intent.takeHeld || !shelf || !box) {
       this.transfer = null;
       return;
     }

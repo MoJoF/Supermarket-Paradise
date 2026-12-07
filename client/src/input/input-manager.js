@@ -11,6 +11,15 @@ export const INTERACT_LABELS = Object.freeze({
   playstation: 'TRIANGLE', // △
 });
 
+/** Подписи кнопки «забрать товар с полки» (решение пользователя 2026-12-07). */
+export const TAKE_LABELS = Object.freeze({
+  keyboard: 'R',
+  touch: 'R',
+  xbox: 'X',
+  generic: 'X',
+  playstation: 'SQUARE', // □
+});
+
 /** Подписи кнопки сброса (Q). */
 export const DROP_LABELS = Object.freeze({
   keyboard: 'Q',
@@ -36,6 +45,9 @@ export class InputManager {
     this.interactHeld = false;
     this.switchLatched = 0;
     this.dropLatched = false;
+    this.takeLatched = false;
+    this.takeHeld = false;
+    this.#padTakeWasDown = false;
     this.#padDropWasDown = false;
     this.#padSwitchWasDir = '0,0';
     this.navLatched = { x: 0, y: 0 };
@@ -58,6 +70,7 @@ export class InputManager {
   #padInteractWasDown;
   #padSwitchWasDir;
   #padDropWasDown;
+  #padTakeWasDown;
   #padSignature = '';
 
   /**
@@ -73,7 +86,7 @@ export class InputManager {
     if (pad) this.gamepadKind = pad.kind;
     // Геймпад становится «последним» только при изменении ввода: зажатая кнопка не перебивает
     // клавиатуру, которой игрок пользуется после неё.
-    const signature = pad?.active ? `${pad.move.x},${pad.move.y},${pad.interact},${pad.drop}` : '';
+    const signature = pad?.active ? `${pad.move.x},${pad.move.y},${pad.interact},${pad.drop},${pad.take}` : '';
     if (signature && signature !== this.#padSignature) this.lastDevice = 'gamepad';
     this.#padSignature = signature;
 
@@ -93,6 +106,14 @@ export class InputManager {
     const padDrop = Boolean(pad?.drop);
     if (padDrop && !this.#padDropWasDown) this.dropLatched = true;
     this.#padDropWasDown = padDrop;
+    // Забрать товар с полки — R / X / □ / экранная кнопка; работает, пока зажата.
+    if (this.keyboard.consumePress('KeyR')) this.takeLatched = true;
+    if (this.touch?.consumeTake?.()) this.takeLatched = true;
+    const padTake = Boolean(pad?.take);
+    if (padTake && !this.#padTakeWasDown) this.takeLatched = true;
+    this.#padTakeWasDown = padTake;
+    this.takeHeld = this.keyboard.pressed.has('KeyR') || padTake || Boolean(this.touch?.isTakeHeld?.());
+
     this.dropHeld = this.keyboard.pressed.has('KeyQ') || padDrop || Boolean(this.touch?.isDropHeld?.());
     this.interactHeld = this.keyboard.pressed.has('KeyE') || padDown || Boolean(this.touch?.isInteractHeld());
 
@@ -121,6 +142,22 @@ export class InputManager {
     const nav = this.navLatched;
     this.navLatched = { x: 0, y: 0 };
     return nav;
+  }
+
+  /** true один раз на каждое нажатие кнопки «забрать». */
+  consumeTake() {
+    const was = this.takeLatched;
+    this.takeLatched = false;
+    return was;
+  }
+
+  isTakeHeld() {
+    return this.takeHeld;
+  }
+
+  getTakeLabel() {
+    if (this.lastDevice === 'gamepad') return TAKE_LABELS[this.gamepadKind];
+    return TAKE_LABELS[this.lastDevice];
   }
 
   /** true один раз на каждое нажатие кнопки сброса. */

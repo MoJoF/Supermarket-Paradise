@@ -147,7 +147,7 @@ export function placeObject(scene, ids, typeId, col, row, options = {}) {
   const object = { id: ids.create(), type: typeId, col, row };
   const slots = newSlots(EQUIPMENT_TYPES[typeId]);
   if (slots) object.slots = slots;
-  // Складской стеллаж: 9 мест для коробок (docs/07 §8).
+  // Складской стеллаж: 12 мест для коробок, 4 ряда по 3 (docs/07 §8).
   if (EQUIPMENT_TYPES[typeId].kind === 'warehouse-shelf') object.cells = createCells();
   scene.objects.push(object);
   occupy(scene, object);

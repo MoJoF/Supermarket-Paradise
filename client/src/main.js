@@ -42,6 +42,7 @@ const input = new InputManager({
     interactButton,
     new TouchSwitchButtons(document.getElementById('switch-prev'), document.getElementById('switch-next')),
     new TouchInteractButton(document.getElementById('drop-button')),
+    new TouchInteractButton(document.getElementById('take-button')),
   ),
   wheel: new WheelSwitchInput(window),
 });
@@ -89,15 +90,18 @@ if (debug.has('stock')) {
   }
 }
 const dropButton = document.getElementById('drop-button');
+const takeButton = document.getElementById('take-button');
 // ?debug=carry — в руках коробка хлеба (32 шт.), для проверки выкладки.
 if (debug.has('carry')) {
   game.carrying = createBox(game.objectIds, { productId: 'bread', count: 32, unitCostCents: 100 });
 }
+// ?debug=empty — пустая коробка в руках, для проверки сбора с полки (кнопка «забрать»).
+if (debug.has('empty')) game.carrying = createBox(game.objectIds);
 // ?debug=rack — на складском стеллаже несколько коробок (проверка вида).
 if (debug.has('rack')) {
   const rack = game.scenes.get('warehouse').objects.find((o) => o.cells);
   ['bread', 'rice', null, 'sugar', 'pasta'].forEach((productId, i) => {
-    rack.cells[i * 2 % 9] = createBox(game.objectIds, productId ? { productId, count: 32, unitCostCents: 100 } : {});
+    rack.cells[(i * 2) % rack.cells.length] =createBox(game.objectIds, productId ? { productId, count: 32, unitCostCents: 100 } : {});
   });
 }
 const switchButtons = document.getElementById('switch-buttons');
@@ -132,6 +136,8 @@ async function start() {
         nav: input.consumeNav(),
         pointId,
         pointClick,
+        takePressed: input.consumeTake(),
+        takeHeld: input.isTakeHeld(),
         dropPressed: input.consumeDrop(),
         dropHeld: input.isDropHeld(),
       });
@@ -144,7 +150,9 @@ async function start() {
         switchButtons.hidden = game.interaction.candidates.length < 2;
         // Кнопка Q видна, только когда в руках предмет (решение пользователя).
         dropButton.hidden = !game.carrying;
-        lastCam = renderScene(view.ctx, game, alpha, assets, { interactLabel: input.getInteractLabel(), dropLabel: input.getDropLabel() });
+        // Кнопка «забрать» видна, только когда с выбранной полки можно забрать товар (или сбор идёт).
+        takeButton.hidden = !(game.interaction.hintTarget?.actions?.take || game.transfer);
+        lastCam = renderScene(view.ctx, game, alpha, assets, { interactLabel: input.getInteractLabel(), dropLabel: input.getDropLabel(), takeLabel: input.getTakeLabel() });
         if (showInputDebug) {
           drawPixelText(view.ctx, `INPUT: ${input.lastDevice}`, 4, 32);
           drawPixelText(view.ctx, `INTERACT: ${input.getInteractLabel()}`, 4, 44);

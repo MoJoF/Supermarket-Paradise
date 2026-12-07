@@ -11,8 +11,8 @@ export const BOX_CAPACITY = 32;
 
 /** Сбор при удержании E: сначала по 1, после 2 секунд — по 2 (решение пользователя). */
 export const DOUBLE_AFTER_SECONDS = 2;
-/** Интервал между переносами, с. ВРЕМЕННО: пользователь не назвал (вопрос N1). */
-export const TRANSFER_INTERVAL_SECONDS = 0.5;
+/** Интервал между переносами, с (решение пользователя 2026-12-07). */
+export const TRANSFER_INTERVAL_SECONDS = 0.25;
 
 export function totalCount(batches) {
   return batches.reduce((sum, b) => sum + b.count, 0);

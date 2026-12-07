@@ -235,8 +235,8 @@ test('игра: демонстрационная цель у компьютер�
   const game = new Game();
   game.targets = createDemoTargets(game.scenes);
   assert.ok(game.targets.length >= 5);
-  // Рядом со столом в кабинете (стол: клетки 4–5, ряд 5).
-  game.player.placeAtTile(SCENE_ID.OFFICE, 4, 6);
+  // Рядом со столом в кабинете (стол: клетки 4–5, ряд 3).
+  game.player.placeAtTile(SCENE_ID.OFFICE, 4, 4);
   const idle = moveIntent({ x: 0, y: 0 });
   const desk = game.scenes.get(SCENE_ID.OFFICE).objects.find((o) => o.type === 'computer-desk');
   game.update(0.05, idle);

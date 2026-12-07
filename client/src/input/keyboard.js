@@ -8,7 +8,7 @@ const UP = ['KeyW', 'ArrowUp'];
 const DOWN = ['KeyS', 'ArrowDown'];
 
 /** Клавиши, которые игра забирает у браузера (стрелки иначе прокручивают страницу). */
-const GAME_KEYS = new Set([...LEFT, ...RIGHT, ...UP, ...DOWN, 'KeyE', 'KeyQ']);
+const GAME_KEYS = new Set([...LEFT, ...RIGHT, ...UP, ...DOWN, 'KeyE', 'KeyQ', 'KeyR']);
 
 export class KeyboardInput {
   /** @param {EventTarget} target */

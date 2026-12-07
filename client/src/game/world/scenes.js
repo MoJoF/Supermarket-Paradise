@@ -101,7 +101,7 @@ const INITIAL_OBJECTS = {
     { type: 'trash-can', col: 18, row: 8, wallContact: true }, // у стены по указанию пользователя
     { type: 'mailbox', col: 20, row: 8, wallContact: true }, // на тротуаре у стены
   ],
-  [SCENE_ID.OFFICE]: [{ type: 'computer-desk', col: 4, row: 5 }],
+  [SCENE_ID.OFFICE]: [{ type: 'computer-desk', col: 4, row: 3, wallContact: true }], // Y 3 — у стены (пользователь)
   [SCENE_ID.WAREHOUSE]: [
     { type: 'warehouse-rack', col: 2, row: 3 }, // к стене (пользователь)
     { type: 'warehouse-rack', col: 6, row: 3 },

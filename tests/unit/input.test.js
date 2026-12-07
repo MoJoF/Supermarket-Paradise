@@ -174,6 +174,28 @@ test('менеджер: удержание E с клавиатуры и с се�
   assert.equal(manager.isInteractHeld(), true);
 });
 
+test('менеджер: «забрать» — R, X / □ (кнопка 2), удержание; подписи R / X / SQUARE', () => {
+  const { target, manager, pads } = makeManager([pad()]);
+  target.fire('keydown', { code: 'KeyR' });
+  manager.poll();
+  assert.equal(manager.consumeTake(), true);
+  assert.equal(manager.consumeTake(), false);
+  assert.equal(manager.isTakeHeld(), true);
+  assert.equal(manager.getTakeLabel(), 'R');
+  target.fire('keyup', { code: 'KeyR' });
+  manager.poll();
+  assert.equal(manager.isTakeHeld(), false);
+  press(pads[0], 2);
+  manager.poll();
+  manager.poll(); // зажата — второе нажатие не появляется
+  assert.equal(manager.consumeTake(), true);
+  assert.equal(manager.consumeTake(), false);
+  assert.equal(manager.isTakeHeld(), true);
+  assert.equal(manager.getTakeLabel(), 'X');
+  manager.gamepadKind = 'playstation';
+  assert.equal(manager.getTakeLabel(), 'SQUARE');
+});
+
 test('менеджер: Q — сброс (по нажатию), подписи Q / B / ○', () => {
   const { target, manager, pads } = makeManager([pad()]);
   target.fire('keydown', { code: 'KeyQ' });

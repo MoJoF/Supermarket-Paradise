@@ -21,15 +21,15 @@ function atRack(box) {
   return { game, warehouse, rack };
 }
 
-test('складской стеллаж: 3 ряда по 3 коробки = 9 мест, новые стеллажи тоже', () => {
-  assert.equal(RACK_CELLS, 9);
+test('складской стеллаж: 4 ряда по 3 коробки = 12 мест, новые стеллажи тоже', () => {
+  assert.equal(RACK_CELLS, 12);
   const game = new Game();
   const warehouse = game.scenes.get(SCENE_ID.WAREHOUSE);
   for (const rack of warehouse.objects.filter((o) => o.type === 'warehouse-rack')) {
-    assert.deepEqual(rack.cells, Array(9).fill(null));
+    assert.deepEqual(rack.cells, Array(12).fill(null));
   }
   const placed = placeObject(warehouse, game.objectIds, 'warehouse-rack', 10, 8).object;
-  assert.equal(placed.cells.length, 9);
+  assert.equal(placed.cells.length, 12);
 });
 
 test('ячейка хранит одну коробку', () => {
@@ -48,7 +48,7 @@ test('с коробкой у стеллажа целью становится с
   const { game, rack } = atRack({ productId: 'rice', count: 32, unitCostCents: 150 });
   const hint = game.interaction.hintTarget;
   assert.equal(hint.cell.objectId, rack.id);
-  assert.equal(game.interaction.candidates.length, 9);
+  assert.equal(game.interaction.candidates.length, 12);
   const index = hint.cell.index;
   const box = game.carrying;
   game.update(DT, press);
@@ -76,13 +76,13 @@ test('переключение ячеек и заполнение: занята�
   game.carrying = createBox(game.objectIds, { productId: 'bread', count: 32, unitCostCents: 100 });
   game.update(DT, idle);
   assert.ok(game.interaction.candidates.every((t) => t.cell.index !== first));
-  assert.equal(game.interaction.candidates.length, 8);
+  assert.equal(game.interaction.candidates.length, 11);
   assert.equal(boxCount(rack), 1);
 });
 
 test('стеллаж полон: E показывает «На стеллаже нет места»', () => {
   const { game, rack } = atRack({ productId: 'rice', count: 32, unitCostCents: 150 });
-  for (let i = 0; i < 9; i += 1) putBox(rack, i, createBox(game.objectIds));
+  for (let i = 0; i < 12; i += 1) putBox(rack, i, createBox(game.objectIds));
   game.update(DT, idle);
   game.update(DT, press);
   assert.equal(game.interaction.message?.text, 'На стеллаже нет места');

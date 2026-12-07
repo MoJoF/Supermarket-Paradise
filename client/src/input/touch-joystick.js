@@ -143,12 +143,14 @@ export class TouchControls {
    * @param {TouchInteractButton} interactButton
    * @param {TouchSwitchButtons} switchButtons
    * @param {TouchInteractButton} [dropButton]  кнопка Q (видна, когда в руках предмет)
+   * @param {TouchInteractButton} [takeButton]  кнопка «забрать» (видна, когда с полки можно забрать)
    */
-  constructor(joystick, interactButton, switchButtons, dropButton = null) {
+  constructor(joystick, interactButton, switchButtons, dropButton = null, takeButton = null) {
     this.joystick = joystick;
     this.interactButton = interactButton;
     this.switchButtons = switchButtons;
     this.dropButton = dropButton;
+    this.takeButton = takeButton;
   }
 
   set onActivity(fn) {
@@ -156,6 +158,15 @@ export class TouchControls {
     this.interactButton.onActivity = fn;
     this.switchButtons.onActivity = fn;
     if (this.dropButton) this.dropButton.onActivity = fn;
+    if (this.takeButton) this.takeButton.onActivity = fn;
+  }
+
+  consumeTake() {
+    return this.takeButton?.consumePress() ?? false;
+  }
+
+  isTakeHeld() {
+    return Boolean(this.takeButton?.held);
   }
 
   consumeDrop() {
