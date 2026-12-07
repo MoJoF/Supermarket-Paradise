@@ -24,6 +24,7 @@ const press = (extra) => ({ ...idle, ...extra });
 /** Зал: режим покупки стеллажа (или «переставить», если typeId null). */
 function building(typeId = 'shelf-small', sceneId = 'hall') {
   const game = new Game({ rng: () => 0.3, thiefChance: 0, dirtChance: 0 });
+  game.balanceCents = 15000_00; // денег хватает на серию покупок (старт — $1,500)
   game.openComputer();
   assert.equal(game.enterBuild(sceneId, typeId).ok, true);
   return game;

@@ -107,7 +107,7 @@ export class Game {
     this.interaction = new InteractionController();
     /** Дополнительные цели (демо `?debug=targets`). Остальные цели строятся каждый шаг. */
     this.targets = [];
-    /** Деньги магазина: баланс, статьи за день, валовая выручка (docs/04: стартовый $15,000). */
+    /** Деньги магазина: баланс, статьи за день, валовая выручка (docs/04: стартовый $1,500). */
     this.ledger = new Ledger(STARTING_BALANCE_CENTS);
     /** Закупочные и розничные цены товаров. */
     this.market = new Market();
@@ -118,6 +118,8 @@ export class Game {
     this.day = new DayCycle();
     /** Купленные расширения зала и склада (этап 11) — от них растёт аренда. */
     this.expansions = 0;
+    /** Расширения по помещениям (этап 11б). */
+    this.expansionsBy = { hall: 0, warehouse: 0 };
     /** Сотрудники (этап 9, docs/06): найм на компьютере, зарплаты в начале дня, работа в рабочий день. */
     this.staff = new StaffSystem({ rng });
     /** Результаты выполненных команд по commandId: повтор не выполняется второй раз (docs/03). */

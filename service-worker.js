@@ -5,7 +5,7 @@
 // а без сети работает кэшированная версия. Версия кэша меняется при изменении списка файлов.
 // Локальные сохранения (IndexedDB) этот файл не затрагивает.
 
-const CACHE_NAME = 'supermarket-paradise-v32';
+const CACHE_NAME = 'supermarket-paradise-v33';
 
 const PRECACHE = [
   './',
@@ -46,6 +46,7 @@ const PRECACHE = [
   './client/src/game/cleaning/dirt.js',
   './client/src/game/reputation/reputation.js',
   './client/src/game/building/build-mode.js',
+  './client/src/game/building/expansion.js',
   './client/src/game/items/floor-items.js',
   './client/src/game/items/rack.js',
   './client/src/game/items/stock.js',

@@ -23,10 +23,10 @@ import { EQUIPMENT_TYPES, objectTiles } from '../world/equipment-catalog.js';
 import { TILE } from '../world/tile-map.js';
 import { removeFromSlot } from '../items/stock.js';
 import { sellItems } from '../economy/sales.js';
-import { DAY_END_MINUTES } from '../economy/day-cycle.js';
+import { DAY_END_MINUTES, DAY_START_MINUTES } from '../economy/day-cycle.js';
 import { facingFromVector } from '../player/walk-animation.js';
 import { placeAt, tileOf, walkTo } from '../npc/walker.js';
-import { MAX_CUSTOMERS_INSIDE, arrivalSchedule, dailyPlan } from './flow.js';
+import { MAX_CUSTOMERS_INSIDE, areaMultiplier, arrivalSchedule, dailyPlanParts } from './flow.js';
 import {
   ALARM_SECONDS,
   SCATTER_RADIUS,
@@ -189,13 +189,32 @@ export class CustomerSystem {
 
   /** План дня — при «Начать рабочий день». */
   startDay(game, hall) {
-    const total = dailyPlan({
+    const { total, factor } = dailyPlanParts({
       rng: this.rng,
       reputation: game.reputation,
       categoriesOnShelves: categoriesOnShelves(hall),
       areaM2: customerAreaM2(hall),
     });
-    this.plan = { total, schedule: arrivalSchedule(total, this.rng), spawned: 0, served: 0, leftEmpty: 0 };
+    this.plan = { total, schedule: arrivalSchedule(total, this.rng), spawned: 0, served: 0, leftEmpty: 0, factor };
+  }
+
+  /**
+   * Площадь зала изменилась в рабочий день (docs/07 §3): план пересчитывается сразу с новой площадью
+   * (остальные множители — как утром). Добавка распределяется равномерно до 22:00; пришедшие не исчезают.
+   */
+  replanArea(game, hall) {
+    const plan = this.plan;
+    if (!plan.factor) return;
+    const total = Math.max(0, Math.floor(plan.factor * areaMultiplier(customerAreaM2(hall))));
+    const extra = total - plan.total;
+    if (extra <= 0) return;
+    const from = Math.min(DAY_END_MINUTES, Math.max(game.day.minutes, DAY_START_MINUTES));
+    const step = (DAY_END_MINUTES - from) / extra;
+    for (let k = 0; k < extra; k += 1) plan.schedule.push(Math.min(DAY_END_MINUTES - 0.01, from + (k + 0.5) * step));
+    // Ещё не пришедшие — по времени; пришедшие (первые spawned) не трогаются.
+    const pending = plan.schedule.splice(plan.spawned).sort((a, b) => a - b);
+    plan.schedule.push(...pending);
+    plan.total = total;
   }
 
   /** Приходы до этой минуты пропускаются (отладка ?time=). */

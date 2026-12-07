@@ -27,9 +27,9 @@ function setup(col = 8, row = 8) {
   return { game, hall, box };
 }
 
-test('стартовый баланс $15,000, награда за пустую коробку $8', () => {
+test('стартовый баланс $1,500 (пользователь 2026-12-07), награда за пустую коробку $8', () => {
   assert.equal(new Game().balanceCents, STARTING_BALANCE_CENTS);
-  assert.equal(STARTING_BALANCE_CENTS, 1500000);
+  assert.equal(STARTING_BALANCE_CENTS, 150000);
   assert.equal(EMPTY_BOX_REWARD_CENTS, 800);
 });
 

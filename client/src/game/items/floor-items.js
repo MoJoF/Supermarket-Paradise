@@ -11,8 +11,8 @@ export const SAME_POINT_DISTANCE = 8;
 /** Размер области подбора предмета, px. ВРЕМЕННО. */
 const PICKUP_SIZE = 20;
 
-/** Начальный баланс (docs/04: $15,000), в центах. */
-export const STARTING_BALANCE_CENTS = 15000_00;
+/** Начальный баланс (docs/04: $1,500 — решение пользователя 2026-12-07, было $15,000), в центах. */
+export const STARTING_BALANCE_CENTS = 1500_00;
 /** Награда за пустую коробку, выброшенную в мусорку (решение пользователя 2026-12-07): $8. */
 export const EMPTY_BOX_REWARD_CENTS = 8_00;
 

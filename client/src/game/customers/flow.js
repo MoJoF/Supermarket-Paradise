@@ -46,11 +46,20 @@ export function areaMultiplier(areaM2) {
  * @param {number} p.areaM2
  * @param {number} [p.upgradeBonus]  бонусы улучшений (доля; улучшения — позже)
  */
-export function dailyPlan({ rng, reputation, categoriesOnShelves, areaM2, upgradeBonus = 0 }) {
+export function dailyPlan(params) {
+  return dailyPlanParts(params).total;
+}
+
+/**
+ * План и его множитель без площади (factor): при расширении зала в рабочий день
+ * план = floor(factor × площадь(новая)) (docs/07 §3).
+ */
+export function dailyPlanParts({ rng, reputation, categoriesOnShelves, areaM2, upgradeBonus = 0 }) {
   const base = BASE_FLOW_MIN + Math.floor(rng() * (BASE_FLOW_MAX - BASE_FLOW_MIN + 1));
   const deviated = base * (1 + (rng() * 2 - 1) * FLOW_DEVIATION);
   const bonus = 1 + CATEGORY_BONUS * categoriesOnShelves + upgradeBonus;
-  return Math.max(0, Math.floor(deviated * reputationMultiplier(reputation) * bonus * areaMultiplier(areaM2)));
+  const factor = deviated * reputationMultiplier(reputation) * bonus;
+  return { total: Math.max(0, Math.floor(factor * areaMultiplier(areaM2))), factor };
 }
 
 /** Сколько покупателей в каждом отрезке: floor(25%), floor(30%), остаток. */

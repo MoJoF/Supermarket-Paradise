@@ -22,6 +22,7 @@ import { renderSpriteSheet } from './rendering/sprite-sheet-view.js';
 import { PIXEL_FONT, drawPixelText } from './rendering/pixel-shapes.js';
 import { ComputerScreen } from './ui/computer-screen.js';
 import { BuildBar } from './ui/build-bar.js';
+import { EXPANSION_COST_CENTS, buyExpansion } from './game/building/expansion.js';
 import { DAY_END_MINUTES, DAY_START_MINUTES } from './game/economy/day-cycle.js';
 
 installGlobalErrorHandlers(window);
@@ -153,6 +154,15 @@ if (debug.has('build')) {
   game.player.placeAtTile('office', 4, 4);
   game.enterBuild(params.get('build') ?? 'hall', params.get('buy'));
 }
+// ?expand=2 — зал расширен 2 раза, ?expandWarehouse=1 — склад (этап 11б; деньги не списываются).
+for (const [param, sceneId] of [['expand', 'hall'], ['expandWarehouse', 'warehouse']]) {
+  for (let i = 0; i < Number(params.get(param) ?? 0); i += 1) {
+    game.balanceCents += EXPANSION_COST_CENTS;
+    buyExpansion(game, sceneId);
+  }
+}
+game.ledger.today.delete('expansion');
+game.balanceChanges = [];
 // ?debug=expose — игра доступна из консоли как window.game (проверки в браузере).
 if (debug.has('expose')) window.game = game;
 const computerScreen = new ComputerScreen(document.getElementById('computer-screen'), view.canvas);

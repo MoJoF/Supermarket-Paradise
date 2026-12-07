@@ -76,6 +76,15 @@ const WAREHOUSE_ROWS = [
 ];
 
 /**
+ * Шаблоны расширения вниз (этап 11б, пользователь 2026-12-07): ряд пола и новая нижняя стена.
+ * У зала улица продолжается вниз вместе с залом.
+ */
+export const EXPANSION_TEMPLATES = Object.freeze({
+  [SCENE_ID.HALL]: { floor: '#..................#==~~:~~', wall: '####################==~~:~~' },
+  [SCENE_ID.WAREHOUSE]: { floor: '#................#', wall: '##################' },
+});
+
+/**
  * @typedef {object} Door
  * @property {number} col
  * @property {number} row
@@ -135,7 +144,8 @@ function createScene(id, rows, doors, ids) {
   const map = TileMap.fromRows(rows);
   const keepClear = new Set((KEEP_CLEAR[id] ?? []).map(([c, r]) => `${c},${r}`));
   const scene = { id, map, doors, objects: [], keepClear };
-  if (CUSTOMER_ROUTES[id]) scene.customerRoutes = CUSTOMER_ROUTES[id];
+  // Копия: расширение зала сдвигает точку появления покупателей вниз.
+  if (CUSTOMER_ROUTES[id]) scene.customerRoutes = structuredClone(CUSTOMER_ROUTES[id]);
   for (const spec of INITIAL_OBJECTS[id] ?? []) {
     placeInitialObject(scene, ids, spec.type, spec.col, spec.row, { wallContact: spec.wallContact });
   }
