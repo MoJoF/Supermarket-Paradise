@@ -96,7 +96,7 @@ export class PricePanel {
     const m = game.market;
     const rows = PRODUCTS.map((p) => `<tr>
         <td><input type="checkbox" data-action="pick" data-id="${p.id}" ${this.selected.has(p.id) ? 'checked' : ''} aria-label="Отметить: ${escapeHtml(p.name)}"></td>
-        <td>${escapeHtml(p.name)}</td>
+        <td class="cell-wrap">${escapeHtml(p.name)}</td>
         <td>${formatMoney(m.purchasePrice(p.id))}</td>
         <td>$ <input type="text" inputmode="decimal" data-action="retail" data-id="${p.id}" value="${(m.retailPrice(p.id) / 100).toFixed(2)}" aria-label="Цена: ${escapeHtml(p.name)}"></td>
         <td data-dyn="${p.id}">${this.#status(game, p.id)}</td>

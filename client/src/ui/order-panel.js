@@ -1,12 +1,20 @@
 // Вкладка компьютера «Заказ» (docs/07 §8): корзина из нескольких товаров, одна кнопка «Оформить заказ»
 // (пользователь 2026-12-07). Коробки (32 шт.) сразу появляются на улице, деньги списываются сразу.
 // Простой вариант до интерфейса этапа 12.
+// У каждого товара — сколько его уже есть: в зале, на складе, в остальных коробках (пользователь 2026-12-07).
 
 import { PRODUCTS } from '../game/data/products.js';
 import { MAX_ORDER_BOXES, orderCostCents, placeCartOrder } from '../game/economy/orders.js';
 import { BOX_CAPACITY } from '../game/items/stock.js';
+import { stockSummary } from '../game/items/stock-summary.js';
 import { formatMoney } from '../rendering/hud.js';
 import { escapeHtml, holdRenderWhilePressed, isEditing } from './html.js';
+
+/** «в зале / на складе / в остальных коробках», шт. */
+function haveText(stock, productId) {
+  const have = stock.get(productId) ?? { hall: 0, warehouse: 0, elsewhere: 0 };
+  return `${have.hall} / ${have.warehouse} / ${have.elsewhere}`;
+}
 
 export class OrderPanel {
   /** @param {HTMLElement} root  панель вкладки */
@@ -88,18 +96,25 @@ export class OrderPanel {
   /** Перерисовка только при изменении данных; пока вводится число — не перерисовывать. */
   update(game) {
     this.game = game;
-    const key = JSON.stringify([this.message, game.balanceCents, [...this.cart], PRODUCTS.map((p) => game.market.purchasePrice(p.id))]);
-    if (key === this.renderedKey || isEditing(this.root)) return;
+    const stock = stockSummary(game);
+    const key = JSON.stringify([this.message, game.balanceCents, [...this.cart], PRODUCTS.map((p) => game.market.purchasePrice(p.id)), [...stock]]);
+    if (key === this.renderedKey) return;
+    if (isEditing(this.root)) {
+      // Пока вводится число, панель не перерисовывается — наличие обновить на месте.
+      for (const cell of this.root.querySelectorAll('[data-have]')) cell.textContent = haveText(stock, cell.dataset.have);
+      return;
+    }
     this.renderedKey = key;
-    this.root.innerHTML = this.#html(game);
+    this.root.innerHTML = this.#html(game, stock);
   }
 
-  #html(game) {
+  #html(game, stock) {
     const rows = PRODUCTS.map((p) => {
       const unit = game.market.purchasePrice(p.id);
       const boxes = this.cart.get(p.id) ?? 0;
       return `<tr>
-        <td>${escapeHtml(p.name)}</td>
+        <td class="cell-wrap">${escapeHtml(p.name)}</td>
+        <td class="order-have" data-have="${p.id}">${haveText(stock, p.id)}</td>
         <td>${formatMoney(unit)}</td>
         <td>${formatMoney(unit * BOX_CAPACITY)}</td>
         <td class="order-qty">
@@ -112,10 +127,11 @@ export class OrderPanel {
     }).join('');
     return `
       <p class="staff-dim">В коробке ${BOX_CAPACITY} шт. Доставка бесплатная, коробки сразу появляются на улице.</p>
+      <p class="staff-dim">«Есть», шт.: в зале на полках / в коробках на складе / в остальных коробках (улица, пол, в руках).</p>
       <div class="order-footer">${this.#footer(game)}</div>
       <p class="staff-message" role="status">${escapeHtml(this.message)}</p>
-      <table class="panel-table">
-        <thead><tr><th>Товар</th><th>За шт.</th><th>Коробка</th><th>Коробок</th><th>Сумма</th></tr></thead>
+      <table class="panel-table order-table">
+        <thead><tr><th>Товар</th><th title="в зале / на складе / в остальных коробках">Есть</th><th>За шт.</th><th>Коробка</th><th>Коробок</th><th>Сумма</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>`;
   }

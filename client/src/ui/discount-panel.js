@@ -78,19 +78,19 @@ export class DiscountPanel {
     const name = escapeHtml(product.name);
     if (active > 0) {
       return `<tr class="discount-on">
-        <td>${name}</td><td><s>${formatMoney(retail)}</s></td>
+        <td class="cell-wrap">${name}</td><td><s>${formatMoney(retail)}</s></td>
         <td>−${active}%</td><td>${formatMoney(discountedPrice(retail, active))}</td>
         <td><button type="button" data-action="cancel" data-id="${product.id}">Отменить</button></td>
       </tr>`;
     }
     if (d.cancelledToday.has(product.id)) {
-      return `<tr><td>${name}</td><td>${formatMoney(retail)}</td><td colspan="3" class="staff-dim">Отменена сегодня — завтра снова можно</td></tr>`;
+      return `<tr><td class="cell-wrap">${name}</td><td>${formatMoney(retail)}</td><td colspan="3" class="staff-dim cell-wrap">Отменена сегодня — завтра снова можно</td></tr>`;
     }
     const percent = this.#percentOf(product.id);
     const options = DISCOUNT_PERCENTS.map((p) => `<option value="${p}"${p === percent ? ' selected' : ''}>${p}%</option>`).join('');
     const full = d.active.size >= game.discountLimit;
     return `<tr>
-      <td>${name}</td><td>${formatMoney(retail)}</td>
+      <td class="cell-wrap">${name}</td><td>${formatMoney(retail)}</td>
       <td><select data-action="percent" data-id="${product.id}" aria-label="Скидка: ${name}">${options}</select></td>
       <td data-new-price="${product.id}">${formatMoney(discountedPrice(retail, percent))}</td>
       <td><button type="button" data-action="apply" data-id="${product.id}"${full ? ' disabled' : ''}>Применить</button></td>

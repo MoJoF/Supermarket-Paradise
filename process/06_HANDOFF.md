@@ -28,7 +28,7 @@
 | Баланс | старт **$1500** (было $15000) |
 | `?pad=` | подсказки с кнопками геймпада без геймпада |
 
-**Этап 12а (пауза и настройки) сделан; следующий шаг — 12б (планшеты и скидки), затем 12в, 12г, достижения (S12).** Исходное описание этапа 12 — (`docs/DEVELOPMENT_PLAN.md` §14: HUD, обзорная карта, пауза, компьютер, планшеты, меню развития, персонал, уведомления, чат, достижения, настройки). Пункты большие — сначала спросить у пользователя объём, порядок и деление на части (как 11а/11б). Часть уже есть: HUD, уведомления, компьютер с вкладками «Рабочий день», «Персонал», «Заказ», «Цены», «Строительство». Отложенное «до этапа 12»: переназначение кнопок геймпада и экран настроек, вкладка «Склад» со списком коробок, иконки кнопок вместо текста.
+**Сделаны 12а (пауза и настройки) и 12б (скидки во вкладке компьютера; планшеты отменены). 12в (обзорная карта) отменён пользователем 2026-12-07. После 12б — правки пользователя (S12-доп в `02`): свой выпадающий список для геймпада, должности без слота, «Есть» в заказе, пауза не поверх меню, отступы таблиц, список товара над стеллажом. Следующий шаг — 12г, затем достижения (S12).** Исходное описание этапа 12 — (`docs/DEVELOPMENT_PLAN.md` §14: HUD, обзорная карта, пауза, компьютер, планшеты, меню развития, персонал, уведомления, чат, достижения, настройки). Пункты большие — сначала спросить у пользователя объём, порядок и деление на части (как 11а/11б). Часть уже есть: HUD, уведомления, компьютер с вкладками «Рабочий день», «Персонал», «Заказ», «Цены», «Строительство». Отложенное «до этапа 12»: переназначение кнопок геймпада и экран настроек, вкладка «Склад» со списком коробок, иконки кнопок вместо текста.
 
 ## 3. Карта кода
 
@@ -37,10 +37,10 @@
 - `game/building/` — `build-mode.js` (режим строительства), `expansion.js` (`buyExpansion`, `expandedMap`).
 - `game/customers/` — `customers.js` (`CustomerSystem`, `replanArea`), `flow.js` (`dailyPlanParts`), `pathfinding.js`. `game/npc/walker.js` — ходьба NPC.
 - `game/staff/staff.js` — сотрудники (`releaseCheckout`). `game/security/theft.js` — воры. `game/cleaning/dirt.js` — пятна и швабра. `game/reputation/reputation.js` — репутация.
-- `game/items/` — `stock.js` (полки, коробка 32), `rack.js` (склад 4×3), `floor-items.js` (`STARTING_BALANCE_CENTS`, предметы на полу).
-- `client/src/input/` — `input-manager.js` (подписи по устройству: `getLabels()`, `forcedPadKind` для `?pad=`), `gamepad.js` (Y=3, B=1, X=2, LB=4, RB=5), `keyboard.js`, `pointer.js`, `touch-joystick.js`.
+- `game/items/` — `stock.js` (полки, коробка 32), `rack.js` (склад 4×3), `floor-items.js` (`STARTING_BALANCE_CENTS`, предметы на полу), `stock-summary.js` (наличие товара для «Заказа»). `Game.inspectedShelf` — стеллаж рядом с пустыми руками (список товара рисует `drawShelfList` в `scene-renderer.js`, фон — `drawUiBox` из `ui-container.js`).
+- `client/src/input/` — `input-manager.js` (подписи по устройству: `getLabels()`, `forcedPadKind` для `?pad=`), `gamepad.js` (A=0 взаимодействие, B=1, X=2, LB=4, RB=5; меню — `MENU_BUTTONS`), `keyboard.js`, `pointer.js`, `touch-joystick.js`.
 - `client/src/rendering/` — `scene-renderer.js` (`renderScene`, `drawBuildOverlay`), `hud.js`, `interaction-renderer.js`, `ui-container.js`.
-- `client/src/ui/` — DOM поверх холста: `computer-screen.js` и панели `staff-panel`, `order-panel`, `price-panel`, `build-panel`; `build-bar.js` — панель режима строительства.
+- `client/src/ui/` — DOM поверх холста: `computer-screen.js` и панели `staff-panel`, `order-panel`, `price-panel`, `discount-panel`, `build-panel`; `build-bar.js` — панель режима строительства. `menu-navigation.js` — выбор пунктов и свой выпадающий список (`openMenuPicker` / `closeMenuPicker`): B сначала закрывает список. Перенос текста в таблицах — класс `.cell-wrap`.
 - `client/src/main.js` — сборка, ввод, отладочные параметры.
 - `client/src/settings/` — `settings-store.js` (настройки устройства, localStorage), `fps-monitor.js`. `ui/pause-menu.js`, `ui/settings-screen.js`, `ui/touch-layout-editor.js`, `ui/menu-navigation.js` — меню паузы (этап 12а). Уведомления и FPS рисуются в `main.js` на `#overlay-canvas`, не в `renderScene`.
 - `service-worker.js` — кэш **v36**. Новый модуль — в PRECACHE и поднять версию (тест `pwa` проверяет).

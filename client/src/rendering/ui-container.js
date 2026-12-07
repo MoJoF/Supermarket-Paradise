@@ -48,6 +48,42 @@ export function drawUiLabel(ctx, atlas, text, centerX, bottomY, screenWidth, col
   return drawUiPanel(ctx, atlas, text, x, y, { color });
 }
 
+/** Край ui-panel, который не растягивается (рамка и уголки). */
+const BOX_EDGE = 6;
+
+/**
+ * Панель ui-panel любого размера (рамка не растягивается, середина — растягивается).
+ * x, y, w, h — в пикселях экрана.
+ */
+export function drawUiBox(ctx, atlas, x, y, w, h) {
+  const [sx, sy, sw, sh] = ATLAS_SPRITES['ui-panel'];
+  const e = BOX_EDGE;
+  const midX = sx + Math.floor(sw / 2);
+  const midY = sy + Math.floor(sh / 2);
+  const innerW = Math.max(0, w - 2 * e);
+  const innerH = Math.max(0, h - 2 * e);
+  if (!atlas) {
+    ctx.fillStyle = '#c9dcbc';
+    ctx.fillRect(x, y, w, h);
+    return;
+  }
+  const part = (srcX, srcY, srcW, srcH, dx, dy, dw, dh) => {
+    if (dw > 0 && dh > 0) ctx.drawImage(atlas, srcX, srcY, srcW, srcH, dx, dy, dw, dh);
+  };
+  // Уголки.
+  part(sx, sy, e, e, x, y, e, e);
+  part(sx + sw - e, sy, e, e, x + w - e, y, e, e);
+  part(sx, sy + sh - e, e, e, x, y + h - e, e, e);
+  part(sx + sw - e, sy + sh - e, e, e, x + w - e, y + h - e, e, e);
+  // Края — из одного столбца / строки середины текстуры.
+  part(midX, sy, 1, e, x + e, y, innerW, e);
+  part(midX, sy + sh - e, 1, e, x + e, y + h - e, innerW, e);
+  part(sx, midY, e, 1, x, y + e, e, innerH);
+  part(sx + sw - e, midY, e, 1, x + w - e, y + e, e, innerH);
+  // Середина.
+  part(midX, midY, 1, 1, x + e, y + e, innerW, innerH);
+}
+
 /** Треугольник △ построчно: в шрифте нет такого знака, а ctx.fill даёт сглаживание. */
 function drawTriangle(ctx, cx, top, size) {
   for (let i = 0; i < size; i += 1) {

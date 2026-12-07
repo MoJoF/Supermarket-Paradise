@@ -5,6 +5,8 @@
 //   с вариантами — вариант; у обычной кнопки — соседний пункт.
 // Вкладки и кнопка закрытия (data-nav-skip) в выбор не входят: вкладки — LB / RB, закрыть — B / Esc
 // (решение пользователя 2026-12-07). Фокус при открытии — сразу на первом пункте содержимого.
+// Выпадающий список: E / A открывает свой список вариантов (системный список браузера геймпаду
+// недоступен; пользователь 2026-12-07), вверх / вниз — вариант, E / A — выбрать, B / Esc / Q — закрыть.
 
 /** Шаг ползунка при выборе влево / вправо. ВРЕМЕННО. */
 export const RANGE_STEP = 10;
@@ -59,8 +61,10 @@ function fire(el, ...types) {
 /** Меняет значение пункта влево / вправо. @returns {boolean} пункт умеет менять значение */
 function adjust(el, dir) {
   if (el.tagName === 'SELECT') {
-    const index = Math.min(el.options.length - 1, Math.max(0, el.selectedIndex + dir));
-    if (index !== el.selectedIndex) {
+    // Неактивные варианты (например, должность без слота) пропускаются.
+    let index = el.selectedIndex + dir;
+    while (index >= 0 && index < el.options.length && el.options[index].disabled) index += dir;
+    if (index >= 0 && index < el.options.length && index !== el.selectedIndex) {
       el.selectedIndex = index;
       fire(el, 'input', 'change');
     }
@@ -82,12 +86,117 @@ function adjust(el, dir) {
   return false;
 }
 
+// ---------- свой выпадающий список ----------
+
+/** @type {{ select: HTMLSelectElement, box: HTMLElement, index: number } | null} */
+let picker = null;
+let outsideListener = null;
+
+/** Открыт ли список вариантов. */
+export function menuPickerOpen() {
+  return picker !== null;
+}
+
+/** Закрывает список вариантов. @returns {boolean} был открыт */
+export function closeMenuPicker() {
+  if (!picker) return false;
+  picker.box.remove();
+  const { select } = picker;
+  picker = null;
+  if (select.isConnected) select.focus({ preventScroll: true });
+  return true;
+}
+
+function nextEnabled(options, index, dir) {
+  let i = index + dir;
+  while (i >= 0 && i < options.length && options[i].disabled) i += dir;
+  return i >= 0 && i < options.length ? i : index;
+}
+
+function highlightPicker() {
+  [...picker.box.children].forEach((item, i) => item.classList.toggle('active', i === picker.index));
+  picker.box.children[picker.index]?.scrollIntoView?.({ block: 'nearest' });
+}
+
+function choosePicker(index) {
+  const { select } = picker;
+  closeMenuPicker();
+  if (index === select.selectedIndex || select.options[index]?.disabled) return;
+  select.selectedIndex = index;
+  fire(select, 'input', 'change');
+}
+
+/**
+ * Открывает список вариантов под выпадающим списком (поверх меню, в его шрифте), не выходя за меню.
+ * @param {HTMLSelectElement} select
+ * @param {HTMLElement} [bounds]  меню, в границах которого показывать список
+ */
+export function openMenuPicker(select, bounds = select.ownerDocument.body) {
+  closeMenuPicker();
+  const doc = select.ownerDocument;
+  const box = doc.createElement('div');
+  box.className = 'menu-picker';
+  box.setAttribute('role', 'listbox');
+  [...select.options].forEach((option, i) => {
+    const item = doc.createElement('div');
+    item.className = 'menu-picker-item';
+    item.setAttribute('role', 'option');
+    item.textContent = option.textContent;
+    if (option.disabled) item.classList.add('disabled');
+    // Мышь и касание тоже выбирают; pointerdown не забирает фокус у списка.
+    item.addEventListener('pointerdown', (event) => event.preventDefault());
+    item.addEventListener('click', () => {
+      if (!option.disabled && picker) choosePicker(i);
+    });
+    box.append(item);
+  });
+  const rect = select.getBoundingClientRect();
+  const style = doc.defaultView.getComputedStyle(select);
+  Object.assign(box.style, { left: `${rect.left}px`, minWidth: `${rect.width}px`, fontSize: style.fontSize, fontFamily: style.fontFamily });
+  doc.body.append(box);
+  if (!outsideListener) {
+    // Щелчок мимо списка закрывает его.
+    outsideListener = (event) => {
+      if (picker && !picker.box.contains(event.target)) closeMenuPicker();
+    };
+    doc.addEventListener('pointerdown', outsideListener, true);
+  }
+  // Не помещается снизу — открыть вверх; не помещается и вверх — прижать к нижнему краю меню.
+  const area = bounds.getBoundingClientRect();
+  box.style.maxHeight = `${area.height}px`;
+  const height = box.getBoundingClientRect().height;
+  let top = rect.bottom;
+  if (top + height > area.bottom) top = rect.top - height >= area.top ? rect.top - height : Math.max(area.top, area.bottom - height);
+  box.style.top = `${top}px`;
+  picker = { select, box, index: Math.max(0, select.selectedIndex) };
+  highlightPicker();
+}
+
+/** Ввод, пока список открыт: вверх / вниз — вариант, выбор — подтвердить. */
+function pickerInput({ nav, select }) {
+  // Список исчез (панель перерисовалась, вкладку сменили) — закрыть.
+  if (!picker.select.isConnected || picker.select.getClientRects().length === 0) {
+    closeMenuPicker();
+    return;
+  }
+  const dir = nav.y || nav.x;
+  if (dir !== 0) {
+    picker.index = nextEnabled(picker.select.options, picker.index, dir);
+    highlightPicker();
+  }
+  if (select) choosePicker(picker.index);
+}
+
 /**
  * Обрабатывает один шаг ввода меню.
  * @param {HTMLElement} root
  * @param {{ nav: {x:number,y:number}, select: boolean }} input
  */
 export function handleMenuInput(root, { nav, select }) {
+  if (picker) {
+    pickerInput({ nav, select });
+    return;
+  }
   const active = root.ownerDocument.activeElement;
   const focused = focusableItems(root).includes(active) ? active : null;
   if (!focused && (nav.x !== 0 || nav.y !== 0 || select)) {
@@ -98,7 +207,8 @@ export function handleMenuInput(root, { nav, select }) {
   if (nav.y !== 0) moveFocus(root, nav.y);
   else if (nav.x !== 0 && !adjust(focused, nav.x)) moveFocus(root, nav.x);
   if (select) {
-    // Кнопка и галочка нажимаются; у полей и списков значение меняется влево / вправо.
+    // Кнопка и галочка нажимаются; выпадающий список открывается; у полей значение меняется влево / вправо.
     if (focused.tagName === 'BUTTON' || focused.type === 'checkbox') focused.click();
+    else if (focused.tagName === 'SELECT') openMenuPicker(focused, root);
   }
 }

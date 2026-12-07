@@ -16,7 +16,7 @@ import { walkFrame } from '../game/player/walk-animation.js';
 import { drawPixelText } from './pixel-shapes.js';
 import { ATLAS_SPRITES, SPRITE_SCALE } from './sprite-catalog.js';
 import { HEAD_OFFSET, drawInteraction } from './interaction-renderer.js';
-import { drawUiKey, drawUiLabel, uiPanelSize } from './ui-container.js';
+import { UI_TEXT_COLOR, drawUiBox, drawUiKey, drawUiLabel, uiPanelSize } from './ui-container.js';
 import { drawDaySummary, drawDefeat, drawHud, formatMoney } from './hud.js';
 import { discountedPrice } from '../game/economy/discounts.js';
 import { alarmFlashAlpha } from './alarm-flash.js';
@@ -146,6 +146,9 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
     label: (text, centerX, bottomY, color) => drawUiLabel(ctx, assets.atlas, text, centerX, bottomY, width, color),
   };
   if (frame && hint.slot) drawSlotLabel(ctx, assets, game, slotObject.slots[slotTarget.index], frame, width);
+  // С пустыми руками у стеллажа — список его товара (пользователь 2026-12-07).
+  const shelf = game.inspectedShelf;
+  if (shelf) drawShelfList(ctx, assets, game, shelf, cam, ts, width);
   if (frame && hint.cell) drawCellLabel(ctx, assets, slotObject.cells[slotTarget.index], frame, width);
   drawInteraction(ctx, game.interaction, { footX, footY }, cam, hintLabel, hints, {
     hintOffsetX: carrying ? 11 : 0,
@@ -599,6 +602,68 @@ function drawSlotLabel(ctx, assets, game, slot, frame, screenWidth) {
     ctx.fillStyle = STRIKE_COLOR;
     ctx.fillRect(textX + strike[0] * 8 - 1, lineY, strike[1] * 8 + 1, 1);
   }
+}
+
+/** Высота строки и поля панели со списком товара стеллажа, px. ВРЕМЕННО. */
+const LIST_LINE = 11;
+const LIST_PAD = 7;
+/** Верхние панели HUD (баланс, день, время) — список под них не заходит, px. ВРЕМЕННО. */
+const HUD_TOP_RESERVED = 28;
+
+/**
+ * Над стеллажом (в ui-panel): по строке на полку с товаром — «Хлеб  $1  8 / 16», со скидкой старая
+ * цена зачёркнута, рядом новая. Пустые полки не показываются; стеллаж без товара — «Стеллаж пуст».
+ */
+function drawShelfList(ctx, assets, game, shelf, cam, ts, screenWidth) {
+  const rows = [];
+  for (const slot of shelf.slots) {
+    const product = slot.count > 0 && getProduct(slot.productId);
+    if (!product) continue;
+    const retail = game.market.retailPrice(product.id);
+    const percent = game.discounts.percentFor(product.id);
+    rows.push({
+      name: product.name,
+      old: percent > 0 ? formatMoney(retail) : '',
+      price: formatMoney(percent > 0 ? discountedPrice(retail, percent) : retail),
+      count: `${slot.count} / ${SHELF_SLOT_CAPACITY}`,
+    });
+  }
+  // Столбцы выровнены: шрифт моноширинный (8 px на символ).
+  const nameW = Math.max(0, ...rows.map((r) => r.name.length));
+  const oldW = Math.max(0, ...rows.map((r) => r.old.length));
+  const priceW = Math.max(0, ...rows.map((r) => r.price.length));
+  const countW = Math.max(0, ...rows.map((r) => r.count.length));
+  const lines = rows.map((r) => {
+    const old = oldW ? `${r.old.padStart(oldW)} ` : '';
+    return { text: `${r.name.padEnd(nameW)} ${old}${r.price.padStart(priceW)} ${r.count.padStart(countW)}`, strike: r.old ? [nameW + 1 + (oldW - r.old.length), r.old.length] : null };
+  });
+  if (lines.length === 0) lines.push({ text: 'Стеллаж пуст', strike: null });
+
+  const textW = Math.max(...lines.map((l) => l.text.length)) * 8;
+  const w = textW + LIST_PAD * 2;
+  const h = lines.length * LIST_LINE + LIST_PAD * 2 - 3;
+  const type = EQUIPMENT_TYPES[shelf.type];
+  const { h: spriteH } = atlasSpriteSize(type.sprite);
+  const lift = type.mount === 'wall' ? WALL_MOUNT_LIFT : 0;
+  const spriteTop = (shelf.row + 1) * ts - spriteH - lift - cam.y;
+  const left = shelf.col * ts - cam.x;
+  const right = left + type.cols * ts;
+  let x = Math.max(2, Math.min(screenWidth - w - 2, Math.round((left + right) / 2 - w / 2)));
+  let y = Math.round(spriteTop - 2 - h);
+  if (y < HUD_TOP_RESERVED) {
+    // Над стеллажом не хватает места (у верхней стены) — сбоку, справа или слева.
+    y = Math.max(HUD_TOP_RESERVED, Math.round(spriteTop));
+    x = right + 2 + w <= screenWidth - 2 ? right + 2 : Math.max(2, left - 2 - w);
+  }
+  drawUiBox(ctx, assets.atlas, x, y, w, h);
+  lines.forEach((line, i) => {
+    const ty = y + LIST_PAD + i * LIST_LINE - 1;
+    drawPixelText(ctx, line.text, x + LIST_PAD, ty, UI_TEXT_COLOR, null);
+    if (line.strike) {
+      ctx.fillStyle = STRIKE_COLOR;
+      ctx.fillRect(x + LIST_PAD + line.strike[0] * 8 - 1, ty + 4, line.strike[1] * 8 + 1, 1);
+    }
+  });
 }
 
 /** Всплывающие «+16» / «−1» над слотами. */

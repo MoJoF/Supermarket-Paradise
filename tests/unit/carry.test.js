@@ -145,3 +145,18 @@ test('геймпад: кнопка сброса — B / ○ (индекс 1)', (
   buttons[1] = { pressed: true, value: 1 };
   assert.equal(readGamepad({ id: 'Xbox', axes: [0, 0], buttons }).drop, true);
 });
+
+test('у стеллажа с пустыми руками виден его товар; с коробкой, вдали и в компьютере — нет', () => {
+  const game = new Game();
+  const shelf = game.hall.objects.find((o) => o.type === 'shelf-small');
+  game.player.placeAtTile(SCENE_ID.HALL, shelf.col + 1, shelf.row + 1);
+  assert.equal(game.inspectedShelf, shelf);
+  game.carrying = { kind: 'box', productId: null, count: 0, batches: [] };
+  assert.equal(game.inspectedShelf, null);
+  game.carrying = null;
+  game.computerOpen = true;
+  assert.equal(game.inspectedShelf, null);
+  game.computerOpen = false;
+  game.player.placeAtTile(SCENE_ID.HALL, shelf.col + 1, shelf.row + 6);
+  assert.equal(game.inspectedShelf, null);
+});

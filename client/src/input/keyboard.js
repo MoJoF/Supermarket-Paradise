@@ -14,8 +14,9 @@ const GAME_KEYS = new Set([...LEFT, ...RIGHT, ...UP, ...DOWN, 'KeyE', 'KeyQ', 'K
 function isTyping(target) {
   const tag = target?.tagName;
   // Ползунок громкости (этап 12а) — не поле для текста: Esc и выбор пунктов меню работают.
+  // Выпадающий список тоже: E открывает свой список вариантов (пользователь 2026-12-07).
   if (tag === 'INPUT' && target.type === 'range') return false;
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(target?.isContentEditable);
+  return tag === 'INPUT' || tag === 'TEXTAREA' || Boolean(target?.isContentEditable);
 }
 
 export class KeyboardInput {

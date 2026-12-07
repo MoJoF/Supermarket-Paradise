@@ -57,6 +57,14 @@ export class StaffPanel {
     if (!select || !this.game) return;
     const result = this.game.staff.changeRole(select.dataset.id, select.value);
     this.message = result.ok ? '' : result.reason;
+    if (!result.ok) {
+      // Отказ виден сразу: пока список в фокусе, панель не перерисовывается — вернуть прежнюю должность
+      // и показать причину на месте (баг пользователя 2026-12-07: смена «молча» не происходила).
+      const member = this.game.staff.members.find((m) => m.id === select.dataset.id);
+      if (member) select.value = member.pendingRole ?? member.role;
+      const status = this.root.querySelector('.staff-message');
+      if (status) status.textContent = result.reason;
+    }
     this.renderedKey = '';
   }
 
@@ -67,6 +75,7 @@ export class StaffPanel {
     const key = JSON.stringify([
       this.message,
       game.balanceCents,
+      staff.slots,
       staff.members.map((m) => [m.id, m.name, m.role, m.pendingRole, m.salaryCents, m.raised, Math.floor(m.efficiency / 10), memberStatus(m)]),
     ]);
     if (key === this.renderedKey || isEditing(this.root)) return;
@@ -85,14 +94,19 @@ export class StaffPanel {
       const reason = staff.hireBlockReason(game, role);
       const after = staff.dailySalaryCents + ROLES[role].salaryCents;
       return `<tr>
-        <td>${ROLES[role].name}${ROLES_WITHOUT_TASKS.has(role) ? ' <span class="staff-dim">(нет задач)</span>' : ''}</td>
+        <td class="cell-wrap">${ROLES[role].name}${ROLES_WITHOUT_TASKS.has(role) ? ' <span class="staff-dim">(нет задач)</span>' : ''}</td>
         <td>${formatMoney(ROLES[role].salaryCents)}/д</td>
         <td>найм ${formatMoney(hireCostCents(role))}, итого ${formatMoney(after)}/д</td>
-        <td>${reason ? `<span class="staff-dim">${escape(reason)}</span>` : `<button type="button" data-action="hire" data-role="${role}">Нанять</button>`}</td>
+        <td class="cell-wrap">${reason ? `<span class="staff-dim">${escape(reason)}</span>` : `<button type="button" data-action="hire" data-role="${role}">Нанять</button>`}</td>
       </tr>`;
     }).join('');
     const memberRows = staff.members.map((m) => {
-      const options = ROLE_IDS.map((role) => `<option value="${role}" ${(m.pendingRole ?? m.role) === role ? 'selected' : ''}>${ROLES[role].name}</option>`).join('');
+      // Должность без свободного слота выбрать нельзя — она видна, но неактивна.
+      const options = ROLE_IDS.map((role) => {
+        const current = (m.pendingRole ?? m.role) === role;
+        const full = !current && role !== m.role && staff.countRole(role) >= staff.slots[role];
+        return `<option value="${role}"${current ? ' selected' : ''}${full ? ' disabled' : ''}>${ROLES[role].name}${full ? ' (нет слота)' : ''}</option>`;
+      }).join('');
       const pending = m.pendingRole ? ` → ${ROLES[m.pendingRole].name} после задачи` : '';
       const bonus = StaffSystem.speedBonusPercent(m);
       const fill = Math.round((m.efficiency / MAX_EFFICIENCY) * 100);
@@ -103,10 +117,12 @@ export class StaffPanel {
         <td><input type="text" data-action="name" data-id="${m.id}" maxlength="${MAX_STAFF_NAME_LENGTH}" value="${escape(m.name)}" placeholder="${escape(ROLES[m.role].name)}" aria-label="Имя сотрудника"></td>
         <td><select data-action="role" data-id="${m.id}" aria-label="Должность">${options}</select>${escape(pending)}</td>
         <td><span class="efficiency-bar" title="Эффективность"><span style="width:${fill}%"></span></span></td>
-        <td>${escape(memberStatus(m))}</td>
+        <td class="cell-wrap">${escape(memberStatus(m))}</td>
         <td>${formatMoney(m.salaryCents)}/д</td>
-        <td>${raise}</td>
-        <td><button type="button" data-action="fire" data-id="${m.id}">Уволить</button></td>
+      </tr>
+      <tr class="staff-actions">
+        <td></td>
+        <td colspan="4">${raise} <button type="button" data-action="fire" data-id="${m.id}">Уволить</button></td>
       </tr>`;
     }).join('');
     return `

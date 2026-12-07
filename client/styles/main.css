@@ -336,17 +336,28 @@ body {
   border-collapse: collapse;
 }
 
+/* Отступ между колонками 1.2em (пользователь 2026-12-07). Переносится только текст в ячейках .cell-wrap. */
 .panel-table th {
-  padding: 0 0.6em 0.3em 0;
+  padding: 0 1.2em 0.3em 0;
   color: #9fb0c4;
   font-weight: normal;
   text-align: left;
   white-space: nowrap;
 }
 
+.panel-table .cell-wrap {
+  white-space: normal;
+}
+
+/* Кнопки сотрудника — второй строкой под ним. */
+.panel-table .staff-actions td {
+  padding-top: 0;
+  padding-bottom: 0.8em;
+}
+
 .panel-table td {
   white-space: nowrap;
-  padding: 0.35em 0.6em 0.35em 0;
+  padding: 0.35em 1.2em 0.35em 0;
   vertical-align: middle;
 }
 
@@ -404,6 +415,7 @@ body {
 .panel-table button,
 .panel-table input,
 .panel-table select {
+  white-space: nowrap;
   padding: 0.4em 0.6em;
   border: 3px solid #5b6b4f;
   background: #e9f1d8;
@@ -919,4 +931,40 @@ body {
 #computer-screen .computer-body select:focus {
   outline: 0.25em solid #f5d76e;
   outline-offset: 0;
+}
+
+/* Свой выпадающий список для клавиатуры и геймпада (menu-navigation.js) */
+.menu-picker {
+  position: fixed;
+  z-index: 110;
+  max-height: 60vh;
+  overflow-y: auto;
+  background: #1f2a3a;
+  border: 0.25em solid #f5d76e;
+  color: #e8edf2;
+}
+
+.menu-picker-item {
+  padding: 0.35em 0.8em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.menu-picker-item.active {
+  background: #f5d76e;
+  color: #1f2a3a;
+}
+
+.menu-picker-item.disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.order-have {
+  white-space: nowrap;
+}
+
+/* В поле заказа не больше двух цифр (до 99 коробок) — узкое, чтобы столбец «Есть» помещался. */
+.order-qty input[type='number'] {
+  width: 3em;
 }

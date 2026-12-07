@@ -350,6 +350,29 @@ export class Game {
   }
 
   /**
+   * Торговый стеллаж рядом с игроком, у которого пустые руки: над ним — список товара на полках
+   * (пользователь 2026-12-07). С коробкой в руках — подпись выбранной полки, как раньше.
+   * @returns {object | null}
+   */
+  get inspectedShelf() {
+    if (this.carrying || this.cashier || this.computerOpen || this.build || this.menuOpen) return null;
+    const scene = this.currentScene;
+    if (scene !== this.hall) return null;
+    const ts = GAME_CONFIG.tileSize;
+    let best = null;
+    let bestDistance = INTERACT_RADIUS;
+    for (const object of scene.objects) {
+      if (!object.slots) continue;
+      const distance = distanceToRect(this.player.x, this.player.y, objectRect(object, ts));
+      if (distance <= bestDistance) {
+        best = object;
+        bestDistance = distance;
+      }
+    }
+    return best;
+  }
+
+  /**
    * @param {number} dt секунды
    * @param {{ move: {x:number,y:number}, interactPressed: boolean, interactHeld: boolean,
    *           switchDir: number, dropPressed: boolean, dropHeld: boolean }} intent

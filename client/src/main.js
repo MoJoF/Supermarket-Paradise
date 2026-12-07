@@ -239,6 +239,11 @@ const pauseMenu = new PauseMenu({
   onClose: () => input.clearLatches(),
 });
 /** Открывает паузу; старые нажатия не должны сработать в меню или после него. */
+/** Открыт компьютер, режим строительства, итоги дня, экран поражения или меню паузы. */
+function anyMenuOpen() {
+  return pauseMenu.isOpen || game.computerOpen || Boolean(game.build) || Boolean(game.defeat) || game.day.phase === 'summary';
+}
+
 function openPause(options) {
   if (pauseMenu.open(options)) input.clearLatches();
 }
@@ -270,7 +275,7 @@ function layoutOverlays() {
     height: `${PAUSE_BUTTON.size * k}px`,
     fontSize: `${8 * k}px`,
   });
-  pauseButton.hidden = pauseMenu.isOpen || game.computerOpen || Boolean(game.build) || Boolean(game.defeat);
+  pauseButton.hidden = anyMenuOpen();
 }
 
 /** Уведомления и FPS — на верхнем холсте: видны поверх меню паузы и компьютера (docs/09 §10). */
@@ -471,7 +476,9 @@ async function start() {
       return;
     }
     fpsMonitor.reset();
-    if (!spriteSheetGroup) openPause({ frozen: true });
+    // Меню паузы — только из обычной игры: поверх компьютера, строительства, итогов дня, поражения
+    // и уже открытого меню оно не появляется (пользователь 2026-12-07).
+    if (!spriteSheetGroup && !anyMenuOpen()) openPause({ frozen: true });
     loop.start();
   });
 }

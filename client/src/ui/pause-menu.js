@@ -9,7 +9,7 @@
 //   и мир стоит (frozen), пока игрок не нажмёт «Продолжить».
 //   Уведомления рисуются поверх меню на отдельном холсте (main.js).
 
-import { ensureFocus, handleMenuInput } from './menu-navigation.js';
+import { closeMenuPicker, ensureFocus, handleMenuInput } from './menu-navigation.js';
 
 /** Длительность пиксельной анимации открытия и закрытия, мс. ВРЕМЕННО (docs: «короткая»). */
 export const MENU_ANIMATION_MS = 150;
@@ -68,6 +68,7 @@ export class PauseMenu {
 
   close() {
     if (this.state === 'closed') return;
+    closeMenuPicker();
     this.touchEditor.stop();
     this.settings.hide();
     this.state = 'closed';
@@ -140,12 +141,15 @@ export class PauseMenu {
       if (back) this.settings.back();
       return;
     }
+    // Открытый выпадающий список закрывается первым.
+    if (back && closeMenuPicker()) return;
     if (back) {
       this.back();
       return;
     }
     if (this.state === 'touch') return;
     if (tab !== 0 && this.state === 'settings') {
+      closeMenuPicker();
       this.settings.switchTab(tab);
       return;
     }

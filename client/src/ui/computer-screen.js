@@ -8,7 +8,7 @@
 // Вкладки и X в выбор не входят; при открытии и смене вкладки фокус — на первом пункте.
 
 import { formatClock } from '../game/economy/day-cycle.js';
-import { ensureFocus, focusItemAt, focusedIndex, handleMenuInput } from './menu-navigation.js';
+import { closeMenuPicker, ensureFocus, focusItemAt, focusedIndex, handleMenuInput } from './menu-navigation.js';
 import { formatMoney } from '../rendering/hud.js';
 import { OrderPanel } from './order-panel.js';
 import { PricePanel } from './price-panel.js';
@@ -69,6 +69,8 @@ export class ComputerScreen {
    */
   handleInput({ nav, select, back, tab }) {
     if (!this.game?.computerOpen) return;
+    // Открытый выпадающий список закрывается первым (B — только он, не компьютер).
+    if (back && closeMenuPicker()) return;
     if (back) {
       this.game.closeComputer();
       return;
@@ -81,6 +83,7 @@ export class ComputerScreen {
   }
 
   #showTab(name) {
+    closeMenuPicker();
     this.tab = name;
     /** Фокус — на первый пункт новой вкладки, когда она отрисуется. */
     this.focusFirst = true;
@@ -98,6 +101,7 @@ export class ComputerScreen {
     const open = game.computerOpen;
     this.root.hidden = !open;
     if (!open) {
+      if (this.wasOpen) closeMenuPicker();
       this.wasOpen = false;
       return;
     }
