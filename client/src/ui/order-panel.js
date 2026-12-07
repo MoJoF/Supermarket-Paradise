@@ -118,7 +118,7 @@ export class OrderPanel {
         <td>${formatMoney(unit)}</td>
         <td>${formatMoney(unit * BOX_CAPACITY)}</td>
         <td class="order-qty">
-          <button type="button" data-action="less" data-id="${p.id}" aria-label="Меньше" ${boxes ? '' : 'disabled'}>−</button>
+          <button type="button" data-action="less" data-id="${p.id}" aria-label="Меньше" ${boxes ? '' : 'disabled'}>-</button>
           <input type="number" data-action="boxes" data-id="${p.id}" min="0" max="${MAX_ORDER_BOXES}" value="${boxes}" aria-label="Коробок: ${escapeHtml(p.name)}">
           <button type="button" data-action="more" data-id="${p.id}" aria-label="Больше" ${boxes < MAX_ORDER_BOXES ? '' : 'disabled'}>+</button>
         </td>

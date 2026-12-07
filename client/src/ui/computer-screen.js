@@ -2,7 +2,8 @@
 // закрывается только кнопкой X. Вкладка «Рабочий день» с кнопкой «Начать рабочий день» /
 // «Закончить рабочий день» (пользователь 2026-12-07). Вкладки «Персонал» (этап 9), «Заказ» и «Цены»
 // (пользователь 2026-12-07: простой вариант до этапа 12).
-// ВРЕМЕННО: внешний вид и остальные вкладки (склад, развитие…) — этап 12г.
+// «Скидки» (12б), «Склад», «Финансы и статистика», «Развитие» (12г). Вкладки — в две строки.
+// ВРЕМЕННО: внешний вид.
 // Управление — как в настройках (пользователь 2026-12-07): стрелки / крестовина / стик — пункты,
 // E / A (×) — нажать, LB / RB (L1 / R1) — вкладки, B (○) / Esc / Q — закрыть (как кнопка X).
 // Вкладки и X в выбор не входят; при открытии и смене вкладки фокус — на первом пункте.
@@ -15,6 +16,9 @@ import { PricePanel } from './price-panel.js';
 import { StaffPanel } from './staff-panel.js';
 import { BuildPanel } from './build-panel.js';
 import { DiscountPanel } from './discount-panel.js';
+import { WarehousePanel } from './warehouse-panel.js';
+import { FinancePanel } from './finance-panel.js';
+import { DevelopmentPanel } from './development-panel.js';
 
 export class ComputerScreen {
   /**
@@ -42,6 +46,9 @@ export class ComputerScreen {
       prices: new PricePanel(root.querySelector('[data-panel="prices"]')),
       discounts: new DiscountPanel(root.querySelector('[data-panel="discounts"]')),
       build: new BuildPanel(root.querySelector('[data-panel="build"]')),
+      warehouse: new WarehousePanel(root.querySelector('[data-panel="warehouse"]')),
+      finance: new FinancePanel(root.querySelector('[data-panel="finance"]')),
+      development: new DevelopmentPanel(root.querySelector('[data-panel="development"]')),
     };
     this.tabs = [...root.querySelectorAll('.computer-tab')];
     this.panels = [...root.querySelectorAll('[data-panel]')];

@@ -22,6 +22,8 @@ export class Ledger {
     this.balanceCents = balanceCents;
     /** Валовая выручка за всё время (для уровней). */
     this.grossRevenueCents = 0;
+    /** Продано штук за всё время (вкладка «Финансы и статистика»). */
+    this.unitsSoldTotal = 0;
     this.#resetDay();
   }
 

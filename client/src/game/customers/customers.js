@@ -325,6 +325,7 @@ export class CustomerSystem {
     const sale = sellItems(game, c.basket);
     this.queues.get(checkoutId).shift();
     this.plan.served += 1;
+    game.stats?.customerServed();
     c.basket = [];
     c.scanned = 0;
     c.checkoutId = null;
@@ -346,6 +347,7 @@ export class CustomerSystem {
       dropItem(hall, goods, c.x + Math.cos(angle) * r, c.y + Math.sin(angle) * r * 0.6);
     });
     const count = c.stolen.length;
+    game.stats?.thiefCaught();
     c.stolen = [];
     c.quota = 0;
     game.notifications.push(`Вор задержан: бросил ${count} шт.`, 'info');

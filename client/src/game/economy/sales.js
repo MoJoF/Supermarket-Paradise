@@ -39,6 +39,7 @@ function sell(game, shelf, slotIndex, units) {
   const revenueCents = price * units;
   game.market.recordSale(productId, units);
   game.ledger.unitsSoldToday += units;
+  game.ledger.unitsSoldTotal += units;
   game.applyMoney('sales', revenueCents);
   return { ok: true, units, revenueCents, costCents };
 }
@@ -58,6 +59,7 @@ export function sellItems(game, items) {
     game.market.recordSale(item.productId, 1);
   }
   game.ledger.unitsSoldToday += items.length;
+  game.ledger.unitsSoldTotal += items.length;
   game.applyMoney('sales', revenueCents);
   return { revenueCents, costCents, units: items.length };
 }

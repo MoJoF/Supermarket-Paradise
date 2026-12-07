@@ -36,3 +36,51 @@ export function stockSummary(game) {
   for (const member of game.staff?.members ?? []) addBox(member.carrying, 'elsewhere');
   return result;
 }
+
+/**
+ * Сводка для вкладки «Склад» (этап 12г, пользователь 2026-12-07): товар в коробках на складе
+ * (стеллажи и пол склада), свободные места на стеллажах, пустые коробки, коробки с товаром вне склада.
+ * @returns {{ products: Map<string, { boxes: number, units: number }>, cells: number, freeCells: number,
+ *   emptyBoxes: number, outsideBoxes: number, outsideUnits: number }}
+ */
+export function warehouseSummary(game) {
+  const products = new Map();
+  let cells = 0;
+  let freeCells = 0;
+  let emptyBoxes = 0;
+  let outsideBoxes = 0;
+  let outsideUnits = 0;
+  const inWarehouse = (box) => {
+    if (box?.kind !== 'box') return;
+    if (box.count === 0 || !box.productId) {
+      emptyBoxes += 1;
+      return;
+    }
+    const entry = products.get(box.productId) ?? { boxes: 0, units: 0 };
+    entry.boxes += 1;
+    entry.units += box.count;
+    products.set(box.productId, entry);
+  };
+  const outside = (box) => {
+    if (box?.kind !== 'box' || !(box.count > 0)) return;
+    outsideBoxes += 1;
+    outsideUnits += box.count;
+  };
+  for (const [sceneId, scene] of game.scenes) {
+    const here = sceneId === SCENE_ID.WAREHOUSE;
+    for (const object of scene.objects ?? []) {
+      if (!object.cells) continue;
+      for (const box of object.cells) {
+        if (here) {
+          cells += 1;
+          if (!box) freeCells += 1;
+          inWarehouse(box);
+        } else outside(box);
+      }
+    }
+    for (const item of scene.items ?? []) (here ? inWarehouse : outside)(item);
+  }
+  outside(game.carrying);
+  for (const member of game.staff?.members ?? []) outside(member.carrying);
+  return { products, cells, freeCells, emptyBoxes, outsideBoxes, outsideUnits };
+}

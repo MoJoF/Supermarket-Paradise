@@ -79,7 +79,7 @@ export class DiscountPanel {
     if (active > 0) {
       return `<tr class="discount-on">
         <td class="cell-wrap">${name}</td><td><s>${formatMoney(retail)}</s></td>
-        <td>−${active}%</td><td>${formatMoney(discountedPrice(retail, active))}</td>
+        <td>-${active}%</td><td>${formatMoney(discountedPrice(retail, active))}</td>
         <td><button type="button" data-action="cancel" data-id="${product.id}">Отменить</button></td>
       </tr>`;
     }

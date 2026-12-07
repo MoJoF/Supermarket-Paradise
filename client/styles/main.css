@@ -227,10 +227,15 @@ body {
   white-space: nowrap;
 }
 
+/* Вкладки в две строки (этап 12г, пользователь 2026-12-07): перенос — после «Скидки». */
 .computer-tabs {
   display: flex;
-  flex-wrap: nowrap;
-  overflow-x: auto;
+  flex-wrap: wrap;
+}
+
+.computer-tab-break {
+  flex-basis: 100%;
+  height: 0;
 }
 
 .computer-header {
@@ -314,7 +319,10 @@ body {
 .computer-body[data-panel='order'],
 .computer-body[data-panel='prices'],
 .computer-body[data-panel='discounts'],
-.computer-body[data-panel='build'] {
+.computer-body[data-panel='build'],
+.computer-body[data-panel='warehouse'],
+.computer-body[data-panel='finance'],
+.computer-body[data-panel='development'] {
   overflow-x: hidden;
   overflow-y: auto;
   gap: 0.5em;
@@ -967,4 +975,10 @@ body {
 /* В поле заказа не больше двух цифр (до 99 коробок) — узкое, чтобы столбец «Есть» помещался. */
 .order-qty input[type='number'] {
   width: 3em;
+}
+
+/* Шкала прогресса уровня во вкладке «Развитие». */
+.efficiency-bar.level-bar {
+  width: 12em;
+  vertical-align: middle;
 }

@@ -28,6 +28,7 @@ import { Ledger } from './economy/ledger.js';
 import { Market } from './economy/pricing.js';
 import { DiscountBook, discountLimit, uniqueShelfProducts } from './economy/discounts.js';
 import { Progression } from './economy/progression.js';
+import { ShopStats } from './economy/statistics.js';
 import { CustomerSystem, checkoutSpot } from './customers/customers.js';
 import { Notifications } from './notifications.js';
 import { StaffSystem } from './staff/staff.js';
@@ -113,6 +114,8 @@ export class Game {
     this.market = new Market();
     this.discounts = new DiscountBook();
     this.progression = new Progression();
+    /** Итоги прошлых дней и показатели за всё время (вкладка «Финансы и статистика», этап 12г). */
+    this.stats = new ShopStats();
     /** Репутация магазина (docs/01: старт 100): штрафы раз в игровой час, восстановление в конце дня (этап 10в). */
     this.rep = new Reputation();
     this.day = new DayCycle();
@@ -315,6 +318,7 @@ export class Game {
     this.rep.endDay();
     this.day.phase = 'summary';
     this.computerOpen = false;
+    this.stats.closeDay({ day: this.day.day, stats: this.ledger.dayStats(), reputation: this.reputation });
     this.daySummary = {
       day: this.day.day,
       stats: this.ledger.dayStats(),
@@ -332,6 +336,7 @@ export class Game {
     this.daySummary = null;
     this.day.nextDay();
     this.ledger.newDay();
+    this.stats.newDay();
     this.market.recalcForNewDay();
     this.discounts.newDay();
     // Зарплаты; на кого не хватило — уволен (docs/06 §4). Host видит только общую сумму дефицита.
