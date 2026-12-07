@@ -4,7 +4,7 @@ import { installGlobalErrorHandlers, reportError } from './core/error-reporter.j
 import { registerServiceWorker } from './core/service-worker-register.js';
 import { Game } from './game/game.js';
 import { GamepadInput } from './input/gamepad.js';
-import { InputManager } from './input/input-manager.js';
+import { InputManager, PAD_KINDS } from './input/input-manager.js';
 import { KeyboardInput } from './input/keyboard.js';
 import { WheelSwitchInput } from './input/wheel.js';
 import { PRODUCTS } from './game/data/products.js';
@@ -51,6 +51,8 @@ const input = new InputManager({
   ),
   wheel: new WheelSwitchInput(window),
 });
+// ?pad=xbox | ?pad=playstation — подсказки показывают кнопки геймпада без подключённого геймпада.
+if (PAD_KINDS.includes(params.get('pad'))) input.forcedPadKind = params.get('pad');
 const pointer = new PointerInput(view.canvas, GAME_CONFIG);
 /** Камера последнего кадра: по ней мышь и касание находят полку на экране. */
 let lastCam = null;
@@ -220,7 +222,7 @@ async function start() {
         // Кнопка «забрать» видна, только когда с выбранной полки можно забрать товар (или сбор идёт).
         takeButton.hidden = !(game.interaction.hintTarget?.actions?.take || game.transfer);
         computerScreen.update(game);
-        buildBar.update(game);
+        buildBar.update(game, input.getLabels());
         newGameButton.hidden = !game.defeat;
         lastCam = renderScene(view.ctx, game, alpha, assets, { interactLabel: input.getInteractLabel(), dropLabel: input.getDropLabel(), takeLabel: input.getTakeLabel() });
         if (showInputDebug) {

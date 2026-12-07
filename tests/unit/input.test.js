@@ -209,3 +209,16 @@ test('менеджер: Q — сброс (по нажатию), подписи Q
   assert.equal(manager.consumeDrop(), true);
   assert.equal(manager.getDropLabel(), 'B');
 });
+
+test('?pad=: принудительные подписи геймпада не сбиваются клавиатурой', () => {
+  const { target, manager } = makeManager([]);
+  assert.equal(manager.getLabels().interact, 'E');
+  manager.forcedPadKind = 'xbox';
+  target.fire('keydown', { code: 'KeyE' });
+  manager.poll();
+  assert.equal(manager.lastDevice, 'keyboard');
+  assert.deepEqual(manager.getLabels(), { interact: 'Y', drop: 'B', take: 'X', undo: 'LB', redo: 'RB' });
+  manager.forcedPadKind = 'playstation';
+  assert.deepEqual(manager.getLabels(), { interact: 'TRIANGLE', drop: 'CIRCLE', take: 'SQUARE', undo: 'L1', redo: 'R1' });
+  assert.equal(manager.getInteractLabel(), 'TRIANGLE');
+});

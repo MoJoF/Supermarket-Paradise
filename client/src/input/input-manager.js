@@ -29,6 +29,13 @@ export const DROP_LABELS = Object.freeze({
   playstation: 'CIRCLE', // ○
 });
 
+/** Подписи «отменить» / «повторить» режима строительства (этап 11а). */
+export const UNDO_LABELS = Object.freeze({ keyboard: 'Z', touch: 'Z', xbox: 'LB', generic: 'LB', playstation: 'L1' });
+export const REDO_LABELS = Object.freeze({ keyboard: 'X', touch: 'X', xbox: 'RB', generic: 'RB', playstation: 'R1' });
+
+/** Значения ?pad= для принудительных подписей геймпада. */
+export const PAD_KINDS = Object.freeze(['xbox', 'playstation', 'generic']);
+
 export class InputManager {
   /**
    * @param {{ keyboard: import('./keyboard.js').KeyboardInput,
@@ -57,6 +64,8 @@ export class InputManager {
     this.padRedoWasDown = false;
     this.lastDevice = 'keyboard';
     this.gamepadKind = 'generic';
+    /** ?pad=xbox|playstation — подсказки всегда с кнопками этого геймпада (проверка без геймпада). */
+    this.forcedPadKind = null;
     this.move = { x: 0, y: 0 };
     this.interactLatched = false;
     this.#padInteractWasDown = false;
@@ -183,9 +192,26 @@ export class InputManager {
     return this.takeHeld;
   }
 
+  /** Ключ таблицы подписей: принудительный геймпад, иначе последнее устройство. */
+  labelDevice() {
+    if (this.forcedPadKind) return this.forcedPadKind;
+    return this.lastDevice === 'gamepad' ? this.gamepadKind : this.lastDevice;
+  }
+
   getTakeLabel() {
-    if (this.lastDevice === 'gamepad') return TAKE_LABELS[this.gamepadKind];
-    return TAKE_LABELS[this.lastDevice];
+    return TAKE_LABELS[this.labelDevice()];
+  }
+
+  /** Все подписи кнопок для подсказок. */
+  getLabels() {
+    const device = this.labelDevice();
+    return {
+      interact: INTERACT_LABELS[device],
+      drop: DROP_LABELS[device],
+      take: TAKE_LABELS[device],
+      undo: UNDO_LABELS[device],
+      redo: REDO_LABELS[device],
+    };
   }
 
   /** true один раз на каждое нажатие кнопки сброса. */
@@ -201,8 +227,7 @@ export class InputManager {
   }
 
   getDropLabel() {
-    if (this.lastDevice === 'gamepad') return DROP_LABELS[this.gamepadKind];
-    return DROP_LABELS[this.lastDevice];
+    return DROP_LABELS[this.labelDevice()];
   }
 
   /** Кнопка взаимодействия сейчас зажата (для действий с удержанием). */
@@ -224,7 +249,6 @@ export class InputManager {
 
   /** Подпись кнопки взаимодействия для последнего использованного устройства. */
   getInteractLabel() {
-    if (this.lastDevice === 'gamepad') return INTERACT_LABELS[this.gamepadKind];
-    return INTERACT_LABELS[this.lastDevice];
+    return INTERACT_LABELS[this.labelDevice()];
   }
 }

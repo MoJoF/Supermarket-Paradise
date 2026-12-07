@@ -60,7 +60,7 @@
   - `interaction-renderer.js` — `drawInteraction(ctx, interaction, foot, cam, labelOrLabels, hints, {hintOffsetX, frameRect, headStack})`.
 - `client/src/main.js` — подключение ввода; видимость экранных кнопок Q и R; отладочные параметры.
 - `index.html`, `client/styles/main.css` — экранная кнопка `#take-button`.
-- `service-worker.js` — кэш **v31**. При добавлении модуля — внести его в PRECACHE и поднять версию.
+- `service-worker.js` — кэш **v32**. При добавлении модуля — внести его в PRECACHE и поднять версию.
 
 - Экономика: `game.ledger` (баланс, статьи), `game.market`, `game.discounts`, `game.progression`, `game.day` (`economy/day-cycle.js`), `game.applyMoney(category, cents)` — единственный способ менять деньги.
 - `rendering/hud.js` — HUD, итоги, поражение; `ui/computer-screen.js` — экран компьютера (DOM поверх холста).
@@ -83,6 +83,7 @@
 - `?rep=40` — репутация до начала дня (план покупателей считается от неё).
 - `?debug=build` — сразу режим строительства в зале; `&buy=shelf-small` — покупка; `&build=warehouse` — склад.
 - `?start=` — точка появления игрока: `street`, `shop`, `shelves`, `shelf`, `checkout`, `warehouse`, `rack`, `computer`.
+- `?pad=xbox|playstation` — подсказки с кнопками геймпада без геймпада.
 - `?touch=1` — показать сенсорное управление на ПК. `?sprites=goods|equipment|characters` — контрольный лист текстур.
 - Примеры:
   - `?debug=stock,empty&start=shelf&touch=1` — сбор кнопкой R;

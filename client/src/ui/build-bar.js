@@ -28,7 +28,8 @@ export class BuildBar {
     return this.pressed.delete(name);
   }
 
-  update(game) {
+  /** @param {{interact:string, drop:string, take:string}} [keys]  подписи кнопок устройства */
+  update(game, keys = { interact: 'E', drop: 'Q', take: 'R' }) {
     const build = game.build;
     this.root.hidden = !build;
     if (!build) {
@@ -43,14 +44,14 @@ export class BuildBar {
     const preview = previewAt(game, build);
     let text;
     if (build.typeId) {
-      text = `${EQUIPMENT_NAMES[build.typeId]} ${formatMoney(EQUIPMENT_TYPES[build.typeId].cost * 100)} — E поставить`;
+      text = `${EQUIPMENT_NAMES[build.typeId]} ${formatMoney(EQUIPMENT_TYPES[build.typeId].cost * 100)} — ${keys.interact} поставить`;
     } else if (build.held) {
-      text = `${EQUIPMENT_NAMES[build.held.typeId] ?? ''}: E поставить, Q отменить`;
+      text = `${EQUIPMENT_NAMES[build.held.typeId] ?? ''}: ${keys.interact} поставить, ${keys.drop} отменить`;
     } else {
       const object = objectAt(scene, build.cursor.col, build.cursor.row);
       const sell = sellCheck(game, build);
       text = object
-        ? `${EQUIPMENT_NAMES[object.type] ?? ''}: E взять${sell.ok ? `, R продать +${formatMoney(sell.refund * 100)}` : ''}`
+        ? `${EQUIPMENT_NAMES[object.type] ?? ''}: ${keys.interact} взять${sell.ok ? `, ${keys.take} продать +${formatMoney(sell.refund * 100)}` : ''}`
         : 'Наведите на объект';
     }
     this.text.textContent = `${BUILD_SCENE_NAMES[build.sceneId]}. ${text}`;
