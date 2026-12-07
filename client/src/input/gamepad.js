@@ -7,6 +7,7 @@ import { joystickVector } from './touch-joystick.js';
 /** Индексы кнопок раскладки «standard». */
 export const GAMEPAD_BUTTON = Object.freeze({
   INTERACT: 3, // Xbox — Y, PlayStation — △ (ADR-036)
+  DROP: 1, // Xbox — B, PlayStation — ○ (решение пользователя 2026-12-07)
   DPAD_UP: 12,
   DPAD_DOWN: 13,
   DPAD_LEFT: 14,
@@ -39,19 +40,25 @@ function isDown(button) {
 /**
  * Читает одно устройство.
  * @param {{ id?: string, axes: readonly number[], buttons: readonly any[] }} pad
- * @returns {{ move: {x:number,y:number}, interact: boolean, switchDir: number, active: boolean, kind: string }}
+ * @returns {{ move: {x:number,y:number}, interact: boolean, drop: boolean, nav: {x:number,y:number}, active: boolean, kind: string }}
  */
 export function readGamepad(pad) {
   const buttons = pad.buttons ?? [];
   // Движение — только левый стик: крестовина переключает цели взаимодействия (docs/08 §5).
   const move = joystickVector(pad.axes?.[0] ?? 0, pad.axes?.[1] ?? 0, 1, GAMEPAD_STICK_DEAD_ZONE);
-  const back = isDown(buttons[GAMEPAD_BUTTON.DPAD_UP]) || isDown(buttons[GAMEPAD_BUTTON.DPAD_LEFT]);
-  const forward = isDown(buttons[GAMEPAD_BUTTON.DPAD_DOWN]) || isDown(buttons[GAMEPAD_BUTTON.DPAD_RIGHT]);
-  // Обе стороны одновременно — переключения нет.
-  const switchDir = back === forward ? 0 : forward ? 1 : -1;
+  // Крестовина: вверх/вниз — полка стеллажа, влево/вправо — столбец (решение пользователя 2026-12-07);
+  // не у стеллажа — переключение по кругу. Обе стороны оси одновременно — 0. Вертикаль важнее.
+  const axis = (minus, plus) => {
+    const a = isDown(buttons[minus]);
+    const b = isDown(buttons[plus]);
+    return a === b ? 0 : b ? 1 : -1;
+  };
+  const navY = axis(GAMEPAD_BUTTON.DPAD_UP, GAMEPAD_BUTTON.DPAD_DOWN);
+  const nav = { x: navY !== 0 ? 0 : axis(GAMEPAD_BUTTON.DPAD_LEFT, GAMEPAD_BUTTON.DPAD_RIGHT), y: navY };
   const interact = isDown(buttons[GAMEPAD_BUTTON.INTERACT]);
+  const drop = isDown(buttons[GAMEPAD_BUTTON.DROP]);
   const active = move.x !== 0 || move.y !== 0 || buttons.some(isDown);
-  return { move, interact, switchDir, active, kind: gamepadKind(pad.id) };
+  return { move, interact, drop, nav, active, kind: gamepadKind(pad.id) };
 }
 
 export class GamepadInput {

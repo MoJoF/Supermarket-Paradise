@@ -75,8 +75,10 @@ test('идентификаторы товаров уникальны, в kebab-c
   for (const id of ids) assert.match(id, /^[a-z]+(-[a-z]+)*$/);
 });
 
-test('в данных товара нет придуманных цен и категорий', () => {
-  for (const product of PRODUCTS) assert.deepEqual(Object.keys(product).sort(), ['id', 'name']);
+test('у товара только поля: id, название, категория, закупочная цена', () => {
+  for (const product of PRODUCTS) {
+    assert.deepEqual(Object.keys(product).sort(), ['category', 'id', 'name', 'purchasePriceCents']);
+  }
 });
 
 test('размеры листов персонажей соответствуют сетке 5 персонажей × 3 направления × 3 кадра', () => {

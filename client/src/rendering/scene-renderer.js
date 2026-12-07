@@ -6,11 +6,13 @@ import { GAME_CONFIG } from '../core/config.js';
 import { TILE } from '../game/world/tile-map.js';
 import { EQUIPMENT_TYPES, SHELF_SLOT_CAPACITY, fillState } from '../game/world/equipment-catalog.js';
 import { getProduct } from '../game/data/products.js';
+import { BOX_CAPACITY } from '../game/items/stock.js';
+import { RACK_COLUMNS } from '../game/items/rack.js';
 import { computeCamera } from '../game/world/camera.js';
 import { walkFrame } from '../game/player/walk-animation.js';
 import { drawPixelText } from './pixel-shapes.js';
 import { ATLAS_SPRITES, SPRITE_SCALE } from './sprite-catalog.js';
-import { drawInteraction } from './interaction-renderer.js';
+import { HEAD_OFFSET, drawInteraction } from './interaction-renderer.js';
 import { atlasSpriteSize, drawAtlasSprite, drawCharacter, drawGoodsSprite, drawSheetRect, goodsSpriteSize } from './sprite-draw.js';
 
 const DOOR_COLOR = '#8a5a2b';
@@ -44,6 +46,7 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
 
   // Оборудование и персонаж сортируются по нижнему краю: кто ниже, тот ближе к зрителю.
   const drawables = scene.objects.map((object) => objectDrawable(object, ts));
+  for (const item of scene.items ?? []) drawables.push(itemDrawable(item));
   drawables.push({
     sortY: py,
     draw: () => drawPlayer(ctx, assets, player, px, py, cam),
@@ -51,16 +54,51 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
   drawables.sort((a, b) => a.sortY - b.sortY);
   for (const item of drawables) item.draw(ctx, assets, cam);
 
-  drawInteraction(
-    ctx,
-    game.interaction,
-    { footX: Math.round(px) - cam.x, footY: Math.round(py) - cam.y },
-    cam,
-    ui.interactLabel ?? 'E',
-    drawPixelText,
-  );
+  const footX = Math.round(px) - cam.x;
+  const footY = Math.round(py) - cam.y;
+  // Иконка переносимого предмета над головой (docs/09 §3); подсказка E — справа от неё: [коробка] [E].
+  const carrying = Boolean(game.carrying);
+  if (carrying) drawCarriedIcon(ctx, assets, game.carrying, footX - (game.interaction.hintTarget ? 10 : 0), footY - HEAD_OFFSET);
+  const hintLabel = ui.interactLabel ?? 'E';
+  // У стеллажа рамка — вокруг выбранного слота, над ним название товара и «8 / 16» (docs/07 §7).
+  // У складского стеллажа — вокруг ячейки, над ним товар и количество в коробке.
+  const hint = game.interaction.hintTarget;
+  const slotTarget = hint?.slot ?? hint?.cell;
+  const slotObject = slotTarget && scene.objects.find((o) => o.id === slotTarget.objectId);
+  let frame = null;
+  if (slotObject && hint.slot) frame = slotScreenRect(slotObject, slotTarget.index, cam, ts);
+  if (slotObject && hint.cell) frame = cellScreenRect(slotObject, slotTarget.index, cam, ts);
+  drawInteraction(ctx, game.interaction, { footX, footY }, cam, hintLabel, drawPixelText, carrying ? 10 : 0, frame);
+  if (frame && hint.slot) drawSlotLabel(ctx, slotObject.slots[slotTarget.index], frame, width);
+  if (frame && hint.cell) drawCellLabel(ctx, slotObject.cells[slotTarget.index], frame, width);
+  drawPopups(ctx, game, scene, cam, ts);
 
   drawPixelText(ctx, SCENE_LABELS[scene.id], 6, 6);
+  // Клетка игрока (X — колонка, Y — ряд) для указания позиций при расстановке. ВРЕМЕННО, отладка.
+  const tileX = Math.floor(player.x / ts);
+  const tileY = Math.floor((player.y - player.config.footprintHeight / 2) / ts);
+  drawPixelText(ctx, `X: ${tileX}  Y: ${tileY}`, 6, 18);
+  drawBalance(ctx, assets, game.balanceCents, width, game.balanceChanges);
+  return cam;
+}
+
+/**
+ * Какую полку (слот торгового стеллажа или место складского) указали мышью или касанием.
+ * Ищется только среди текущих целей рядом с игроком. x, y — пиксели холста; cam — из renderScene.
+ * @returns {string | null} id цели
+ */
+export function pickShelfTargetAt(game, x, y, cam) {
+  const { tileSize: ts } = GAME_CONFIG;
+  const scene = game.currentScene;
+  for (const target of game.interaction.candidates) {
+    const ref = target.slot ?? target.cell;
+    if (!ref) continue;
+    const object = scene.objects.find((o) => o.id === ref.objectId);
+    if (!object) continue;
+    const rect = target.slot ? slotScreenRect(object, ref.index, cam, ts) : cellScreenRect(object, ref.index, cam, ts);
+    if (rect && x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h) return target.id;
+  }
+  return null;
 }
 
 function drawTiles(ctx, assets, map, cam, width, height, ts) {
@@ -96,14 +134,16 @@ function drawTile(ctx, assets, map, kind, col, row, x, y, ts) {
       ctx.fillStyle = ASPHALT_COLOR;
       ctx.fillRect(x, y, ts, ts);
       break;
-    case TILE.ROAD_MARK:
+    case TILE.ROAD_MARK: {
       ctx.fillStyle = ASPHALT_COLOR;
       ctx.fillRect(x, y, ts, ts);
-      if (col % 2 === 0) {
-        ctx.fillStyle = ROAD_MARK_DASH;
-        ctx.fillRect(x + 4, y + ts / 2 - 2, ts - 8, 4);
-      }
+      // Разметка идёт вдоль дороги: вертикальная, если соседи по разметке сверху/снизу.
+      const vertical = map.kindAt(col, row - 1) === TILE.ROAD_MARK || map.kindAt(col, row + 1) === TILE.ROAD_MARK;
+      ctx.fillStyle = ROAD_MARK_DASH;
+      if (vertical && row % 2 === 0) ctx.fillRect(x + ts / 2 - 2, y + 4, 4, ts - 8);
+      if (!vertical && col % 2 === 0) ctx.fillRect(x + 4, y + ts / 2 - 2, ts - 8, 4);
       break;
+    }
     default:
       drawFloor(ctx, assets, col, row, x, y);
   }
@@ -160,6 +200,83 @@ function drawWall(ctx, assets, map, col, row, x, y, ts) {
   }
 }
 
+/** Предмет на полу: коробка стоит нижним краем на точке (x, y). */
+function itemDrawable(item) {
+  return {
+    sortY: item.y,
+    draw: (ctx, assets, cam) => {
+      // Коробка на полу в масштабе 1 — в 2 раза меньше прежнего (решение пользователя).
+      const rect = ATLAS_SPRITES['warehouse-box'];
+      const x = Math.round(item.x - rect[2] / 2) - cam.x;
+      const y = Math.round(item.y - rect[3]) - cam.y;
+      drawSheetRect(ctx, assets.atlas, rect, x, y, false, 1);
+      drawBoxProduct(ctx, assets, item, x, y, rect[2], rect[3]);
+    },
+  };
+}
+
+/** Денежный формат: $15000 или $14964.80. */
+export function formatMoney(cents) {
+  const sign = cents < 0 ? '-' : '';
+  const abs = Math.abs(cents);
+  const dollars = Math.floor(abs / 100);
+  const rest = abs % 100;
+  return sign + '$' + dollars + (rest ? '.' + String(rest).padStart(2, '0') : '');
+}
+
+/**
+ * Баланс в UI-текстуре (ui-button-wide) в правом верхнем углу.
+ * Панель растягивается по тексту: края текстуры сохраняются, середина повторяется.
+ * ВРЕМЕННО: полноценный HUD — этап 12.
+ */
+function drawBalance(ctx, assets, cents, screenWidth, changes = []) {
+  const text = formatMoney(cents);
+  const [sx, sy, sw, sh] = ATLAS_SPRITES['ui-button-wide'];
+  const edge = 5; // столбцы края текстуры, не растягиваются
+  const scale = SPRITE_SCALE;
+  const textW = text.length * 8;
+  const middle = Math.max(0, Math.ceil((textW + 12 - edge * 2 * scale) / scale));
+  const w = (edge * 2 + middle) * scale;
+  const h = sh * scale;
+  const x = screenWidth - w - 6;
+  const y = 6;
+  drawSheetRect(ctx, assets.atlas, [sx, sy, edge, sh], x, y);
+  for (let i = 0; i < middle; i += 1) drawSheetRect(ctx, assets.atlas, [sx + edge, sy, 1, sh], x + (edge + i) * scale, y);
+  drawSheetRect(ctx, assets.atlas, [sx + sw - edge, sy, edge, sh], x + (edge + middle) * scale, y);
+  drawPixelText(ctx, text, x + Math.round((w - textW) / 2), y + Math.round((h - 8) / 2) - 1, '#2f3b2f', null);
+  // Изменение баланса под панелью: «+$8», исчезает через пару секунд.
+  changes.forEach((change, i) => {
+    const label = (change.cents >= 0 ? '+' : '') + formatMoney(change.cents);
+    drawPixelText(ctx, label, screenWidth - label.length * 8 - 10, y + h + 4 + i * 11, change.cents >= 0 ? '#9be37a' : '#ff9a9a');
+  });
+}
+
+/** Иконка коробки (box.png, масштаб 1) над головой. */
+function drawCarriedIcon(ctx, assets, carried, centerX, bottomY) {
+  const image = assets.uiBox;
+  const w = image?.width ?? 17;
+  const h = image?.height ?? 22;
+  const x = Math.round(centerX - w / 2);
+  const y = Math.round(bottomY - h);
+  drawSheetRect(ctx, image, [0, 0, w, h], x, y, false, 1);
+  drawBoxProduct(ctx, assets, carried, x, y, w, h);
+  // Сколько в коробке: «12/32».
+  if (carried?.kind === 'box') {
+    const text = `${carried.count}/${BOX_CAPACITY}`;
+    drawPixelText(ctx, text, Math.round(centerX - (text.length * 8) / 2), y - 10);
+  }
+}
+
+/** Масштаб текстуры товара на коробке (пользователь: «уменьшенная текстура товара»). */
+const BOX_PRODUCT_SCALE = 0.5;
+
+/** Уменьшенная текстура товара на коробке (если коробка не пуста). */
+function drawBoxProduct(ctx, assets, box, x, y, w, h) {
+  if (!box?.productId || box.count === 0) return;
+  const size = goodsSpriteSize(box.productId, BOX_PRODUCT_SCALE);
+  drawGoodsSprite(ctx, assets, box.productId, x + Math.round((w - size.w) / 2), y + Math.round((h - size.h) / 2) + 2, BOX_PRODUCT_SCALE);
+}
+
 /** Блок пола 32×32 исходника покрывает 2×2 тайла игры: берём нужную четверть. */
 function drawFloor(ctx, assets, col, row, x, y) {
   const [bx, by] = ATLAS_SPRITES['floor-tile'];
@@ -202,17 +319,122 @@ export function visibleUnits(count, max) {
   return Math.min(max - 1, Math.max(1, Math.ceil((count / SHELF_SLOT_CAPACITY) * max)));
 }
 
+/**
+ * Прямоугольник слота на экране (по геометрии полок SHELF_LAYOUTS).
+ * Ряд — между линией полки выше (или верхом текстуры) и своей линией; половина ширины — левый/правый слот.
+ */
+function slotScreenRect(object, index, cam, ts) {
+  const type = EQUIPMENT_TYPES[object.type];
+  const layout = SHELF_LAYOUTS[type.sprite];
+  if (!layout) return null;
+  const { w, h } = atlasSpriteSize(type.sprite);
+  const bottom = (object.row + 1) * ts;
+  const lift = type.mount === 'wall' ? WALL_MOUNT_LIFT : 0;
+  const dx = object.col * ts + (type.cols * ts - w) / 2 - cam.x;
+  const dy = bottom - h - lift - cam.y;
+  const level = Math.floor(index / 2);
+  const top = level === 0 ? 1 : layout.boards[level - 1] + 1;
+  const half = ((layout.right - layout.left) * SPRITE_SCALE) / 2;
+  return {
+    x: Math.round(dx + layout.left * SPRITE_SCALE + (index % 2) * half),
+    y: Math.round(dy + top * SPRITE_SCALE),
+    w: Math.round(half),
+    h: Math.round((layout.boards[level] - top + 1) * SPRITE_SCALE),
+    spriteTop: Math.round(dy),
+  };
+}
+
+/**
+ * Геометрия складского стеллажа (пиксели текстуры, измерено по атласу): нижние края коробок
+ * трёх рядов и внутренние границы между стойками. Ряд делится на 3 места.
+ */
+const RACK_LAYOUT = { bottoms: [24, 35, 46], left: 3, right: 45, rowHeight: 11 };
+
+function rackOrigin(object, cam, ts) {
+  const type = EQUIPMENT_TYPES[object.type];
+  const { w, h } = atlasSpriteSize(type.sprite);
+  const bottom = (object.row + 1) * ts;
+  return { dx: object.col * ts + (type.cols * ts - w) / 2 - cam.x, dy: bottom - h - cam.y };
+}
+
+/** Прямоугольник ячейки на экране. */
+function cellScreenRect(object, index, cam, ts) {
+  const { dx, dy } = rackOrigin(object, cam, ts);
+  const third = ((RACK_LAYOUT.right - RACK_LAYOUT.left) * SPRITE_SCALE) / RACK_COLUMNS;
+  const row = Math.floor(index / RACK_COLUMNS);
+  const bottom = RACK_LAYOUT.bottoms[row] * SPRITE_SCALE;
+  const h = RACK_LAYOUT.rowHeight * SPRITE_SCALE;
+  return {
+    x: Math.round(dx + RACK_LAYOUT.left * SPRITE_SCALE + (index % RACK_COLUMNS) * third),
+    y: Math.round(dy + bottom - h),
+    w: Math.round(third),
+    h,
+    spriteTop: Math.round(dy),
+  };
+}
+
+/** Коробки на складском стеллаже (текстура коробки ×1 с товаром). */
+function drawRackBoxes(ctx, assets, object, dx, dy) {
+  const rect = ATLAS_SPRITES['warehouse-box'];
+  const third = ((RACK_LAYOUT.right - RACK_LAYOUT.left) * SPRITE_SCALE) / RACK_COLUMNS;
+  object.cells.forEach((box, index) => {
+    if (!box) return;
+    const row = Math.floor(index / RACK_COLUMNS);
+    const x = Math.round(dx + RACK_LAYOUT.left * SPRITE_SCALE + (index % RACK_COLUMNS) * third + (third - rect[2]) / 2);
+    const y = Math.round(dy + RACK_LAYOUT.bottoms[row] * SPRITE_SCALE - rect[3]);
+    drawSheetRect(ctx, assets.atlas, rect, x, y, false, 1);
+    drawBoxProduct(ctx, assets, box, x, y, rect[2], rect[3]);
+  });
+}
+
+/** Над складским стеллажом: товар в выбранной коробке и количество, или «Свободно». */
+function drawCellLabel(ctx, box, frame, screenWidth) {
+  const product = box && getProduct(box.productId);
+  const text = box ? `${product ? product.name : 'Пустая коробка'} ${box.count}/${BOX_CAPACITY}` : 'Свободно';
+  const textW = text.length * 8;
+  const x = Math.max(2, Math.min(screenWidth - textW - 2, Math.round(frame.x + frame.w / 2 - textW / 2)));
+  drawPixelText(ctx, text, x, frame.spriteTop - 11);
+}
+
+/** Над выбранным слотом: название товара и количество «8 / 16». */
+function drawSlotLabel(ctx, slot, frame, screenWidth) {
+  const product = getProduct(slot.productId);
+  const text = slot.count > 0 && product ? `${product.name} ${slot.count} / ${SHELF_SLOT_CAPACITY}` : `Пусто 0 / ${SHELF_SLOT_CAPACITY}`;
+  const textW = text.length * 8;
+  const x = Math.max(2, Math.min(screenWidth - textW - 2, Math.round(frame.x + frame.w / 2 - textW / 2)));
+  // Над стеллажом, чтобы не перекрывать товар и подсказки над головой.
+  drawPixelText(ctx, text, x, frame.spriteTop - 11);
+}
+
+/** Всплывающие «+16» / «−1» над слотами. */
+function drawPopups(ctx, game, scene, cam, ts) {
+  for (const popup of game.popups) {
+    if (popup.sceneId !== scene.id) continue;
+    const object = scene.objects.find((o) => o.id === popup.objectId);
+    const rect = object && slotScreenRect(object, popup.slot, cam, ts);
+    if (!rect) continue;
+    const rise = Math.round((1 - popup.remaining) * 8);
+    const color = popup.text.startsWith('+') ? '#9be37a' : '#ffd83a';
+    drawPixelText(ctx, popup.text, rect.x + rect.w / 2 - popup.text.length * 4, rect.y - 22 - rise, color);
+  }
+}
+
+/** Настенный стеллаж поднят над линией пола, чтобы висел на стене (пользователь: 4 + 3 px). Все новые — на этой же высоте. */
+const WALL_MOUNT_LIFT = 7;
+
 function objectDrawable(object, ts) {
   const type = EQUIPMENT_TYPES[object.type];
   const { w, h } = atlasSpriteSize(type.sprite);
   const bottom = (object.row + 1) * ts;
+  const lift = type.mount === 'wall' ? WALL_MOUNT_LIFT : 0;
   return {
     sortY: bottom,
     draw: (ctx, assets, cam) => {
       const dx = object.col * ts + (type.cols * ts - w) / 2 - cam.x;
-      const dy = bottom - h - cam.y;
+      const dy = bottom - h - lift - cam.y;
       drawAtlasSprite(ctx, assets, type.sprite, dx, dy);
       if (object.slots) drawShelfGoods(ctx, assets, object, type.sprite, dx, dy);
+      if (object.cells) drawRackBoxes(ctx, assets, object, dx, dy);
     },
   };
 }

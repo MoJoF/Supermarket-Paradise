@@ -91,23 +91,31 @@ test('все проходимые клетки каждой сцены связ�
   }
 });
 
-test('улица — часть сцены зала: тротуар, асфальтовая дорога с разметкой', () => {
+test('улица справа от зала: тротуар, асфальтовая дорога с разметкой; под залом ничего нет', () => {
   const { map } = scenes.get(SCENE_ID.HALL);
-  assert.equal(map.kindAt(0, 13), TILE.SIDEWALK);
-  assert.equal(map.kindAt(20, 3), TILE.SIDEWALK); // тротуар справа от зала
-  assert.equal(map.kindAt(5, 15), TILE.ASPHALT);
-  assert.equal(map.kindAt(5, 16), TILE.ROAD_MARK);
-  assert.equal(map.kindAt(21, 18), TILE.ASPHALT);
+  assert.equal(map.kindAt(20, 3), TILE.SIDEWALK);
+  assert.equal(map.kindAt(21, 12), TILE.SIDEWALK);
+  assert.equal(map.kindAt(22, 0), TILE.ASPHALT);
+  assert.equal(map.kindAt(24, 6), TILE.ROAD_MARK);
+  assert.equal(map.kindAt(26, 12), TILE.ASPHALT);
+  assert.equal(map.rows, 13, 'последний ряд — нижняя стена зала');
 });
 
-test('выход на улицу — проём в правой стене зала; нижняя стена сплошная', () => {
+test('два выхода в правой стене: нижний (вход покупателей) и верхний (выход покупателей)', () => {
   const { map } = scenes.get(SCENE_ID.HALL);
-  assert.equal(map.kindAt(19, 9), TILE.FLOOR);
-  assert.equal(map.kindAt(19, 10), TILE.FLOOR);
-  assert.equal(map.kindAt(19, 8), TILE.WALL);
-  assert.equal(map.kindAt(19, 11), TILE.WALL);
-  assert.equal(map.kindAt(20, 9), TILE.SIDEWALK);
-  for (let c = 0; c < 20; c += 1) assert.equal(map.kindAt(c, 12), TILE.WALL, `нижняя стена ${c}`);
+  for (const r of [4, 5, 9, 10]) assert.equal(map.kindAt(19, r), TILE.FLOOR, `ряд ${r}`);
+  for (const r of [3, 6, 7, 8, 11]) assert.equal(map.kindAt(19, r), TILE.WALL, `ряд ${r}`);
+});
+
+test('перед вторым выходом — антикражные ворота (проходимые) и касса рядом', () => {
+  const hall = scenes.get(SCENE_ID.HALL);
+  const gates = hall.objects.filter((o) => o.type === 'anti-theft-gate');
+  assert.deepEqual(gates.map((g) => [g.col, g.row]), [[18, 4], [18, 5]]);
+  for (const g of gates) assert.equal(hall.map.isBlocked(g.col, g.row), false);
+  const checkout = hall.objects.find((o) => o.type === 'checkout');
+  assert.deepEqual([checkout.col, checkout.row], [13, 4]); // сдвинута на 1 по X (X 13–16)
+  const wall = hall.objects.find((o) => o.type === 'wall-shelf');
+  assert.deepEqual([wall.col, wall.row], [9, 2]);
 });
 
 test('верхняя стена каждой комнаты — «вид спереди», 3 клетки', () => {

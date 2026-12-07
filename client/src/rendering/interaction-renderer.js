@@ -10,7 +10,7 @@ const PROGRESS_FILL = '#ffd83a';
 /** Размер подсказки в пикселях холста. */
 const HINT_SIZE = 14;
 /** Высота персонажа над ногами, чтобы подсказка встала над головой. */
-const HEAD_OFFSET = 54;
+export const HEAD_OFFSET = 54;
 
 /** Тонкая (1 px) рамка. */
 export function drawFrame(ctx, x, y, w, h, color = FRAME_COLOR) {
@@ -64,9 +64,12 @@ export function drawProgress(ctx, progress, centerX, y, width = 24) {
  * @param {string} interactLabel  подпись кнопки по последнему устройству
  * @param {(ctx, text, x, y) => void} drawText
  */
-export function drawInteraction(ctx, interaction, foot, cam, interactLabel, drawText) {
+export function drawInteraction(ctx, interaction, foot, cam, interactLabel, drawText, hintOffsetX = 0, frameRect = null) {
   const target = interaction.hintTarget;
-  if (target) {
+  if (frameRect) {
+    // Рамка уже в координатах экрана (например, вокруг слота стеллажа).
+    drawFrame(ctx, frameRect.x, frameRect.y, frameRect.w, frameRect.h);
+  } else if (target) {
     const { x, y, w, h } = target.rect;
     drawFrame(ctx, x - cam.x, y - cam.y, w, h);
   }
@@ -75,7 +78,7 @@ export function drawInteraction(ctx, interaction, foot, cam, interactLabel, draw
   if (interaction.hold) {
     drawProgress(ctx, interaction.hold.progress, foot.footX, headY - 8);
   } else if (target) {
-    drawHint(ctx, interactLabel, foot.footX, headY);
+    drawHint(ctx, interactLabel, foot.footX + hintOffsetX, headY);
   }
 
   if (interaction.message) {

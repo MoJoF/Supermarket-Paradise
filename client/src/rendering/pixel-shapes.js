@@ -16,12 +16,14 @@ export const PIXEL_FONT = '8px "Press Start 2P", monospace';
  * Текст пиксельным шрифтом с тенью. Координаты округляются до целых.
  * Шрифт рисуется в своём родном размере (8 px), чтобы края не плыли.
  */
-export function drawPixelText(ctx, text, x, y, color = '#fff') {
+export function drawPixelText(ctx, text, x, y, color = '#fff', shadow = '#000') {
   ctx.font = PIXEL_FONT;
   ctx.textBaseline = 'top';
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#000';
-  ctx.fillText(text, Math.round(x) + 1, Math.round(y) + 1);
+  if (shadow) {
+    ctx.fillStyle = shadow;
+    ctx.fillText(text, Math.round(x) + 1, Math.round(y) + 1);
+  }
   ctx.fillStyle = color;
   ctx.fillText(text, Math.round(x), Math.round(y));
 }

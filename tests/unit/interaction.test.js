@@ -248,7 +248,7 @@ test('игра: демонстрационная цель у компьютер�
 test('игра: демо-касса держит игрока на месте, пока кнопка зажата', () => {
   const game = new Game();
   game.targets = createDemoTargets(game.scenes);
-  game.player.placeAtTile(SCENE_ID.HALL, 14, 11);
+  game.player.placeAtTile(SCENE_ID.HALL, 14, 5); // под кассой (13–16, ряд 4)
   const idle = moveIntent({ x: 0, y: 0 });
   game.update(0.05, idle);
   game.update(0.05, { ...idle, interactPressed: true, interactHeld: true });

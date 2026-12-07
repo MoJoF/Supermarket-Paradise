@@ -138,6 +138,30 @@ body {
   -webkit-user-select: none;
 }
 
+/* Кнопка Q: меньше E, над ней; видна только когда в руках предмет (решение пользователя). */
+#drop-button {
+  position: fixed;
+  right: calc(var(--edge-gap) + (var(--action-size) - var(--small-size)) / 2 + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--edge-gap) * 1.5 + var(--action-size) + env(safe-area-inset-bottom, 0px));
+  width: var(--small-size);
+  height: var(--small-size);
+  box-sizing: border-box;
+  border: 4px solid rgba(255, 255, 255, 0.55);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.25);
+  color: rgba(255, 255, 255, 0.85);
+  font-family: 'Press Start 2P', monospace;
+  font-size: calc(var(--small-size) * 0.36);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#drop-button[hidden] {
+  display: none;
+}
+
+#drop-button.pressed,
 #interact-button.pressed {
   background: rgba(255, 255, 255, 0.45);
 }

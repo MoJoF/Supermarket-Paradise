@@ -86,9 +86,9 @@ test('из зала можно выйти на улицу через выход 
 test('игрок может выйти на улицу, дойти до дороги и вернуться в магазин', () => {
   const game = new Game();
   walkOutside(game);
-  walk(game, { x: 0, y: 1 }, 120); // вниз по тротуару до дороги (ряд 15 начинается на y = 480)
-  assert.ok(game.player.y > 15 * 32, `y=${game.player.y}`);
-  walk(game, { x: 0, y: -1 }, 200); // обратно вверх вдоль правого тротуара
+  walk(game, { x: 1, y: 0 }, 60); // через тротуар на дорогу (асфальт с колонки 22)
+  assert.ok(game.player.x > 22 * 32, `x=${game.player.x}`);
+  walk(game, { x: -1, y: 0 }, 30); // обратно на тротуар
   const exitY = 9 * 32 + 24;
   let guard = 0;
   while (Math.abs(game.player.y - exitY) > 2 && guard++ < 300) {

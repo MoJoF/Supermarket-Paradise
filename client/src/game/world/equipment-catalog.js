@@ -11,7 +11,8 @@
 //   fixed       — зафиксированные объекты: нельзя двигать и продавать (компьютер, почтовый ящик).
 //   sellable    — false: можно двигать, но продажа не предусмотрена (мусорка).
 //   mount       — 'wall': только на стене (нижний ряд стены «вид спереди»), на пол нельзя (пользователь).
-//   Остальное оборудование ставится на пол и не вплотную к стенам (пользователь).
+//   againstWall — стеллажи можно ставить вплотную к стене (пользователь). Остальное оборудование —
+//                 на пол и не вплотную к стенам (пользователь).
 
 /** Вместимость одного слота стеллажа (docs/07 §7 пример «8 / 16», решение пользователя). */
 export const SHELF_SLOT_CAPACITY = 16;
@@ -32,17 +33,19 @@ export const SELL_REFUND_RATE = 0.75;
  * @property {'floor'|'sidewalk'} [surface]  по умолчанию 'floor'
  * @property {number} [slotCount]
  * @property {'wall'} [mount]
+ * @property {boolean} [againstWall]  можно ставить вплотную к стене
+ * @property {boolean} [passable]  через объект можно пройти (антикражные ворота)
  */
 
 /** @type {Readonly<Record<string, EquipmentType>>} */
 export const EQUIPMENT_TYPES = Object.freeze({
   // Торговые стеллажи: «стеллаж в зал — 200».
   // 3 ряда, на каждом 2 вида товара (пользователь): слоты 0–1 — верхний ряд, 2–3 — средний, 4–5 — нижний.
-  'shelf-small': { sprite: 'shelf-small', cols: 3, rows: 1, kind: 'shelf', cost: 200, zones: ['hall'], slotCount: 6 },
-  // Настенный стеллаж: только на стене (пользователь). Стоимость отдельно не названа — взята как у стеллажа в зал.
+  'shelf-small': { sprite: 'shelf-small', cols: 3, rows: 1, kind: 'shelf', cost: 200, zones: ['hall'], slotCount: 6, againstWall: true },
+  // Настенный стеллаж: только на стене, $200 (пользователь).
   'wall-shelf': { sprite: 'shelf-wide', cols: 3, rows: 1, kind: 'shelf', cost: 200, zones: ['hall'], slotCount: 6, mount: 'wall' },
   // Складской стеллаж: «стеллаж на склад — 300».
-  'warehouse-rack': { sprite: 'warehouse-rack', cols: 3, rows: 1, kind: 'warehouse-shelf', cost: 300, zones: ['warehouse'] },
+  'warehouse-rack': { sprite: 'warehouse-rack', cols: 3, rows: 1, kind: 'warehouse-shelf', cost: 300, zones: ['warehouse'], againstWall: true },
   checkout: { sprite: 'checkout', cols: 4, rows: 1, kind: 'checkout', cost: 3000 },
   'storage-unit': { sprite: 'storage-unit', cols: 2, rows: 1, kind: 'storage', cost: 1000 },
   'coffee-machine': { sprite: 'coffee-machine', cols: 2, rows: 1, kind: 'coffee', cost: 10000 },
@@ -51,18 +54,25 @@ export const EQUIPMENT_TYPES = Object.freeze({
   'meat-semi-fridge': { sprite: 'meat-semi-fridge', cols: 3, rows: 1, kind: 'fridge', cost: 1000 },
   'frozen-fridge': { sprite: 'frozen-fridge', cols: 3, rows: 1, kind: 'fridge', cost: 500 },
   'video-camera': { sprite: 'video-camera', cols: 1, rows: 1, kind: 'camera', cost: 500 },
-  // Стеллаж для овощей с весами: 12 видов товара — 6 сверху, 6 снизу (пользователь). Стоимость не названа.
-  'veg-rack-scales': { sprite: 'veg-rack-scales', cols: 5, rows: 1, kind: 'shelf', cost: null, zones: ['hall'], slotCount: 12 },
+  // Стеллаж для овощей с весами: 12 видов товара — 6 сверху, 6 снизу, $1200 (пользователь).
+  'veg-rack-scales': { sprite: 'veg-rack-scales', cols: 5, rows: 1, kind: 'shelf', cost: 1200, zones: ['hall'], slotCount: 12 },
   // Одиночная корзинка для овощей: один вид товара, $100 (пользователь).
   'veg-basket': { sprite: 'veg-basket', cols: 1, rows: 1, kind: 'shelf', cost: 100, zones: ['hall'], slotCount: 1 },
-  // Арка антикражных ворот: сканеры у выхода, чтобы никто не украл (пользователь). Стоимость не названа.
-  'anti-theft-gate': { sprite: 'anti-theft-gate', cols: 1, rows: 1, kind: 'gate', cost: null, zones: ['hall'] },
+  // Арка антикражных ворот: сканер у второго выхода, чтобы никто не украл. Уже стоит, купить нельзя (пользователь).
+  // Через арку проходят: клетки не блокируются.
+  'anti-theft-gate': { sprite: 'anti-theft-gate', cols: 1, rows: 1, kind: 'gate', cost: null, fixed: true, passable: true, zones: ['hall'] },
   // Постоянные объекты.
   'computer-desk': { sprite: 'computer-desk', cols: 2, rows: 1, kind: 'desk', cost: null, fixed: true },
   // Мусорка: у входа внутри зала, можно перемещать (пользователь). Продажа не названа.
   'trash-can': { sprite: 'trash-can', cols: 1, rows: 1, kind: 'trash', cost: null, sellable: false, zones: ['hall'] },
   mailbox: { sprite: 'mailbox', cols: 1, rows: 1, kind: 'mailbox', cost: null, fixed: true, surface: 'sidewalk', zones: ['hall'] },
 });
+
+/** Можно ли купить оборудование этого типа: есть стоимость и это не встроенный объект. */
+export function isPurchasable(typeId) {
+  const type = EQUIPMENT_TYPES[typeId];
+  return Boolean(type) && !type.fixed && type.cost != null;
+}
 
 /** Клетки, занятые объектом. Опорная клетка (col, row) — левая нижняя. */
 export function objectTiles(object) {

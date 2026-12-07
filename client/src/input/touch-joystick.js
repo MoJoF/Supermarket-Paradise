@@ -138,17 +138,32 @@ export class TouchSwitchButtons {
 
 /** Объединяет джойстик и кнопку в один источник ввода для InputManager. */
 export class TouchControls {
-  /** @param {TouchJoystick} joystick  @param {TouchInteractButton} interactButton  @param {TouchSwitchButtons} switchButtons */
-  constructor(joystick, interactButton, switchButtons) {
+  /**
+   * @param {TouchJoystick} joystick
+   * @param {TouchInteractButton} interactButton
+   * @param {TouchSwitchButtons} switchButtons
+   * @param {TouchInteractButton} [dropButton]  кнопка Q (видна, когда в руках предмет)
+   */
+  constructor(joystick, interactButton, switchButtons, dropButton = null) {
     this.joystick = joystick;
     this.interactButton = interactButton;
     this.switchButtons = switchButtons;
+    this.dropButton = dropButton;
   }
 
   set onActivity(fn) {
     this.joystick.onActivity = fn;
     this.interactButton.onActivity = fn;
     this.switchButtons.onActivity = fn;
+    if (this.dropButton) this.dropButton.onActivity = fn;
+  }
+
+  consumeDrop() {
+    return this.dropButton?.consumePress() ?? false;
+  }
+
+  isDropHeld() {
+    return Boolean(this.dropButton?.held);
   }
 
   isInteractHeld() {

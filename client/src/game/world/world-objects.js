@@ -6,6 +6,7 @@
 
 import { TILE } from './tile-map.js';
 import { EQUIPMENT_TYPES, SHELF_SLOT_CAPACITY, objectTiles, sellPrice } from './equipment-catalog.js';
+import { createCells } from '../items/rack.js';
 
 /** Постоянные ID объектов: уникальны и не переиспользуются. Счётчик сохраняется вместе с миром. */
 export class ObjectIdGenerator {
@@ -62,7 +63,7 @@ const tileKeys = (tiles) => new Set(tiles.map((t) => `${t.col},${t.row}`));
  * @param {{ ignoreId?: string }} [options]  при перемещении свой объект не мешает сам себе
  * @returns {{ ok: true } | { ok: false, reason: string }}
  */
-export function canPlace(scene, typeId, col, row, { ignoreId } = {}) {
+export function canPlace(scene, typeId, col, row, { ignoreId, wallContact = false } = {}) {
   const type = EQUIPMENT_TYPES[typeId];
   if (!type) return { ok: false, reason: 'Неизвестный тип оборудования' };
   if (type.zones && !type.zones.includes(scene.id)) return { ok: false, reason: 'Здесь это оборудование ставить нельзя' };
@@ -72,9 +73,17 @@ export function canPlace(scene, typeId, col, row, { ignoreId } = {}) {
   const ownTiles = ignored ? tileKeys(objectTiles(ignored)) : new Set();
   const { map } = scene;
 
+  // Проходимые объекты (ворота) не блокируют карту, но клетку занимают.
+  const passableTiles = new Set(
+    scene.objects
+      .filter((o) => o.id !== ignoreId && EQUIPMENT_TYPES[o.type].passable)
+      .flatMap((o) => objectTiles(o).map((t) => `${t.col},${t.row}`)),
+  );
   for (const t of tiles) {
     if (!map.inBounds(t.col, t.row)) return { ok: false, reason: 'За пределами помещения' };
-    if (map.isBlocked(t.col, t.row) && !ownTiles.has(`${t.col},${t.row}`)) {
+    const key = `${t.col},${t.row}`;
+    if (scene.keepClear?.has(key) && !type.passable) return { ok: false, reason: 'Нельзя загораживать выход' };
+    if ((map.isBlocked(t.col, t.row) && !ownTiles.has(key)) || passableTiles.has(key)) {
       return { ok: false, reason: 'Клетка занята' };
     }
   }
@@ -91,13 +100,18 @@ export function canPlace(scene, typeId, col, row, { ignoreId } = {}) {
   for (const t of tiles) {
     if (map.kindAt(t.col, t.row) !== wanted) return { ok: false, reason: 'Нельзя ставить на эту клетку' };
     // Не вплотную к стенам и дверям (решение пользователя 2026-12-07).
+    // wallContact — позиция, явно указанная пользователем (начальная расстановка).
+    if (wallContact) continue;
     for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const kind = map.kindAt(t.col + dc, t.row + dr);
-      if (kind === TILE.WALL || kind === TILE.WALL_FACE || kind === TILE.DOOR) {
+      const wall = kind === TILE.WALL || kind === TILE.WALL_FACE;
+      if ((wall && !type.againstWall) || kind === TILE.DOOR) {
         return { ok: false, reason: 'Нельзя ставить вплотную к стене' };
       }
     }
   }
+
+  if (type.passable) return { ok: true };
 
   // Проходы должны сохраняться (docs/07 §9, §12): новое оборудование не должно разрезать помещение.
   const before = countRegions(scene.map);
@@ -113,10 +127,12 @@ function newSlots(type) {
 }
 
 function occupy(scene, object) {
+  if (EQUIPMENT_TYPES[object.type].passable) return;
   for (const t of objectTiles(object)) scene.map.block(t.col, t.row);
 }
 
 function release(scene, object) {
+  if (EQUIPMENT_TYPES[object.type].passable) return;
   for (const t of objectTiles(object)) scene.map.unblock(t.col, t.row);
 }
 
@@ -125,20 +141,22 @@ function release(scene, object) {
  * @param {object} scene
  * @param {ObjectIdGenerator} ids
  */
-export function placeObject(scene, ids, typeId, col, row) {
-  const check = canPlace(scene, typeId, col, row);
+export function placeObject(scene, ids, typeId, col, row, options = {}) {
+  const check = canPlace(scene, typeId, col, row, options);
   if (!check.ok) return check;
   const object = { id: ids.create(), type: typeId, col, row };
   const slots = newSlots(EQUIPMENT_TYPES[typeId]);
   if (slots) object.slots = slots;
+  // Складской стеллаж: 9 мест для коробок (docs/07 §8).
+  if (EQUIPMENT_TYPES[typeId].kind === 'warehouse-shelf') object.cells = createCells();
   scene.objects.push(object);
   occupy(scene, object);
   return { ok: true, object };
 }
 
 /** Постоянное оборудование сцены: ставится без проверки покупки, но с проверкой клеток. */
-export function placeInitialObject(scene, ids, typeId, col, row) {
-  const result = placeObject(scene, ids, typeId, col, row);
+export function placeInitialObject(scene, ids, typeId, col, row, options = {}) {
+  const result = placeObject(scene, ids, typeId, col, row, options);
   if (!result.ok) throw new Error(`Начальный объект ${typeId} в ${scene.id} (${col},${row}): ${result.reason}`);
   return result.object;
 }

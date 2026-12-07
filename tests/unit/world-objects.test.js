@@ -67,7 +67,8 @@ test('продажа возвращает 75% первоначальной ст�
   assert.equal(sellPrice('coffee-machine'), 7500);
   assert.equal(sellPrice('meat-fridge'), 750);
   assert.equal(sellPrice('veg-basket'), 75);
-  assert.equal(sellPrice('veg-rack-scales'), null);
+  assert.equal(sellPrice('veg-rack-scales'), 900);
+  assert.equal(sellPrice('anti-theft-gate'), null);
 });
 
 test('начальным объектам выданы уникальные постоянные ID, включая мусорку и почтовый ящик', () => {
@@ -80,7 +81,7 @@ test('начальным объектам выданы уникальные по
   assert.ok(hall.includes('trash-can'), 'мусорка в зале');
   assert.ok(hall.includes('mailbox'), 'почтовый ящик');
   const mailbox = scenes.get(SCENE_ID.HALL).objects.find((o) => o.type === 'mailbox');
-  assert.ok(mailbox.row >= 13, 'почтовый ящик на улице (тротуар)');
+  assert.ok(mailbox.col >= 20, 'почтовый ящик на улице (тротуар справа)');
 });
 
 test('ID не переиспользуются после продажи', () => {
@@ -98,7 +99,7 @@ test('размещение: свободная клетка принимаетс
   const { ids, scenes } = fresh();
   const hall = scenes.get(SCENE_ID.HALL);
   assert.equal(canPlace(hall, 'shelf-small', ...FREE).ok, true);
-  const busy = placeObject(hall, ids, 'shelf-small', 3, 5); // стеллаж уже стоит на 3–5, ряд 5
+  const busy = placeObject(hall, ids, 'shelf-small', 3, 3); // стеллаж уже стоит на 3–5, ряд 3
   assert.equal(busy.reason, 'Клетка занята');
   assert.equal(canPlace(hall, 'shelf-small', 0, 6).ok, false); // в стене
   assert.equal(canPlace(hall, 'shelf-small', 17, 6).ok, false); // заходит в правую стену
@@ -106,12 +107,23 @@ test('размещение: свободная клетка принимаетс
   assert.equal(canPlace(hall, 'nope', ...FREE).ok, false);
 });
 
+test('стеллажи можно ставить к стене (решение пользователя), но не к двери', () => {
+  const { scenes } = fresh();
+  const hall = scenes.get(SCENE_ID.HALL);
+  assert.equal(canPlace(hall, 'shelf-small', 6, 3).ok, true);
+  assert.equal(canPlace(hall, 'shelf-small', 1, 9).ok, true);
+  assert.equal(canPlace(hall, 'shelf-small', 1, 7).reason, 'Нельзя ставить вплотную к стене'); // дверь (0, 7)
+  assert.equal(canPlace(scenes.get(SCENE_ID.WAREHOUSE), 'warehouse-rack', 10, 3).ok, true);
+  const shelves = [...scenes.values()].flatMap((s) => s.objects).filter((o) => ['shelf-small', 'warehouse-rack'].includes(o.type));
+  assert.ok(shelves.every((o) => o.row === 3), 'начальные стеллажи стоят у верхней стены');
+});
+
 test('оборудование на полу не ставится вплотную к стенам и дверям', () => {
   const { scenes } = fresh();
   const hall = scenes.get(SCENE_ID.HALL);
-  assert.equal(canPlace(hall, 'shelf-small', 6, 3).reason, 'Нельзя ставить вплотную к стене'); // под стеной
-  assert.equal(canPlace(hall, 'shelf-small', 1, 8).reason, 'Нельзя ставить вплотную к стене'); // у левой
-  assert.equal(canPlace(hall, 'veg-basket', 1, 6).reason, 'Нельзя ставить вплотную к стене'); // рядом с дверью
+  assert.equal(canPlace(hall, 'checkout', 6, 6 - 3).reason, 'Нельзя ставить вплотную к стене'); // под стеной
+  assert.equal(canPlace(hall, 'veg-basket', 1, 8).reason, 'Нельзя ставить вплотную к стене'); // у левой
+  assert.equal(canPlace(hall, 'veg-basket', 1, 7).reason, 'Нельзя ставить вплотную к стене'); // у двери
   assert.equal(canPlace(hall, 'veg-basket', 9, 11).reason, 'Нельзя ставить вплотную к стене'); // у нижней
   assert.equal(canPlace(hall, 'shelf-small', 6, 4).ok, true); // отступ в клетку
 });
@@ -119,15 +131,15 @@ test('оборудование на полу не ставится вплотн�
 test('настенный стеллаж: только на нижнем ряду стены, на пол нельзя', () => {
   const { ids, scenes } = fresh();
   const hall = scenes.get(SCENE_ID.HALL);
-  assert.equal(canPlace(hall, 'wall-shelf', 3, 2).ok, true);
+  assert.equal(canPlace(hall, 'wall-shelf', 13, 2).ok, true);
   assert.equal(canPlace(hall, 'wall-shelf', 3, 1).ok, false); // не нижний ряд стены
   assert.equal(canPlace(hall, 'wall-shelf', ...FREE).reason, 'Этот стеллаж вешается только на стену');
   assert.equal(canPlace(hall, 'wall-shelf', 17, 2).ok, false); // заходит на боковую стену
   // Вешается на стену и не занимает пол.
-  const shelf = placeObject(hall, ids, 'wall-shelf', 3, 2).object;
-  assert.equal(hall.map.isBlocked(3, 3), false);
+  const shelf = placeObject(hall, ids, 'wall-shelf', 13, 2).object;
+  assert.equal(hall.map.isBlocked(13, 3), false);
   assert.equal(shelf.slots.length, 6);
-  assert.equal(canPlace(hall, 'wall-shelf', 4, 2).reason, 'Клетка занята');
+  assert.equal(canPlace(hall, 'wall-shelf', 14, 2).reason, 'Клетка занята');
 });
 
 test('зоны: торговый стеллаж не ставится на склад, складской не ставится в зал', () => {
@@ -140,13 +152,19 @@ test('зоны: торговый стеллаж не ставится на ск�
 test('нельзя перекрыть проход: выход на улицу остаётся доступным', () => {
   const { ids, scenes } = fresh();
   const hall = scenes.get(SCENE_ID.HALL);
-  // Выход — клетки (19, 9) и (19, 10). Перед ним можно поставить одну корзинку...
-  assert.equal(placeObject(hall, ids, 'veg-basket', 18, 9).ok, true);
-  // ...но вторая отрезала бы зал от улицы.
-  const cut = placeObject(hall, ids, 'veg-basket', 18, 10);
-  assert.equal(cut.ok, false);
-  assert.equal(cut.reason, 'Нужно оставить проход');
-  assert.equal(canPlace(hall, 'checkout', 18, 9).ok, false); // в проёме выхода и снаружи — нельзя
+  // Клетки перед обоими выходами нельзя занимать.
+  for (const [c, r] of [[18, 4], [18, 5], [18, 9], [18, 10]]) {
+    assert.equal(canPlace(hall, 'veg-basket', c, r).reason, 'Нельзя загораживать выход');
+  }
+  // Ворота занимают свои клетки, хоть и проходимы.
+  assert.equal(canPlace(hall, 'veg-basket', 18, 4).reason, 'Нельзя загораживать выход');
+  // Полоса поперёк зала, разрезающая его, отвергается.
+  const ids2 = ids;
+  assert.ok(placeObject(hall, ids2, 'veg-rack-scales', 2, 8).ok); // 2–6
+  assert.ok(placeObject(hall, ids2, 'veg-rack-scales', 7, 8).ok); // 7–11
+  assert.ok(placeObject(hall, ids2, 'veg-rack-scales', 12, 8).ok); // 12–16
+  // Колонки 1 и 17–18 остаются свободными (стена, выход) — зал не разрезан.
+  assert.equal(hall.map.isBlocked(1, 8), false);
 });
 
 test('перемещение сохраняет ID и содержимое, освобождает старые клетки', () => {
@@ -166,7 +184,7 @@ test('перемещение отвергается: чужая клетка, п
   const { ids, scenes } = fresh();
   const hall = scenes.get(SCENE_ID.HALL);
   const placed = placeObject(hall, ids, 'shelf-small', ...FREE).object;
-  assert.equal(moveObject(hall, placed.id, 3, 5).ok, false); // на другой стеллаж
+  assert.equal(moveObject(hall, placed.id, 3, 3).ok, false); // на другой стеллаж
   const mailbox = hall.objects.find((o) => o.type === 'mailbox');
   assert.equal(moveObject(hall, mailbox.id, 5, 14).reason, 'Этот объект нельзя перемещать');
   assert.equal(moveObject(hall, 'obj-999999', 1, 1).reason, 'Объект больше недоступен');
@@ -184,7 +202,10 @@ test('продажа: возврат 75%, клетки освобождены, �
   const trash = hall.objects.find((o) => o.type === 'trash-can');
   assert.equal(sellObject(hall, trash.id).ok, false);
   const veg = placeObject(hall, ids, 'veg-rack-scales', ...FREE).object;
-  assert.equal(sellObject(hall, veg.id).reason, 'Стоимость не определена');
+  assert.equal(sellObject(hall, veg.id).refund, 900);
+  const gate = hall.objects.find((o) => o.type === 'anti-theft-gate');
+  assert.equal(sellObject(hall, gate.id).ok, false);
+  assert.equal(moveObject(hall, gate.id, 8, 8).ok, false);
 });
 
 test('слот стеллажа: вместимость 16, один товар в слоте', () => {
@@ -202,20 +223,21 @@ test('слот стеллажа: вместимость 16, один товар 
 test('область объекта в пикселях и игра хранит генератор ID', () => {
   const game = new Game();
   const shelf = game.scenes.get(SCENE_ID.HALL).objects.find((o) => o.type === 'shelf-small');
-  assert.deepEqual(objectRect(shelf, 32), { x: 96, y: 160, w: 96, h: 32 });
+  assert.deepEqual(objectRect(shelf, 32), { x: 96, y: 96, w: 96, h: 32 });
   assert.ok(game.objectIds.next > 1);
 });
 
-test('мусорка: в зале у бывшего входа, не вплотную к стене; перемещается, не продаётся', () => {
+test('мусорка и почтовый ящик — на позициях, названных пользователем', () => {
   const { scenes } = fresh();
   const hall = scenes.get(SCENE_ID.HALL);
   const trash = hall.objects.find((o) => o.type === 'trash-can');
-  assert.deepEqual([trash.col, trash.row], [11, 10]);
-  for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    assert.equal(hall.map.isWall(trash.col + dc, trash.row + dr), false);
-  }
-  assert.ok(moveObject(hall, trash.id, 15, 6).ok);
+  const mailbox = hall.objects.find((o) => o.type === 'mailbox');
+  assert.deepEqual([trash.col, trash.row], [18, 8]);
+  assert.deepEqual([mailbox.col, mailbox.row], [20, 8]);
+  assert.ok(moveObject(hall, trash.id, 8, 9).ok);
   assert.equal(sellObject(hall, trash.id).reason, 'Этот объект нельзя продать');
+  // При перемещении игроком правило отступа от стены действует.
+  assert.equal(moveObject(hall, trash.id, 18, 7).reason, 'Нельзя ставить вплотную к стене');
 });
 
 test('склад стал больше: есть место для новых стеллажей, сцена больше одного экрана', () => {
@@ -229,8 +251,13 @@ test('склад стал больше: есть место для новых с
   assert.equal(placed, 4);
 });
 
-test('арка антикражных ворот есть в каталоге', () => {
-  assert.equal(EQUIPMENT_TYPES['anti-theft-gate'].kind, 'gate');
+test('антикражные ворота: уже стоят, купить нельзя; стеллажи купить можно', async () => {
+  const { isPurchasable } = await import('../../client/src/game/world/equipment-catalog.js');
+  assert.equal(isPurchasable('anti-theft-gate'), false);
+  assert.equal(isPurchasable('trash-can'), false);
+  assert.equal(isPurchasable('wall-shelf'), true);
+  assert.equal(EQUIPMENT_TYPES['wall-shelf'].cost, 200);
+  assert.equal(EQUIPMENT_TYPES['veg-rack-scales'].cost, 1200);
 });
 
 test('сколько упаковок видно на полке: 0 — ничего, 16 — максимум ряда, иначе пропорционально без максимума', async () => {

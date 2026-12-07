@@ -40,7 +40,7 @@ test('оборудование стоит на полу: не в стенах, �
         const type = EQUIPMENT_TYPES[prop.type];
         const wanted = type.mount === 'wall' ? TILE.WALL_FACE : type.surface === 'sidewalk' ? TILE.SIDEWALK : TILE.FLOOR;
         assert.equal(scene.map.kindAt(col, row), wanted, `${scene.id} ${prop.type} на ${col},${row}`);
-        assert.ok(scene.map.isBlocked(col, row));
+        assert.equal(scene.map.isBlocked(col, row), !type.passable, `${prop.type} блокировка`);
         const key = `${col},${row}`;
         assert.equal(used.has(key), false, `${scene.id}: пересечение на ${key}`);
         used.add(key);
@@ -67,16 +67,16 @@ test('неизвестный тип оборудования отвергает�
 
 test('игрок не проходит сквозь стеллаж, а упирается в нижнюю грань его области', () => {
   const game = new Game();
-  game.player.placeAtTile(SCENE_ID.HALL, 4, 8); // под стеллажом shelf-small (колонки 3–5, ряд 5)
+  game.player.placeAtTile(SCENE_ID.HALL, 4, 7); // под стеллажом shelf-small (колонки 3–5, ряд 3)
   for (let i = 0; i < 100; i += 1) game.update(DT, moveIntent({ x: 0, y: -1 }));
   const feetTop = game.player.y - PLAYER_CONFIG.footprintHeight;
-  assert.ok(Math.abs(feetTop - 6 * GAME_CONFIG.tileSize) < 1e-6, `top=${feetTop}`);
+  assert.ok(Math.abs(feetTop - 4 * GAME_CONFIG.tileSize) < 1e-6, `top=${feetTop}`);
 });
 
 test('игрок не проходит сквозь кассу', () => {
   const game = new Game();
-  game.player.placeAtTile(SCENE_ID.HALL, 14, 6); // над кассой (колонки 13–16, ряд 10)
+  game.player.placeAtTile(SCENE_ID.HALL, 14, 3); // над кассой (колонки 13–16, ряд 4)
   for (let i = 0; i < 200; i += 1) game.update(DT, moveIntent({ x: 0, y: 1 }));
   const feetBottom = game.player.y;
-  assert.ok(feetBottom <= 10 * GAME_CONFIG.tileSize + 1e-6, `y=${feetBottom}`);
+  assert.ok(feetBottom <= 4 * GAME_CONFIG.tileSize + 1e-6, `y=${feetBottom}`);
 });

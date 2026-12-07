@@ -8,17 +8,22 @@ import { InputManager } from './input/input-manager.js';
 import { KeyboardInput } from './input/keyboard.js';
 import { WheelSwitchInput } from './input/wheel.js';
 import { PRODUCTS } from './game/data/products.js';
+import { createBox, dropItem } from './game/items/floor-items.js';
+import { placeOrder } from './game/economy/orders.js';
 import { createDemoTargets } from './game/interaction/demo-targets.js';
 import { TouchControls, TouchInteractButton, TouchJoystick, TouchSwitchButtons } from './input/touch-joystick.js';
 import { loadAssets } from './rendering/assets.js';
 import { CanvasView } from './rendering/canvas-view.js';
-import { renderScene } from './rendering/scene-renderer.js';
+import { pickShelfTargetAt, renderScene } from './rendering/scene-renderer.js';
+import { PointerInput } from './input/pointer.js';
 import { renderSpriteSheet } from './rendering/sprite-sheet-view.js';
 import { PIXEL_FONT, drawPixelText } from './rendering/pixel-shapes.js';
 
 installGlobalErrorHandlers(window);
 
 const params = new URLSearchParams(window.location.search);
+// ?debug=a,b — несколько отладочных режимов через запятую.
+const debug = new Set((params.get('debug') ?? '').split(',').filter(Boolean));
 
 // ?touch=1 показывает сенсорное управление на компьютере (для проверки).
 if (params.has('touch')) document.documentElement.classList.add('force-touch');
@@ -36,25 +41,43 @@ const input = new InputManager({
     joystick,
     interactButton,
     new TouchSwitchButtons(document.getElementById('switch-prev'), document.getElementById('switch-next')),
+    new TouchInteractButton(document.getElementById('drop-button')),
   ),
   wheel: new WheelSwitchInput(window),
 });
+const pointer = new PointerInput(view.canvas, GAME_CONFIG);
+/** Камера последнего кадра: по ней мышь и касание находят полку на экране. */
+let lastCam = null;
 const game = new Game();
 
 // Dev-параметры для проверки:
 //   ?start=street|shop|warehouse — игрок на тротуаре, в зале или на складе;
 //   ?sprites=goods|equipment|characters — контрольный лист текстур вместо игры.
 const START_POINTS = {
-  street: ['hall', 20, 13],
+  street: ['hall', 21, 8],
   shop: ['hall', 8, 8],
   shelves: ['hall', 8, 4],
-  checkout: ['hall', 14, 11],
+  shelf: ['hall', 4, 4],
+  checkout: ['hall', 13, 6],
   warehouse: ['warehouse', 5, 8],
+  rack: ['warehouse', 3, 4],
 };
 // ?debug=targets включает демонстрационные цели взаимодействия (не игровые механики).
-if (params.get('debug') === 'targets') game.targets = createDemoTargets(game.scenes);
+if (debug.has('targets')) game.targets = createDemoTargets(game.scenes);
+// ?debug=boxes — пустые коробки на тротуаре и в зале; ?debug=order — заказ: 2 коробки хлеба и 1 риса.
+if (debug.has('boxes')) {
+  const hall = game.scenes.get('hall');
+  for (const [x, y] of [[21 * 32 + 16, 9 * 32 + 24], [21 * 32 + 16, 9 * 32 + 24], [16 * 32 + 16, 9 * 32 + 24]]) {
+    dropItem(hall, createBox(game.objectIds), x, y);
+  }
+}
+if (debug.has('order')) {
+  placeOrder(game, 'bread', 2);
+  placeOrder(game, 'rice', 1);
+}
+
 // ?debug=stock раскладывает товары по торговым стеллажам зала: все три состояния (0, 8, 16 из 16).
-if (params.get('debug') === 'stock') {
+if (debug.has('stock')) {
   const counts = [16, 8, 16, 4, 16, 0];
   const shelves = game.scenes.get('hall').objects.filter((o) => o.slots);
   let p = 0;
@@ -65,13 +88,25 @@ if (params.get('debug') === 'stock') {
     });
   }
 }
+const dropButton = document.getElementById('drop-button');
+// ?debug=carry — в руках коробка хлеба (32 шт.), для проверки выкладки.
+if (debug.has('carry')) {
+  game.carrying = createBox(game.objectIds, { productId: 'bread', count: 32, unitCostCents: 100 });
+}
+// ?debug=rack — на складском стеллаже несколько коробок (проверка вида).
+if (debug.has('rack')) {
+  const rack = game.scenes.get('warehouse').objects.find((o) => o.cells);
+  ['bread', 'rice', null, 'sugar', 'pasta'].forEach((productId, i) => {
+    rack.cells[i * 2 % 9] = createBox(game.objectIds, productId ? { productId, count: 32, unitCostCents: 100 } : {});
+  });
+}
 const switchButtons = document.getElementById('switch-buttons');
 const startPoint = START_POINTS[params.get('start')];
 if (startPoint) game.player.placeAtTile(...startPoint);
 const spriteSheetGroup = params.get('sprites');
 
 // ?debug=input показывает последнее устройство и подпись кнопки взаимодействия (временно, до HUD этапа 12).
-const showInputDebug = params.get('debug') === 'input';
+const showInputDebug = debug.has('input');
 
 async function start() {
   // Шрифт и текстуры нужно дождаться до первой отрисовки.
@@ -83,12 +118,22 @@ async function start() {
   const loop = new GameLoop({
     update: (dt) => {
       input.poll();
+      // Мышь/касание по полке стеллажа: какую полку указали — по последней отрисованной камере.
+      const point = pointer.consume();
+      const pointId = point && lastCam ? pickShelfTargetAt(game, point.x, point.y, lastCam) : null;
+      const pointClick = Boolean(point?.click && pointId);
+      if (pointClick) pointer.startHolding();
       // Нажатия и переключения «защёлкнуты» менеджером и снимаются здесь, один раз на шаг.
       game.update(dt, {
         move: input.getMoveVector(),
         interactPressed: input.consumeInteract(),
-        interactHeld: input.isInteractHeld(),
+        interactHeld: input.isInteractHeld() || pointer.isHeld(),
         switchDir: input.consumeSwitch(),
+        nav: input.consumeNav(),
+        pointId,
+        pointClick,
+        dropPressed: input.consumeDrop(),
+        dropHeld: input.isDropHeld(),
       });
     },
     render: (alpha) => {
@@ -97,12 +142,14 @@ async function start() {
         renderSpriteSheet(view.ctx, assets, spriteSheetGroup, GAME_CONFIG.width, GAME_CONFIG.height);
       } else {
         switchButtons.hidden = game.interaction.candidates.length < 2;
-        renderScene(view.ctx, game, alpha, assets, { interactLabel: input.getInteractLabel() });
+        // Кнопка Q видна, только когда в руках предмет (решение пользователя).
+        dropButton.hidden = !game.carrying;
+        lastCam = renderScene(view.ctx, game, alpha, assets, { interactLabel: input.getInteractLabel(), dropLabel: input.getDropLabel() });
         if (showInputDebug) {
-          drawPixelText(view.ctx, `INPUT: ${input.lastDevice}`, 4, 24);
-          drawPixelText(view.ctx, `INTERACT: ${input.getInteractLabel()}`, 4, 36);
+          drawPixelText(view.ctx, `INPUT: ${input.lastDevice}`, 4, 32);
+          drawPixelText(view.ctx, `INTERACT: ${input.getInteractLabel()}`, 4, 44);
           const last = game.lastInteractionEvent;
-          if (last) drawPixelText(view.ctx, `EVENT: ${last.type} ${last.targetId}`, 4, 48);
+          if (last) drawPixelText(view.ctx, `EVENT: ${last.type} ${last.targetId}`, 4, 56);
         }
       }
     },

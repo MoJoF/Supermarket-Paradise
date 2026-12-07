@@ -1,41 +1,51 @@
-// Каталог товаров. Источник: названия утверждены пользователем 2026-12-07 (по файлу «Товары 1.png»).
+// Каталог товаров. Названия утверждены пользователем 2026-12-07 (по файлу «Товары 1.png»).
 //
-// ВНИМАНИЕ: категории, закупочные и розничные цены, размеры и совместимость со стеллажами
-// в docs НЕ ОПРЕДЕЛЕНЫ (docs/15 §3.1, §7.1) и здесь намеренно не заданы.
-// Спрайты товаров лежат в rendering/sprite-catalog.js под теми же id.
+// Категория: все 22 товара продаются на обычных и настенных стеллажах (решение пользователя 2026-12-07).
+// Начальные закупочные цены за единицу придуманы по поручению пользователя («придумай сам»),
+// в центах, чтобы не было ошибок округления. Цена меняется по формуле docs/04 — этап 7.
+// Размеры товаров и розничные цены не заданы. Спрайты — rendering/sprite-catalog.js под теми же id.
+
+/** Категории товаров и стеллажи, на которых их можно продавать. */
+export const CATEGORIES = Object.freeze({
+  regular: { name: 'Обычные товары', equipment: ['shelf-small', 'wall-shelf'] },
+});
 
 /**
  * @typedef {object} Product
  * @property {string} id  постоянный идентификатор
  * @property {string} name  название для игрока
+ * @property {string} category  id из CATEGORIES
+ * @property {number} purchasePriceCents  начальная закупочная цена за единицу, центы
  */
+
+const p = (id, name, purchasePriceCents) => ({ id, name, category: 'regular', purchasePriceCents });
 
 /** @type {readonly Product[]} В порядке расположения на текстуре: верхний ряд, затем нижний. */
 export const PRODUCTS = Object.freeze([
   // верхний ряд
-  { id: 'bread', name: 'Хлеб' },
-  { id: 'rice', name: 'Рис' },
-  { id: 'butter', name: 'Масло сливочное' },
-  { id: 'salt', name: 'Соль' },
-  { id: 'baking-soda', name: 'Сода' },
-  { id: 'pearl-barley', name: 'Перловая крупа' },
-  { id: 'mayonnaise', name: 'Майонез' },
-  { id: 'apple-juice', name: 'Яблочный сок' },
-  { id: 'tuna-pate', name: 'Паштет из тунца' },
-  { id: 'eggs', name: 'Яйца' },
-  { id: 'corn-flakes', name: 'Хлопья кукурузные' },
+  p('bread', 'Хлеб', 100),
+  p('rice', 'Рис', 150),
+  p('butter', 'Масло сливочное', 250),
+  p('salt', 'Соль', 50),
+  p('baking-soda', 'Сода', 80),
+  p('pearl-barley', 'Перловая крупа', 100),
+  p('mayonnaise', 'Майонез', 180),
+  p('apple-juice', 'Яблочный сок', 160),
+  p('tuna-pate', 'Паштет из тунца', 220),
+  p('eggs', 'Яйца', 200),
+  p('corn-flakes', 'Хлопья кукурузные', 240),
   // нижний ряд
-  { id: 'buckwheat', name: 'Гречка' },
-  { id: 'pasta', name: 'Макароны' },
-  { id: 'sunflower-oil', name: 'Подсолнечное масло' },
-  { id: 'sugar', name: 'Сахар' },
-  { id: 'margarine', name: 'Маргарин' },
-  { id: 'egg-noodles', name: 'Яичная лапша' },
-  { id: 'ketchup', name: 'Кетчуп' },
-  { id: 'bbq-sauce', name: 'Соус барбекю' },
-  { id: 'mustard', name: 'Горчица' },
-  { id: 'honey-flakes', name: 'Медовые хлопья' },
-  { id: 'chocolate-flakes', name: 'Шоколадные хлопья' },
+  p('buckwheat', 'Гречка', 140),
+  p('pasta', 'Макароны', 120),
+  p('sunflower-oil', 'Подсолнечное масло', 260),
+  p('sugar', 'Сахар', 110),
+  p('margarine', 'Маргарин', 130),
+  p('egg-noodles', 'Яичная лапша', 150),
+  p('ketchup', 'Кетчуп', 170),
+  p('bbq-sauce', 'Соус барбекю', 210),
+  p('mustard', 'Горчица', 120),
+  p('honey-flakes', 'Медовые хлопья', 280),
+  p('chocolate-flakes', 'Шоколадные хлопья', 300),
 ]);
 
 const BY_ID = new Map(PRODUCTS.map((product) => [product.id, product]));
@@ -43,4 +53,10 @@ const BY_ID = new Map(PRODUCTS.map((product) => [product.id, product]));
 /** @returns {Product | undefined} */
 export function getProduct(id) {
   return BY_ID.get(id);
+}
+
+/** Можно ли продавать товар на оборудовании этого типа. */
+export function canSellOn(productId, equipmentType) {
+  const product = getProduct(productId);
+  return Boolean(product) && CATEGORIES[product.category].equipment.includes(equipmentType);
 }

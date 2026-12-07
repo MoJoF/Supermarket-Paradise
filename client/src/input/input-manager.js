@@ -11,6 +11,15 @@ export const INTERACT_LABELS = Object.freeze({
   playstation: 'TRIANGLE', // △
 });
 
+/** Подписи кнопки сброса (Q). */
+export const DROP_LABELS = Object.freeze({
+  keyboard: 'Q',
+  touch: 'Q',
+  xbox: 'B',
+  generic: 'B',
+  playstation: 'CIRCLE', // ○
+});
+
 export class InputManager {
   /**
    * @param {{ keyboard: import('./keyboard.js').KeyboardInput,
@@ -26,7 +35,10 @@ export class InputManager {
     this.wheel = wheel;
     this.interactHeld = false;
     this.switchLatched = 0;
-    this.#padSwitchWasDir = 0;
+    this.dropLatched = false;
+    this.#padDropWasDown = false;
+    this.#padSwitchWasDir = '0,0';
+    this.navLatched = { x: 0, y: 0 };
     this.lastDevice = 'keyboard';
     this.gamepadKind = 'generic';
     this.move = { x: 0, y: 0 };
@@ -45,6 +57,7 @@ export class InputManager {
 
   #padInteractWasDown;
   #padSwitchWasDir;
+  #padDropWasDown;
   #padSignature = '';
 
   /**
@@ -60,7 +73,7 @@ export class InputManager {
     if (pad) this.gamepadKind = pad.kind;
     // Геймпад становится «последним» только при изменении ввода: зажатая кнопка не перебивает
     // клавиатуру, которой игрок пользуется после неё.
-    const signature = pad?.active ? `${pad.move.x},${pad.move.y},${pad.interact}` : '';
+    const signature = pad?.active ? `${pad.move.x},${pad.move.y},${pad.interact},${pad.drop}` : '';
     if (signature && signature !== this.#padSignature) this.lastDevice = 'gamepad';
     this.#padSignature = signature;
 
@@ -73,12 +86,21 @@ export class InputManager {
     const padDown = Boolean(pad?.interact);
     if (padDown && !this.#padInteractWasDown) this.interactLatched = true;
     this.#padInteractWasDown = padDown;
+
+    // Сброс (Q) — нажатие.
+    if (this.keyboard.consumePress('KeyQ')) this.dropLatched = true;
+    if (this.touch?.consumeDrop?.()) this.dropLatched = true;
+    const padDrop = Boolean(pad?.drop);
+    if (padDrop && !this.#padDropWasDown) this.dropLatched = true;
+    this.#padDropWasDown = padDrop;
+    this.dropHeld = this.keyboard.pressed.has('KeyQ') || padDrop || Boolean(this.touch?.isDropHeld?.());
     this.interactHeld = this.keyboard.pressed.has('KeyE') || padDown || Boolean(this.touch?.isInteractHeld());
 
-    // Переключение цели: колесо мыши, крестовина (по фронту), стрелки на экране.
-    const padSwitch = pad?.switchDir ?? 0;
-    if (padSwitch !== 0 && padSwitch !== this.#padSwitchWasDir) this.#addSwitch(padSwitch);
-    this.#padSwitchWasDir = padSwitch;
+    // Переключение цели: колесо мыши, стрелки на экране — по кругу; крестовина (по фронту) — по сетке стеллажа.
+    const padNav = pad?.nav ?? { x: 0, y: 0 };
+    const navKey = `${padNav.x},${padNav.y}`;
+    if ((padNav.x !== 0 || padNav.y !== 0) && navKey !== this.#padSwitchWasDir) this.navLatched = { ...padNav };
+    this.#padSwitchWasDir = navKey;
     this.#addSwitch(this.wheel?.consumeSwitch() ?? 0);
     this.#addSwitch(this.touch?.consumeSwitch() ?? 0);
   }
@@ -92,6 +114,30 @@ export class InputManager {
     const dir = this.switchLatched;
     this.switchLatched = 0;
     return dir;
+  }
+
+  /** Направление крестовины ({x, y}, каждое -1/0/1) с прошлого вызова. */
+  consumeNav() {
+    const nav = this.navLatched;
+    this.navLatched = { x: 0, y: 0 };
+    return nav;
+  }
+
+  /** true один раз на каждое нажатие кнопки сброса. */
+  consumeDrop() {
+    const was = this.dropLatched;
+    this.dropLatched = false;
+    return was;
+  }
+
+  /** Кнопка сброса сейчас зажата (удержание Q — забрать товар с полки). */
+  isDropHeld() {
+    return Boolean(this.dropHeld);
+  }
+
+  getDropLabel() {
+    if (this.lastDevice === 'gamepad') return DROP_LABELS[this.gamepadKind];
+    return DROP_LABELS[this.lastDevice];
   }
 
   /** Кнопка взаимодействия сейчас зажата (для действий с удержанием). */

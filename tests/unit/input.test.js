@@ -56,14 +56,15 @@ test('геймпад: стик с мёртвой зоной, крестовин�
   const p = pad();
   press(p, 14);
   assert.deepEqual(readGamepad(p).move, { x: 0, y: 0 });
-  assert.equal(readGamepad(p).switchDir, -1);
+  // Крестовина — направление по сетке стеллажа: влево/вправо — x, вверх/вниз — y.
+  assert.deepEqual(readGamepad(p).nav, { x: -1, y: 0 });
   const down = pad();
   press(down, 13);
-  assert.equal(readGamepad(down).switchDir, 1);
+  assert.deepEqual(readGamepad(down).nav, { x: 0, y: 1 });
   const both = pad();
   press(both, 12);
   press(both, 13);
-  assert.equal(readGamepad(both).switchDir, 0);
+  assert.deepEqual(readGamepad(both).nav, { x: 0, y: 0 });
   const q = pad();
   press(q, 3);
   assert.equal(readGamepad(q).interact, true);
@@ -147,8 +148,9 @@ test('менеджер: переключение цели — крестовин
   press(pads[0], 15);
   manager.poll();
   manager.poll(); // кнопка всё ещё зажата: второе переключение не должно появиться
-  assert.equal(manager.consumeSwitch(), 1);
-  assert.equal(manager.consumeSwitch(), 0);
+  assert.deepEqual(manager.consumeNav(), { x: 1, y: 0 });
+  assert.deepEqual(manager.consumeNav(), { x: 0, y: 0 });
+  assert.equal(manager.consumeSwitch(), 0); // крестовина не крутит цели по кругу напрямую
 
   wheel.dir = -1;
   manager.poll();
@@ -170,4 +172,18 @@ test('менеджер: удержание E с клавиатуры и с се�
   touch.held = true;
   manager.poll();
   assert.equal(manager.isInteractHeld(), true);
+});
+
+test('менеджер: Q — сброс (по нажатию), подписи Q / B / ○', () => {
+  const { target, manager, pads } = makeManager([pad()]);
+  target.fire('keydown', { code: 'KeyQ' });
+  manager.poll();
+  assert.equal(manager.consumeDrop(), true);
+  assert.equal(manager.consumeDrop(), false);
+  assert.equal(manager.getDropLabel(), 'Q');
+  press(pads[0], 1);
+  manager.poll();
+  manager.poll();
+  assert.equal(manager.consumeDrop(), true);
+  assert.equal(manager.getDropLabel(), 'B');
 });
