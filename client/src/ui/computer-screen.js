@@ -14,6 +14,7 @@ import { OrderPanel } from './order-panel.js';
 import { PricePanel } from './price-panel.js';
 import { StaffPanel } from './staff-panel.js';
 import { BuildPanel } from './build-panel.js';
+import { DiscountPanel } from './discount-panel.js';
 
 export class ComputerScreen {
   /**
@@ -39,6 +40,7 @@ export class ComputerScreen {
       staff: new StaffPanel(root.querySelector('[data-panel="staff"]')),
       order: new OrderPanel(root.querySelector('[data-panel="order"]')),
       prices: new PricePanel(root.querySelector('[data-panel="prices"]')),
+      discounts: new DiscountPanel(root.querySelector('[data-panel="discounts"]')),
       build: new BuildPanel(root.querySelector('[data-panel="build"]')),
     };
     this.tabs = [...root.querySelectorAll('.computer-tab')];

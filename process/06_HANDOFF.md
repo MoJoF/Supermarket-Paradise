@@ -43,7 +43,7 @@
 - `client/src/ui/` — DOM поверх холста: `computer-screen.js` и панели `staff-panel`, `order-panel`, `price-panel`, `build-panel`; `build-bar.js` — панель режима строительства.
 - `client/src/main.js` — сборка, ввод, отладочные параметры.
 - `client/src/settings/` — `settings-store.js` (настройки устройства, localStorage), `fps-monitor.js`. `ui/pause-menu.js`, `ui/settings-screen.js`, `ui/touch-layout-editor.js`, `ui/menu-navigation.js` — меню паузы (этап 12а). Уведомления и FPS рисуются в `main.js` на `#overlay-canvas`, не в `renderScene`.
-- `service-worker.js` — кэш **v35**. Новый модуль — в PRECACHE и поднять версию (тест `pwa` проверяет).
+- `service-worker.js` — кэш **v36**. Новый модуль — в PRECACHE и поднять версию (тест `pwa` проверяет).
 
 ## 4. Отладочные ссылки (`npm start` → http://localhost:8080)
 
@@ -55,7 +55,7 @@
 
 ## 5. Проверка и подводные камни
 
-- Тесты: `npm test` — **340/340**. В тестах строительства баланс поднят до $15000 (старт $1500 мал для серии покупок).
+- Тесты: `npm test` — **343/343**. В тестах строительства баланс поднят до $15000 (старт $1500 мал для серии покупок).
 - Скриншоты со сценарием: `node tools/cdp-take.mjs "<url>" <папка> wait:1500 "js:game.player.placeAtTile('hall',4,4)" down:ArrowUp up:ArrowUp shot:имя` (для `js:` нужен `debug=expose`). Простой снимок: `msedge --headless --disable-gpu --screenshot=<путь> --window-size=1280,720 --virtual-time-budget=4000 "<url>"`.
 - Сервер: `Start-Process node tools/dev-server.mjs` — слушает все интерфейсы (в сети: http://192.168.100.35:8080; геймпад и SW там не работают — нужен localhost / https). Остановка — только `Get-NetTCPConnection -LocalPort 8080 -State Listen | % { Stop-Process -Id $_.OwningProcess }`. Убивать все `node.exe` пользователь запретил. Если порт занят старым сервером, новый молча не стартует.
 - Многострочные правки и правки с `$` — python-скриптом (файл в scratchpad). `Set-Content -Encoding utf8` в PowerShell 5.1 добавляет BOM — не использовать.

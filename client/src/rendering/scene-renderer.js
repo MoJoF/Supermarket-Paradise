@@ -17,7 +17,8 @@ import { drawPixelText } from './pixel-shapes.js';
 import { ATLAS_SPRITES, SPRITE_SCALE } from './sprite-catalog.js';
 import { HEAD_OFFSET, drawInteraction } from './interaction-renderer.js';
 import { drawUiKey, drawUiLabel, uiPanelSize } from './ui-container.js';
-import { drawDaySummary, drawDefeat, drawHud } from './hud.js';
+import { drawDaySummary, drawDefeat, drawHud, formatMoney } from './hud.js';
+import { discountedPrice } from '../game/economy/discounts.js';
 import { alarmFlashAlpha } from './alarm-flash.js';
 import { atlasSpriteSize, drawAtlasSprite, drawCharacter, drawGoodsSprite, drawSheetRect, goodsSpriteSize } from './sprite-draw.js';
 
@@ -144,7 +145,7 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
     key:(label, centerX, bottomY) => drawUiKey(ctx, assets.atlas, label, centerX, bottomY),
     label: (text, centerX, bottomY, color) => drawUiLabel(ctx, assets.atlas, text, centerX, bottomY, width, color),
   };
-  if (frame && hint.slot) drawSlotLabel(ctx, assets, slotObject.slots[slotTarget.index], frame, width);
+  if (frame && hint.slot) drawSlotLabel(ctx, assets, game, slotObject.slots[slotTarget.index], frame, width);
   if (frame && hint.cell) drawCellLabel(ctx, assets, slotObject.cells[slotTarget.index], frame, width);
   drawInteraction(ctx, game.interaction, { footX, footY }, cam, hintLabel, hints, {
     hintOffsetX: carrying ? 11 : 0,
@@ -566,12 +567,38 @@ function drawCellLabel(ctx, assets, box, frame, screenWidth) {
   drawUiLabel(ctx, assets.atlas, text, frame.x + frame.w / 2, frame.spriteTop - 1, screenWidth);
 }
 
-/** Над выбранным слотом (в UI-панели): название товара и количество «8 / 16». */
-function drawSlotLabel(ctx, assets, slot, frame, screenWidth) {
+/** Цвет черты, которой зачёркнута старая цена. ВРЕМЕННО. */
+const STRIKE_COLOR = '#b3261e';
+
+/**
+ * Над выбранным слотом (в UI-панели): товар, цена и количество «Хлеб $1.20 8 / 16».
+ * Со скидкой — старая цена зачёркнута, рядом новая (docs/04 §5; цена в подписи полки — пользователь 2026-12-07).
+ */
+function drawSlotLabel(ctx, assets, game, slot, frame, screenWidth) {
   const product = getProduct(slot.productId);
-  const text = slot.count > 0 && product ? `${product.name} ${slot.count} / ${SHELF_SLOT_CAPACITY}` : `Пусто 0 / ${SHELF_SLOT_CAPACITY}`;
+  const count = `${slot.count} / ${SHELF_SLOT_CAPACITY}`;
+  let text = `Пусто 0 / ${SHELF_SLOT_CAPACITY}`;
+  let strike = null; // [начало, длина] зачёркнутой части в символах
+  if (slot.count > 0 && product) {
+    const retail = game.market.retailPrice(product.id);
+    const percent = game.discounts.percentFor(product.id);
+    const old = formatMoney(retail);
+    if (percent > 0) {
+      text = `${product.name} ${old} ${formatMoney(discountedPrice(retail, percent))} ${count}`;
+      strike = [product.name.length + 1, old.length];
+    } else {
+      text = `${product.name} ${old} ${count}`;
+    }
+  }
   // Над стеллажом, чтобы не перекрывать товар и подсказки над головой.
-  drawUiLabel(ctx, assets.atlas, text, frame.x + frame.w / 2, frame.spriteTop - 1, screenWidth);
+  const rect = drawUiLabel(ctx, assets.atlas, text, frame.x + frame.w / 2, frame.spriteTop - 1, screenWidth);
+  if (strike) {
+    // Текст в панели по центру (ui-container.drawUiPanel): x — как там, черта — по середине строки.
+    const textX = rect.x + Math.round((rect.w - text.length * 8) / 2);
+    const lineY = rect.y + Math.round((rect.h - 8) / 2) - 1 + 4;
+    ctx.fillStyle = STRIKE_COLOR;
+    ctx.fillRect(textX + strike[0] * 8 - 1, lineY, strike[1] * 8 + 1, 1);
+  }
 }
 
 /** Всплывающие «+16» / «−1» над слотами. */

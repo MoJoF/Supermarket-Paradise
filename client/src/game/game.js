@@ -26,7 +26,7 @@ import { objectRect } from './world/equipment-catalog.js';
 import { DAY_SUMMARY_SECONDS, DayCycle } from './economy/day-cycle.js';
 import { Ledger } from './economy/ledger.js';
 import { Market } from './economy/pricing.js';
-import { DiscountBook } from './economy/discounts.js';
+import { DiscountBook, discountLimit, uniqueShelfProducts } from './economy/discounts.js';
 import { Progression } from './economy/progression.js';
 import { CustomerSystem, checkoutSpot } from './customers/customers.js';
 import { Notifications } from './notifications.js';
@@ -234,6 +234,23 @@ export class Game {
   /** Компьютер закрывается только кнопкой X (docs/09 §8). */
   closeComputer() {
     this.computerOpen = false;
+  }
+
+  // ---------- Скидки (docs/04 §5): вкладка компьютера «Скидки» (пользователь 2026-12-07, планшеты отменены) ----------
+
+  /** Сколько товаров сейчас может быть со скидкой: 3 или 5 по числу разных товаров на полках. */
+  get discountLimit() {
+    return discountLimit(uniqueShelfProducts(this.hall));
+  }
+
+  /** @returns {{ ok: boolean, reason?: string }} */
+  applyDiscount(productId, percent) {
+    return this.discounts.apply(productId, percent, uniqueShelfProducts(this.hall));
+  }
+
+  /** Досрочная отмена: снова назначить скидку этому товару сегодня нельзя. */
+  cancelDiscount(productId) {
+    return this.discounts.cancel(productId);
   }
 
   // ---------- Меню паузы (docs/09 §7, этап 12а) ----------

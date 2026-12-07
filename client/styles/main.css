@@ -220,10 +220,10 @@ body {
   cursor: pointer;
 }
 
-/* Пять вкладок помещаются в одну строку. */
+/* Шесть вкладок помещаются в одну строку (вкладка «Скидки» — пользователь 2026-12-07). */
 #computer-screen .computer-tab {
-  font-size: 0.62em;
-  padding: 0.8em 0.6em;
+  font-size: 0.56em;
+  padding: 0.8em 0.5em;
   white-space: nowrap;
 }
 
@@ -313,6 +313,7 @@ body {
 .computer-body[data-panel='staff'],
 .computer-body[data-panel='order'],
 .computer-body[data-panel='prices'],
+.computer-body[data-panel='discounts'],
 .computer-body[data-panel='build'] {
   overflow-x: hidden;
   overflow-y: auto;
