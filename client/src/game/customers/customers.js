@@ -21,13 +21,13 @@ import { removeFromSlot } from '../items/stock.js';
 import { sellItems } from '../economy/sales.js';
 import { DAY_END_MINUTES } from '../economy/day-cycle.js';
 import { facingFromVector } from '../player/walk-animation.js';
-import { findPath } from './pathfinding.js';
+import { placeAt, tileOf, walkTo } from '../npc/walker.js';
 import { MAX_CUSTOMERS_INSIDE, arrivalSchedule, dailyPlan } from './flow.js';
 
 /** 80% скорости игрока (пользователь 2026-12-07, как у сотрудников в docs/06). */
 export const CUSTOMER_SPEED = PLAYER_CONFIG.speed * 0.8;
 export const BROWSE_SECONDS = 1;
-export const REPATH_SECONDS = 1;
+export { REPATH_SECONDS, tileOf } from '../npc/walker.js';
 export const LIST_MIN = 1;
 export const LIST_MAX = 5;
 
@@ -37,7 +37,6 @@ export const CUSTOMER_SKINS = Object.freeze([
   ...[0, 1, 2, 3, 4].map((index) => ({ sheet: 'female', index })),
 ]);
 
-const FOOT = PLAYER_CONFIG.footprintHeight;
 const key = (col, row) => `${col},${row}`;
 const toTiles = (list) => list.map(([col, row]) => ({ col, row }));
 
@@ -207,8 +206,7 @@ export class CustomerSystem {
       shelfTries: 0,
       checkoutId: null,
       timer: 0,
-      path: null,
-      routeKey: '',
+      walk: null,
     };
     this.nextId += 1;
     // Обход в случайном порядке (docs/05 §4).
@@ -272,8 +270,7 @@ export class CustomerSystem {
 
   #setState(c, state) {
     c.state = state;
-    c.path = null;
-    c.routeKey = '';
+    c.walk = null;
     c.timer = 0;
   }
 
@@ -442,60 +439,9 @@ export class CustomerSystem {
     }
   }
 
-  /**
-   * Шаг к одной из клеток goals. Путь ищется заново, если сменилась цель, на пути появилось препятствие
-   * или пути не было (не чаще раза в REPATH_SECONDS). @returns {boolean} дошёл
-   */
+  /** Шаг к одной из клеток goals (общая ходьба NPC). @returns {boolean} дошёл */
   #walk(dt, c, hall, mode, goals, routeId = '') {
-    const ts = TILE_PX;
-    const passable = customerPassable(hall, mode);
-    const routeKey = `${mode}|${routeId}|${goals.map((g) => key(g.col, g.row)).join(';')}`;
-    if (c.routeKey !== routeKey) {
-      c.routeKey = routeKey;
-      c.path = null;
-      c.timer = 0;
-    }
-    if (c.path && c.path.length > 0 && !passable(c.path[0].col, c.path[0].row)) c.path = null;
-    if (!c.path) {
-      c.timer -= dt;
-      if (c.timer > 0) return false;
-      const here = tileOf(c);
-      const found = findPath(passable, here, goals);
-      if (!found) {
-        c.timer = REPATH_SECONDS; // нет пути: ждать и искать снова
-        return false;
-      }
-      // Сначала — в центр текущей клетки, потом по клеткам.
-      c.path = [here, ...found];
-    }
-    let budget = CUSTOMER_SPEED * dt;
-    while (budget > 0 && c.path.length > 0) {
-      const next = c.path[0];
-      const tx = (next.col + 0.5) * ts;
-      const ty = (next.row + 0.5) * ts + FOOT / 2;
-      const dx = tx - c.x;
-      const dy = ty - c.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist <= budget) {
-        c.x = tx;
-        c.y = ty;
-        budget -= dist;
-        c.path.shift();
-        if (dist > 0) {
-          c.isMoving = true;
-          c.walkDistance += dist;
-          c.direction = facingFromVector({ x: dx, y: dy }, c.direction);
-        }
-      } else {
-        c.x += (dx / dist) * budget;
-        c.y += (dy / dist) * budget;
-        c.isMoving = true;
-        c.walkDistance += budget;
-        c.direction = facingFromVector({ x: dx, y: dy }, c.direction);
-        budget = 0;
-      }
-    }
-    return c.path.length === 0;
+    return walkTo(c, dt, customerPassable(hall, mode), goals, `${mode}|${routeId}`, CUSTOMER_SPEED);
   }
 }
 
@@ -505,20 +451,6 @@ function shuffle(list, rng) {
     [list[i], list[j]] = [list[j], list[i]];
   }
   return list;
-}
-
-/** Размер клетки, px (совпадает с GAME_CONFIG.tileSize). */
-const TILE_PX = 32;
-
-function placeAt(c, col, row) {
-  c.x = (col + 0.5) * TILE_PX;
-  c.y = (row + 0.5) * TILE_PX + FOOT / 2;
-  c.prevX = c.x;
-  c.prevY = c.y;
-}
-
-export function tileOf(c) {
-  return { col: Math.floor(c.x / TILE_PX), row: Math.floor((c.y - FOOT / 2) / TILE_PX) };
 }
 
 /** Стеллажи, где этот товар сейчас есть. */

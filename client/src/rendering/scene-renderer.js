@@ -4,6 +4,7 @@
 
 import { GAME_CONFIG } from '../core/config.js';
 import { TILE } from '../game/world/tile-map.js';
+import { staffLabel } from '../game/staff/roles.js';
 import { EQUIPMENT_TYPES, SHELF_SLOT_CAPACITY, fillState } from '../game/world/equipment-catalog.js';
 import { getProduct } from '../game/data/products.js';
 import { BOX_CAPACITY } from '../game/items/stock.js';
@@ -56,6 +57,13 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
       if (EQUIPMENT_TYPES[object.type].kind === 'checkout') drawables.push(checkoutGoodsDrawable(object, game.customers.serviceAt(object.id), ts));
     }
   }
+  // Сотрудники — в том помещении, где они сейчас (те же фигурки, что у покупателей — пользователь 2026-12-07);
+  // кассир-NPC сидит на стуле кассы, как игрок.
+  for (const member of game.staff.members) {
+    if (member.sceneId !== scene.id) continue;
+    const seatedAt = member.seatedAt && scene.objects.find((o) => o.id === member.seatedAt);
+    drawables.push(staffDrawable(member, seatedAt ? cashierSeat(seatedAt, ts) : null, alpha, width));
+  }
   // За кассой игрок сидит на стуле кассы (пользователь 2026-12-07): поверх текстуры, ноги скрыты стойкой.
   const seatObject = game.cashier && scene.objects.find((o) => o.id === game.cashier.checkoutId);
   const seat = seatObject ? cashierSeat(seatObject, ts) : null;
@@ -66,6 +74,10 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
   );
   drawables.sort((a, b) => a.sortY - b.sortY);
   for (const item of drawables) item.draw(ctx, assets, cam);
+  // Над головой сотрудника — имя от игрока или должность (пользователь 2026-12-07); поверх всего в сцене.
+  for (const member of game.staff.members) {
+    if (member.sceneId === scene.id) drawStaffLabel(ctx, assets, member, scene, alpha, cam, ts, width);
+  }
 
   // Название сцены и клетка игрока — под подсказками, чтобы UI-панели их перекрывали.
   // Над HUD слева снизу (верх занят балансом и днём).
@@ -259,7 +271,7 @@ const CASHIER_STACK_HEIGHT = 38;
 const CARRIED_STACK_HEIGHT = 22;
 
 /** Иконка коробки (box.png, масштаб 1) над головой. */
-function drawCarriedIcon(ctx, assets, carried, centerX, bottomY, screenWidth) {
+function drawCarriedIcon(ctx, assets, carried, centerX, bottomY, screenWidth, showCount = true) {
   const image = assets.uiBox;
   const w = image?.width ?? 17;
   const h = image?.height ?? 22;
@@ -268,7 +280,7 @@ function drawCarriedIcon(ctx, assets, carried, centerX, bottomY, screenWidth) {
   drawSheetRect(ctx, image, [0, 0, w, h], x, y, false, 1);
   drawBoxProduct(ctx, assets, carried, x, y, w, h);
   // Сколько в коробке: «12/32» — в UI-панели слева от иконки, чтобы не налезать на подпись стеллажа сверху.
-  if (carried?.kind === 'box') {
+  if (showCount && carried?.kind === 'box') {
     const text = `${carried.count}/${BOX_CAPACITY}`;
     const panelW = uiPanelSize(text.length * 8).w;
     drawUiLabel(ctx, assets.atlas, text, x - 1 - panelW / 2, y + h, screenWidth);
@@ -469,6 +481,34 @@ function drawShelfGoods(ctx, assets, object, sprite, spriteX, spriteY) {
 }
 
 /** Покупатель: тень и персонаж, как у игрока. */
+/** Сотрудник: идёт (с коробкой — иконка над головой, без счётчика) или сидит за кассой. */
+function staffDrawable(member, seat, alpha, width) {
+  if (seat) return { sortY: seat.sortY, draw: (ctx, assets, cam) => drawSeated(ctx, assets, member, seat, cam, width) };
+  const cx = member.prevX + (member.x - member.prevX) * alpha;
+  const cy = member.prevY + (member.y - member.prevY) * alpha;
+  return {
+    sortY: cy,
+    draw: (ctx, assets, cam) => {
+      drawPlayer(ctx, assets, member, cx, cy, cam);
+      if (member.carrying) drawCarriedIcon(ctx, assets, member.carrying, Math.round(cx) - cam.x, Math.round(cy) - cam.y - HEAD_OFFSET, width, false);
+    },
+  };
+}
+
+/** Подпись сотрудника над головой; у несущего коробку — над иконкой коробки. */
+function drawStaffLabel(ctx, assets, member, scene, alpha, cam, ts, width) {
+  const seatedAt = member.seatedAt && scene.objects.find((o) => o.id === member.seatedAt);
+  const seat = seatedAt ? cashierSeat(seatedAt, ts) : null;
+  const x = seat ? seat.x : member.prevX + (member.x - member.prevX) * alpha;
+  const y = seat ? seat.footY : member.prevY + (member.y - member.prevY) * alpha;
+  const lift = member.carrying ? STAFF_CARRY_LIFT : 0;
+  drawUiLabel(ctx, assets.atlas, staffLabel(member), Math.round(x) - cam.x, Math.round(y) - cam.y - HEAD_OFFSET - lift, width, STAFF_LABEL_COLOR);
+}
+
+/** Цвет подписи сотрудника и подъём над иконкой коробки. ВРЕМЕННО. */
+const STAFF_LABEL_COLOR = '#2b6cb0';
+const STAFF_CARRY_LIFT = 24;
+
 function customerDrawable(customer, alpha) {
   const cx = customer.prevX + (customer.x - customer.prevX) * alpha;
   const cy = customer.prevY + (customer.y - customer.prevY) * alpha;

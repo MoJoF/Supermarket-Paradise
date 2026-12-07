@@ -33,7 +33,8 @@
 
 ## 3. Следующий шаг
 
-Этапы 7 и 8 сделаны (см. 04_WORK_LOG). Следующий — этап 9, персонал: план и одобрение.
+Этапы 7, 8 и 9 сделаны (см. 04_WORK_LOG). Следующий — этап 10, воры и репутация: план и одобрение.
+Персонал — `game/staff/staff.js` (`StaffSystem`: hire/fire/changeRole/raiseSalary/paySalaries, задачи кассира, грузчика, продавца; переходы через двери `nextDoor`). Ходьба NPC — `game/npc/walker.js` (общая с покупателями). Охраннику этапа 10 — добавить задачу в `#chooseTask` и убрать guard из `ROLES_WITHOUT_TASKS` (`roles.js`). Вкладка компьютера — `ui/staff-panel.js`.
 Покупатели — `game/customers/customers.js` (`CustomerSystem`: состояния outside → entering → shopping/to-shelf/browsing → to-checkout/queued/at-register → leaving → exiting → gone; `scan(game, checkoutId)`; очереди `queues`). Кассир-NPC этапа 9 должен вызывать тот же `scan`. Маршрут — `scene.customerRoutes` в `scenes.js`; места у кассы — `cashierSpot` / `customerSpot` в каталоге. Уведомления — `game.notifications.push(text, type)`.
 
 ## 4. Карта кода (важное для продолжения)
@@ -59,7 +60,7 @@
   - `interaction-renderer.js` — `drawInteraction(ctx, interaction, foot, cam, labelOrLabels, hints, {hintOffsetX, frameRect, headStack})`.
 - `client/src/main.js` — подключение ввода; видимость экранных кнопок Q и R; отладочные параметры.
 - `index.html`, `client/styles/main.css` — экранная кнопка `#take-button`.
-- `service-worker.js` — кэш **v21**. При добавлении модуля — внести его в PRECACHE и поднять версию.
+- `service-worker.js` — кэш **v26**. При добавлении модуля — внести его в PRECACHE и поднять версию.
 
 - Экономика: `game.ledger` (баланс, статьи), `game.market`, `game.discounts`, `game.progression`, `game.day` (`economy/day-cycle.js`), `game.applyMoney(category, cents)` — единственный способ менять деньги.
 - `rendering/hud.js` — HUD, итоги, поражение; `ui/computer-screen.js` — экран компьютера (DOM поверх холста).

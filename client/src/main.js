@@ -125,6 +125,10 @@ if (debug.has('customers')) {
   const count = Number(params.get('customers') ?? 6);
   for (let i = 0; i < count; i += 1) game.customers.spawn(game, game.hall);
 }
+// ?debug=staff — наняты кассир, грузчик и продавец (?staff=cashier,loader — свой набор должностей).
+if (debug.has('staff')) {
+  for (const role of (params.get('staff') ?? 'cashier,loader,seller').split(',')) game.staff.hire(game, role);
+}
 const computerScreen = new ComputerScreen(document.getElementById('computer-screen'), view.canvas);
 const newGameButton = document.getElementById('new-game-button');
 // Новая игра после поражения: загрузка сохранений — этап 13.

@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { BASE_RENT_CENTS, DAY_START_POINT, Game, RENT_PER_EXPANSION_CENTS, moveIntent } from '../../client/src/game/game.js';
 import { SCENE_ID } from '../../client/src/game/world/scenes.js';
 import { DAY_END_MINUTES, DAY_START_MINUTES, DAY_SUMMARY_SECONDS, DayCycle, formatClock } from '../../client/src/game/economy/day-cycle.js';
-import { MAX_RETAIL_PERCENT, Market, nextPurchasePrice } from '../../client/src/game/economy/pricing.js';
+import { MAX_RETAIL_PERCENT, Market, markupPercent, nextPurchasePrice, parseDollars, parsePercent } from '../../client/src/game/economy/pricing.js';
 import { DISCOUNT_PERCENTS, DiscountBook, discountLimit, discountedPrice } from '../../client/src/game/economy/discounts.js';
 import { Ledger } from '../../client/src/game/economy/ledger.js';
 import { MAX_LEVEL, Progression, levelForRevenue, levelThreshold } from '../../client/src/game/economy/progression.js';
 import { sellFromSlot } from '../../client/src/game/economy/sales.js';
-import { placeOrder } from '../../client/src/game/economy/orders.js';
+import { MAX_ORDER_BOXES, placeCartOrder, placeOrder } from '../../client/src/game/economy/orders.js';
 import { addToSlot } from '../../client/src/game/world/world-objects.js';
 import { STARTING_BALANCE_CENTS } from '../../client/src/game/items/floor-items.js';
 import { summaryLines } from '../../client/src/rendering/hud.js';
@@ -166,6 +166,44 @@ test('заказ идёт по текущей закупочной цене, п�
 });
 
 // ---------- Скидки ----------
+
+test('корзина: всё одной кнопкой по закупочной цене, коробки на улице', () => {
+  const game = new Game();
+  const before = game.balanceCents;
+  const result = placeCartOrder(game, [{ productId: 'bread', boxes: 2 }, { productId: 'rice', boxes: 0 }, { productId: 'salt', boxes: 1 }]);
+  assert.equal(result.ok, true);
+  assert.equal(result.boxes, 3);
+  const cost = (game.market.purchasePrice('bread') * 2 + game.market.purchasePrice('salt')) * 32;
+  assert.equal(result.costCents, cost);
+  assert.equal(game.balanceCents, before - cost);
+  const street = (game.scenes.get(SCENE_ID.HALL).items ?? []).filter((i) => i.count > 0);
+  assert.deepEqual(street.map((b) => b.productId).sort(), ['bread', 'bread', 'salt']);
+});
+
+test('корзина: не хватает на всю сумму — не покупается ничего; пустая и неверная отклоняются', () => {
+  const game = new Game();
+  game.balanceCents = game.market.purchasePrice('bread') * 32 * 2 - 1;
+  const before = game.balanceCents;
+  assert.deepEqual(placeCartOrder(game, [{ productId: 'bread', boxes: 1 }, { productId: 'bread', boxes: 1 }]), { ok: false, reason: 'Недостаточно средств' });
+  assert.equal(game.balanceCents, before);
+  assert.equal((game.scenes.get(SCENE_ID.HALL).items ?? []).length, 0);
+  assert.equal(placeCartOrder(game, [{ productId: 'bread', boxes: 0 }]).reason, 'Корзина пуста');
+  assert.equal(placeCartOrder(game, [{ productId: 'bread', boxes: MAX_ORDER_BOXES + 1 }]).reason, 'Неверное количество');
+  assert.equal(placeCartOrder(game, [{ productId: 'nope', boxes: 1 }]).reason, 'Неизвестный товар');
+});
+
+test('ввод цены и процента: «1.5», «1,50», «$2»; наценка в процентах', () => {
+  assert.equal(parseDollars('1.5'), 150);
+  assert.equal(parseDollars('1,05'), 105);
+  assert.equal(parseDollars('$2'), 200);
+  assert.equal(parseDollars(' 0.99 '), 99);
+  for (const bad of ['', '-1', '1.234', 'abc', '1.']) assert.equal(parseDollars(bad), null, bad);
+  assert.equal(parsePercent('195'), 195);
+  assert.equal(parsePercent('150,5%'), 150.5);
+  assert.equal(parsePercent('-5'), null);
+  assert.equal(markupPercent(195, 100), 195);
+  assert.equal(markupPercent(100, 0), 0);
+});
 
 test('скидки: размеры 5–50%, лимит 3 (≤ 10 товаров) или 5, отменённую сегодня нельзя назначить снова', () => {
   assert.deepEqual(DISCOUNT_PERCENTS, [5, 10, 15, 20, 25, 50]);

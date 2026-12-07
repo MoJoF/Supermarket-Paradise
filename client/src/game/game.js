@@ -30,6 +30,7 @@ import { DiscountBook } from './economy/discounts.js';
 import { Progression } from './economy/progression.js';
 import { CustomerSystem, checkoutSpot } from './customers/customers.js';
 import { Notifications } from './notifications.js';
+import { StaffSystem } from './staff/staff.js';
 
 /** Намерение игрока, в котором есть только движение (для тестов и простых вызовов). */
 export const moveIntent = (move) => ({
@@ -93,8 +94,8 @@ export class Game {
     this.day = new DayCycle();
     /** Купленные расширения зала и склада (этап 11) — от них растёт аренда. */
     this.expansions = 0;
-    /** Сотрудники (этап 9): зарплаты списываются в начале дня. */
-    this.staff = [];
+    /** Сотрудники (этап 9, docs/06): найм на компьютере, зарплаты в начале дня, работа в рабочий день. */
+    this.staff = new StaffSystem({ rng });
     /** Результаты выполненных команд по commandId: повтор не выполняется второй раз (docs/03). */
     this.processedCommands = new Map();
     /** Компьютер в кабинете открыт (полноэкранный интерфейс, docs/09 §8). */
@@ -208,9 +209,12 @@ export class Game {
     this.ledger.newDay();
     this.market.recalcForNewDay();
     this.discounts.newDay();
-    const salaries = this.staff.reduce((sum, member) => sum + (member.salaryCents ?? 0), 0);
-    // Нехватка денег на зарплаты — правила увольнения, этап 9 (сотрудников пока нет).
-    if (salaries > 0) this.applyMoney('salaries', -salaries);
+    // Зарплаты; на кого не хватило — уволен (docs/06 §4). Host видит только общую сумму дефицита.
+    const pay = this.staff.paySalaries(this);
+    if (pay.fired > 0) {
+      const deficit = Math.ceil(pay.deficitCents / 100);
+      this.notifications.push('Не хватило $' + deficit + ' на зарплаты. Уволено: ' + pay.fired, 'error');
+    }
     this.transfer = null;
     this.cashier = null;
     this.player.placeAtTile(DAY_START_POINT.sceneId, DAY_START_POINT.col, DAY_START_POINT.row);
@@ -237,6 +241,7 @@ export class Game {
     this.#tickDisplay(dt);
     // Покупатели живут независимо от того, где игрок и открыт ли компьютер.
     this.customers.update(dt, this, this.hall);
+    this.staff.update(dt, this);
     this.notifications.update(dt, this.computerOpen);
     if (this.computerOpen) {
       // Персонаж неподвижно стоит перед компьютером (docs/09 §8); мир продолжает симуляцию.
@@ -333,9 +338,16 @@ export class Game {
     const box = this.carrying?.kind === 'box' ? this.carrying : null;
     const ts = GAME_CONFIG.tileSize;
     const targets = [];
+    // С объектом, который обслуживает сотрудник, игрок взаимодействовать не может (docs/06 §8).
+    const busy = this.staff.busyObjectIds();
     for (const object of scene.objects) {
       const rect = objectRect(object, ts);
       const base = { sceneId: scene.id, kind: 'action', holdSeconds: 0, hintKey: 'interact' };
+      if (busy.has(object.id)) {
+        const reason = object.type === 'checkout' ? 'Касса занята' : 'Занято сотрудником';
+        targets.push({ ...base, id: object.id, rect, available: false, unavailableReason: reason });
+        continue;
+      }
       if (object.cells) {
         targets.push(...this.#rackTargets(scene, object, rect, base));
         continue;
@@ -346,7 +358,7 @@ export class Game {
         continue;
       }
       if (object.type === 'checkout') {
-        // Касса: встать за неё и обслуживать покупателей. Кассир-NPC (этап 9) — тогда недоступна.
+        // Касса: встать за неё и обслуживать покупателей. Занятая кассиром-NPC — выше.
         const free = !this.carrying;
         targets.push({ ...base, id: object.id, rect, available: free, unavailableReason: free ? '' : 'Руки заняты', checkout: true });
         continue;
@@ -430,7 +442,7 @@ export class Game {
       return;
     }
     if (object.type === 'checkout') {
-      if (!this.carrying) this.#enterCheckout(scene, object, event);
+      if (!this.carrying && !this.staff.checkoutTaken(object.id)) this.#enterCheckout(scene, object, event);
       return;
     }
     if (!this.carrying) return;

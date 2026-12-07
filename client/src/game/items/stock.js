@@ -100,6 +100,8 @@ export function stockToSlot(shelf, index, box) {
   const amount = Math.min(box.count, SHELF_SLOT_CAPACITY - slot.count);
   appendBatches(slot.batches, takeFifo(box.batches, amount));
   slot.productId = box.productId;
+  // Ассортимент слота: что в нём продаётся. Продажа до нуля его не сбрасывает — продавец пополнит тем же.
+  slot.assignedProductId = box.productId;
   sync(slot);
   sync(box);
   if (box.count === 0) box.productId = null;
@@ -131,5 +133,10 @@ export function takeFromSlot(shelf, index, box, n) {
   box.productId = slot.productId;
   sync(slot);
   sync(box);
+  // Игрок сам освободил слот — ассортимент снят (продавец его больше не пополняет). ВРЕМЕННО.
+  if (slot.count === 0) {
+    slot.productId = null;
+    slot.assignedProductId = null;
+  }
   return amount;
 }

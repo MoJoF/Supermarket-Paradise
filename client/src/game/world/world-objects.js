@@ -124,7 +124,7 @@ export function canPlace(scene, typeId, col, row, { ignoreId, wallContact = fals
 
 function newSlots(type) {
   if (!type.slotCount) return undefined;
-  return Array.from({ length: type.slotCount }, () => ({ productId: null, count: 0, batches: [] }));
+  return Array.from({ length: type.slotCount }, () => ({ productId: null, assignedProductId: null, count: 0, batches: [] }));
 }
 
 function occupy(scene, object) {
@@ -208,6 +208,7 @@ export function addToSlot(object, slotIndex, productId, amount, unitCostCents = 
   const accepted = Math.max(0, Math.min(amount, SHELF_SLOT_CAPACITY - slot.count));
   if (accepted > 0) {
     slot.productId = productId;
+    slot.assignedProductId = productId;
     slot.count += accepted;
     slot.batches ??= [];
     const last = slot.batches[slot.batches.length - 1];

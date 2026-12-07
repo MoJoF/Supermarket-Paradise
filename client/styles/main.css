@@ -217,6 +217,11 @@ body {
   cursor: pointer;
 }
 
+/* Четыре вкладки помещаются в одну строку. */
+#computer-screen .computer-tab {
+  font-size: 0.8em;
+}
+
 .computer-header {
   display: flex;
   justify-content: space-between;
@@ -226,7 +231,7 @@ body {
 }
 
 .computer-tab {
-  padding: 0.8em 1.2em;
+  padding: 0.8em 0.9em;
   border: 0;
   background: transparent;
   color: #9fb0c4;
@@ -284,9 +289,142 @@ body {
   outline: 3px solid #e8d44d;
 }
 
-#workday-reason {
+#workday-reason,
+.staff-message {
   min-height: 1.4em;
   color: #e8d44d;
+}
+
+.computer-body[hidden] {
+  display: none;
+}
+
+.computer-body[data-panel='staff'],
+.computer-body[data-panel='order'],
+.computer-body[data-panel='prices'] {
+  overflow-x: hidden;
+  overflow-y: auto;
+  gap: 0.5em;
+  padding: 1em;
+  font-size: 0.6em;
+}
+
+.staff-dim {
+  color: #9fb0c4;
+}
+
+.computer-body h3 {
+  margin: 0.4em 0 0;
+  font-size: 1em;
+  color: #e8d44d;
+}
+
+.panel-table {
+  border-collapse: collapse;
+}
+
+.panel-table th {
+  padding: 0 0.6em 0.3em 0;
+  color: #9fb0c4;
+  font-weight: normal;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.panel-table td {
+  white-space: nowrap;
+  padding: 0.35em 0.6em 0.35em 0;
+  vertical-align: middle;
+}
+
+.panel-table input {
+  width: 8em;
+}
+
+.panel-table input[type='number'],
+.panel-table input[data-action='retail'],
+.price-bulk input {
+  width: 4.5em;
+}
+
+.panel-table input[type='checkbox'] {
+  width: auto;
+}
+
+.order-qty {
+  white-space: nowrap;
+}
+
+.order-footer,
+.price-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6em;
+}
+
+.order-footer button,
+.price-bulk button,
+.price-bulk input {
+  padding: 0.4em 0.6em;
+  border: 3px solid #5b6b4f;
+  background: #e9f1d8;
+  color: #2f3b2f;
+  font: inherit;
+}
+
+.order-footer button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.order-footer button:focus-visible,
+.price-bulk button:focus-visible,
+.price-bulk input:focus-visible {
+  outline: 3px solid #e8d44d;
+}
+
+.price-blocked {
+  color: #ff8a80;
+}
+
+.panel-table button,
+.panel-table input,
+.panel-table select {
+  padding: 0.4em 0.6em;
+  border: 3px solid #5b6b4f;
+  background: #e9f1d8;
+  color: #2f3b2f;
+  font: inherit;
+}
+
+.panel-table button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.panel-table input:focus-visible,
+.panel-table button:focus-visible,
+.panel-table select:focus-visible,
+.computer-tab:focus-visible {
+  outline: 3px solid #e8d44d;
+}
+
+.efficiency-bar {
+  display: inline-block;
+  width: 6em;
+  height: 0.8em;
+  border: 2px solid #9fb0c4;
+}
+
+.efficiency-bar > span {
+  display: block;
+  height: 100%;
+  background: #7fd67f;
+}
+
+.staff-note {
+  color: #7fd67f;
 }
 
 #new-game-button {

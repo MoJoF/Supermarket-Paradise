@@ -10,6 +10,12 @@ const DOWN = ['KeyS', 'ArrowDown'];
 /** Клавиши, которые игра забирает у браузера (стрелки иначе прокручивают страницу). */
 const GAME_KEYS = new Set([...LEFT, ...RIGHT, ...UP, ...DOWN, 'KeyE', 'KeyQ', 'KeyR']);
 
+/** Поле ввода (имя сотрудника на компьютере): туда печатают, клавиши не управляют игрой. */
+function isTyping(target) {
+  const tag = target?.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(target?.isContentEditable);
+}
+
 export class KeyboardInput {
   /** @param {EventTarget} target */
   constructor(target) {
@@ -19,7 +25,7 @@ export class KeyboardInput {
     this.onActivity = null;
 
     target.addEventListener('keydown', (e) => {
-      if (!GAME_KEYS.has(e.code)) return;
+      if (!GAME_KEYS.has(e.code) || isTyping(e.target)) return;
       e.preventDefault?.();
       // Автоповтор при удержании не считается новым нажатием.
       if (!e.repeat && !this.pressed.has(e.code)) this.presses.add(e.code);

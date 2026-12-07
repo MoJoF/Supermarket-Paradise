@@ -33,11 +33,14 @@
   <div id="computer-screen" hidden>
     <div class="computer-header">
       <div class="computer-tabs" role="tablist">
-        <button type="button" class="computer-tab active" role="tab" aria-selected="true">Рабочий день</button>
+        <button type="button" class="computer-tab active" role="tab" aria-selected="true" data-tab="day">Рабочий день</button>
+        <button type="button" class="computer-tab" role="tab" aria-selected="false" data-tab="staff">Персонал</button>
+        <button type="button" class="computer-tab" role="tab" aria-selected="false" data-tab="order">Заказ</button>
+        <button type="button" class="computer-tab" role="tab" aria-selected="false" data-tab="prices">Цены</button>
       </div>
       <button id="computer-close" type="button" aria-label="Закрыть компьютер">X</button>
     </div>
-    <div class="computer-body">
+    <div class="computer-body" data-panel="day">
       <p id="computer-day"></p>
       <p id="computer-time"></p>
       <p id="computer-status"></p>
@@ -46,6 +49,9 @@
       <button id="workday-button" type="button"></button>
       <p id="workday-reason" role="status"></p>
     </div>
+    <div class="computer-body" data-panel="staff" hidden></div>
+    <div class="computer-body" data-panel="order" hidden></div>
+    <div class="computer-body" data-panel="prices" hidden></div>
   </div>
 
   <!-- Поражение: новая игра (загрузка сохранений — этап 13). -->

@@ -13,6 +13,27 @@ import { PRODUCTS } from '../data/products.js';
 /** Максимальная розничная цена — 200% закупочной включительно. */
 export const MAX_RETAIL_PERCENT = 200;
 
+/**
+ * Цена, которую ввёл игрок, в центах: «1.5», «1,50», «$2». Больше двух знаков после запятой,
+ * отрицательные и пустые — null.
+ */
+export function parseDollars(text) {
+  const match = /^\$?\s*(\d+)(?:[.,](\d{1,2}))?$/.exec(String(text ?? '').trim());
+  if (!match) return null;
+  return Number(match[1]) * 100 + Number((match[2] ?? '0').padEnd(2, '0'));
+}
+
+/** Процент, который ввёл игрок («195», «150,5»); неверный — null. */
+export function parsePercent(text) {
+  const match = /^(\d+)(?:[.,](\d+))?\s*%?$/.exec(String(text ?? '').trim());
+  return match ? Number(`${match[1]}.${match[2] ?? '0'}`) : null;
+}
+
+/** Розничная цена в процентах от закупочной, с округлением до целого. */
+export function markupPercent(retailCents, purchaseCents) {
+  return purchaseCents > 0 ? Math.round((retailCents * 100) / purchaseCents) : 0;
+}
+
 /** Новая закупочная цена после дня, в котором продано sold единиц. */
 export function nextPurchasePrice(priceCents, sold) {
   if (sold <= 0) return priceCents;

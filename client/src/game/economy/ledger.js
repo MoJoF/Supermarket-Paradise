@@ -11,6 +11,7 @@ export const LEDGER_CATEGORY = Object.freeze({
   purchases: 'Закупка товара',
   rent: 'Аренда',
   salaries: 'Зарплаты',
+  hiring: 'Найм',
   equipment: 'Оборудование',
 });
 
