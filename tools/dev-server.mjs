@@ -13,12 +13,13 @@ const PORT = Number(process.env.PORT) || 8080;
 // (просьба пользователя 2026-12-07). HOST=127.0.0.1 — только этот компьютер.
 const HOST = process.env.HOST || '0.0.0.0';
 
-/** IPv4-адреса компьютера в локальной сети. */
+/** IPv4-адреса компьютера в локальной сети с названием подключения (Wi-Fi, Ethernet…). */
 function lanAddresses() {
-  return Object.values(networkInterfaces())
-    .flat()
-    .filter((net) => net && net.family === 'IPv4' && !net.internal && !net.address.startsWith('169.254.'))
-    .map((net) => net.address);
+  return Object.entries(networkInterfaces()).flatMap(([name, nets]) =>
+    (nets ?? [])
+      .filter((net) => net.family === 'IPv4' && !net.internal && !net.address.startsWith('169.254.'))
+      .map((net) => ({ name, address: net.address })),
+  );
 }
 
 const MIME = {
@@ -62,9 +63,23 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Dev server: http://localhost:${PORT}`);
-  if (HOST !== '0.0.0.0') return;
-  for (const address of lanAddresses()) console.log(`  в локальной сети: http://${address}:${PORT}`);
-  // Браузеры разрешают геймпад, service worker (офлайн) и установку PWA только на localhost и https.
-  console.log('  по адресу сети геймпад и офлайн-режим не работают (нужен localhost или https)');
+  const line = '='.repeat(60);
+  console.log(line);
+  console.log(`  На этом компьютере:      http://localhost:${PORT}`);
+  if (HOST !== '0.0.0.0') {
+    console.log(`  Только этот компьютер (HOST=${HOST}).`);
+    console.log(line);
+    return;
+  }
+  const addresses = lanAddresses();
+  if (addresses.length === 0) {
+    console.log('  С другого устройства: нет подключения к локальной сети (Wi-Fi или кабель).');
+  } else {
+    console.log('  С другого устройства (телефон, планшет) в той же сети:');
+    for (const { name, address } of addresses) console.log(`    http://${address}:${PORT}    (${name}, IP ${address}, порт ${PORT})`);
+    console.log('  Адрес 0.0.0.0 не открывать — это «все подключения», а не адрес компьютера.');
+    // Браузеры разрешают геймпад, service worker (офлайн) и установку PWA только на localhost и https.
+    console.log('  По адресу сети не работают геймпад и офлайн-режим (нужен localhost или https).');
+  }
+  console.log(line);
 });

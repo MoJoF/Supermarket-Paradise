@@ -42,6 +42,7 @@
 - `client/src/rendering/` — `scene-renderer.js` (`renderScene`, `drawBuildOverlay`), `hud.js`, `interaction-renderer.js`, `ui-container.js`.
 - `client/src/ui/` — DOM поверх холста: `computer-screen.js` и панели `staff-panel`, `order-panel`, `price-panel`, `discount-panel`, `build-panel`, `warehouse-panel`, `finance-panel`, `development-panel`; статистика — `game/economy/statistics.js` (`game.stats`); `build-bar.js` — панель режима строительства. `menu-navigation.js` — выбор пунктов и свой выпадающий список (`openMenuPicker` / `closeMenuPicker`): B сначала закрывает список. Перенос текста в таблицах — класс `.cell-wrap`.
 - `client/src/main.js` — сборка, ввод, отладочные параметры.
+- `client/src/audio/lofi-music.js` — фоновая музыка lofi (Web Audio, без файлов); громкость из настроек «Музыка».
 - `client/src/settings/` — `settings-store.js` (настройки устройства, localStorage), `fps-monitor.js`. `ui/pause-menu.js`, `ui/settings-screen.js`, `ui/touch-layout-editor.js`, `ui/menu-navigation.js` — меню паузы (этап 12а). Уведомления и FPS рисуются в `main.js` на `#overlay-canvas`, не в `renderScene`.
 - `service-worker.js` — кэш **v36**. Новый модуль — в PRECACHE и поднять версию (тест `pwa` проверяет).
 

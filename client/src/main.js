@@ -31,6 +31,7 @@ import { uiPanelSize } from './rendering/ui-container.js';
 import { PauseMenu } from './ui/pause-menu.js';
 import { SettingsScreen } from './ui/settings-screen.js';
 import { TouchLayoutEditor, applyTouchLayout } from './ui/touch-layout-editor.js';
+import { LofiMusic } from './audio/lofi-music.js';
 
 installGlobalErrorHandlers(window);
 
@@ -89,9 +90,20 @@ const isTouchUi = () => window.matchMedia?.('(pointer: coarse)').matches || docu
 /** Игровой цикл: появляется в start(); нужен, чтобы применить ограничение FPS. */
 let loop = null;
 
+// Фоновая музыка lofi (пользователь 2026-12-07): громкость — «Настройки → Звук → Музыка».
+// Браузер разрешает звук только после действия игрока — нажатие клавиши, мыши или касание.
+// Safari на iPhone засчитывает касание только при отпускании пальца (touchend / click), не при touchstart.
+const music = new LofiMusic();
+music.setVolume(settings.sound.music.volume, settings.sound.music.on);
+const unlockMusic = () => music.unlock();
+for (const type of ['pointerdown', 'pointerup', 'keydown', 'touchstart', 'touchend', 'click']) {
+  window.addEventListener(type, unlockMusic, { capture: true, passive: true });
+}
+
 /** Применяет изменённый профиль и сохраняет его. */
 function applySettings(profile) {
   loop?.setFpsLimit(settings.graphics.fpsLimit);
+  music.setVolume(settings.sound.music.volume, settings.sound.music.on);
   if (gamepadInput.bindings !== settings.gamepad.bindings) {
     gamepadInput.bindings = settings.gamepad.bindings;
     input.holdPadActions();
@@ -210,8 +222,11 @@ for (const [param, sceneId] of [['expand', 'hall'], ['expandWarehouse', 'warehou
 }
 game.ledger.today.delete('expansion');
 game.balanceChanges = [];
-// ?debug=expose — игра доступна из консоли как window.game (проверки в браузере).
-if (debug.has('expose')) window.game = game;
+// ?debug=expose — игра и музыка доступны из консоли как window.game и window.music (проверки в браузере).
+if (debug.has('expose')) {
+  window.game = game;
+  window.music = music;
+}
 const computerScreen = new ComputerScreen(document.getElementById('computer-screen'), view.canvas);
 const buildBar = new BuildBar(document.getElementById('build-bar'), view.canvas);
 // ---------- Меню паузы и настройки (docs/09 §7, docs/10; этап 12а) ----------
@@ -357,6 +372,8 @@ async function start() {
   loop = new GameLoop({
     update: (dt) => {
       input.poll();
+      // Кнопка геймпада — тоже действие игрока: попробовать включить музыку (Chrome может не разрешить).
+      if (input.lastDevice === 'gamepad' && music.ctx?.state !== 'running') music.unlock();
       // Меню паузы (этап 12а): пока оно открыто, стрелки / крестовина / стик выбирают пункт,
       // E / A (×) — нажимает, Esc / Q / B (○) / кнопка паузы — назад, LB / RB (L1 / R1) — вкладки.
       if (pauseMenu.isOpen) {
@@ -471,6 +488,7 @@ async function start() {
   // Одиночная игра: при смене вкладки симуляция останавливается; после возвращения — меню паузы,
   // мир стоит до «Продолжить» (docs/10 §5; решение пользователя 2026-12-07, S12а-8).
   document.addEventListener('visibilitychange', () => {
+    music.setHidden(document.hidden);
     if (document.hidden) {
       loop.stop();
       return;
