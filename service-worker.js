@@ -1,0 +1,79 @@
+// Service Worker: после первого посещения игра запускается без интернета (docs/PERFORMANCE_BUDGET §2).
+//
+// Стратегия (предварительная, не утверждена): ресурсы кэшируются при установке,
+// дальше «сначала сеть, при ошибке — кэш». Так обновления кода доходят до игрока,
+// а без сети работает кэшированная версия. Версия кэша меняется при изменении списка файлов.
+// Локальные сохранения (IndexedDB) этот файл не затрагивает.
+
+const CACHE_NAME = 'supermarket-paradise-v2';
+
+const PRECACHE = [
+  './',
+  './index.html',
+  './manifest.json',
+  './client/styles/main.css',
+  './client/assets/fonts/PressStart2P-Regular.ttf',
+  './client/assets/icons/icon-192.png',
+  './client/assets/icons/icon-512.png',
+  './client/assets/icons/icon-maskable-512.png',
+  './client/src/main.js',
+  './client/src/core/config.js',
+  './client/src/core/error-reporter.js',
+  './client/src/core/game-loop.js',
+  './client/src/core/service-worker-register.js',
+  './client/src/game/game.js',
+  './client/src/game/player/player.js',
+  './client/src/game/world/camera.js',
+  './client/src/game/world/collision.js',
+  './client/src/game/world/scenes.js',
+  './client/src/game/world/tile-map.js',
+  './client/src/input/keyboard.js',
+  './client/src/input/touch-joystick.js',
+  './client/src/rendering/canvas-scale.js',
+  './client/src/rendering/canvas-view.js',
+  './client/src/rendering/pixel-shapes.js',
+  './client/src/rendering/scene-renderer.js',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  // Только свой origin. WebSocket и чужие запросы не трогаем.
+  if (url.origin !== self.location.origin) return;
+
+  event.respondWith(networkFirst(request));
+});
+
+async function networkFirst(request) {
+  const cache = await caches.open(CACHE_NAME);
+  try {
+    const response = await fetch(request);
+    if (response.ok) cache.put(request, response.clone());
+    return response;
+  } catch (error) {
+    const cached = await cache.match(request, { ignoreSearch: true });
+    if (cached) return cached;
+    // Навигация без сети и без точного совпадения: отдаём главную страницу.
+    if (request.mode === 'navigate') {
+      const index = await cache.match('./index.html');
+      if (index) return index;
+    }
+    throw error;
+  }
+}

@@ -1,0 +1,150 @@
+/* Пиксельный шрифт с кириллицей. Лицензия: client/assets/fonts/OFL.txt */
+@font-face {
+  font-family: 'Press Start 2P';
+  src: url('../assets/fonts/PressStart2P-Regular.ttf') format('truetype');
+  font-display: block;
+}
+
+:root {
+  --font-pixel: 'Press Start 2P', monospace;
+}
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  font-family: var(--font-pixel);
+  /* Отключаем сглаживание шрифта там, где браузер это позволяет. */
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#game-canvas {
+  display: block;
+  /* Pixel Art: запрещено сглаживание при масштабировании (ADR-005). */
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  touch-action: none;
+}
+
+/* ---------- Сенсорное управление ---------- */
+
+#touch-controls {
+  display: none;
+}
+
+/* Телефоны и планшеты; ?touch=1 включает показ на компьютере для проверки. */
+@media (pointer: coarse) {
+  #touch-controls {
+    display: block;
+  }
+}
+
+.force-touch #touch-controls {
+  display: block;
+}
+
+#joystick-base {
+  position: fixed;
+  left: calc(24px + env(safe-area-inset-left, 0px));
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  width: 128px;
+  height: 128px;
+  box-sizing: border-box;
+  border: 4px solid rgba(255, 255, 255, 0.55);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.25);
+  touch-action: none;
+}
+
+#joystick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.7);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* ---------- Просьба повернуть устройство ---------- */
+
+#rotate-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  box-sizing: border-box;
+  background: #1f2a3a;
+  color: #fff;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+#rotate-overlay .rotate-hint {
+  font-size: 8px;
+  color: #aab6c8;
+  margin: 0;
+}
+
+#rotate-overlay p {
+  margin: 0;
+}
+
+/* Пиксельный значок телефона из прямоугольников, поворачивается в альбомную ориентацию. */
+.rotate-icon {
+  width: 40px;
+  height: 72px;
+  box-sizing: border-box;
+  border: 4px solid #fff;
+  background: #2f3f56;
+  animation: rotate-hint 2s steps(4) infinite;
+}
+
+@keyframes rotate-hint {
+  0%, 40% { transform: rotate(0deg); }
+  60%, 100% { transform: rotate(-90deg); }
+}
+
+/* Только устройства с тачскрином: узкое окно компьютера просьбу не вызывает. */
+@media (orientation: portrait) and (pointer: coarse) {
+  #rotate-overlay {
+    display: flex;
+  }
+
+  #touch-controls {
+    display: none;
+  }
+}
+
+/* Для проверки на компьютере (?touch=1). */
+@media (orientation: portrait) {
+  .force-touch #rotate-overlay {
+    display: flex;
+  }
+
+  .force-touch #touch-controls {
+    display: none;
+  }
+}

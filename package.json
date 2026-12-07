@@ -1,0 +1,11 @@
+{
+  "name": "supermarket-paradise",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Supermarket Paradise — browser 2D top-down supermarket simulator",
+  "scripts": {
+    "start": "node tools/dev-server.mjs",
+    "test": "node --test \"tests/**/*.test.js\""
+  }
+}

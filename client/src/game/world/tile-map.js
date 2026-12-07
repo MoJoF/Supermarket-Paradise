@@ -1,0 +1,70 @@
+// Тайловая карта одной сцены. Чистые данные, без DOM и Canvas.
+// Позже должна использоваться и серверной симуляцией (единая симуляция, ADR-009).
+
+export const TILE = Object.freeze({
+  FLOOR: 0,
+  WALL: 1,
+  SIDEWALK: 2,
+  DOOR: 3,
+  ASPHALT: 4,
+  /** Разметка дороги: проходима, как и асфальт. */
+  ROAD_MARK: 5,
+});
+
+const LEGEND = Object.freeze({
+  '.': TILE.FLOOR,
+  '#': TILE.WALL,
+  '=': TILE.SIDEWALK,
+  D: TILE.DOOR,
+  '~': TILE.ASPHALT,
+  ':': TILE.ROAD_MARK,
+});
+
+export class TileMap {
+  /**
+   * @param {number} cols
+   * @param {number} rows
+   * @param {Uint8Array} kinds  cols*rows значений TILE
+   */
+  constructor(cols, rows, kinds) {
+    if (kinds.length !== cols * rows) {
+      throw new Error(`TileMap: expected ${cols * rows} tiles, got ${kinds.length}`);
+    }
+    this.cols = cols;
+    this.rows = rows;
+    this.kinds = kinds;
+  }
+
+  /** @param {string[]} lines  строки одинаковой длины, символы из LEGEND */
+  static fromRows(lines) {
+    const rows = lines.length;
+    const cols = lines[0].length;
+    const kinds = new Uint8Array(cols * rows);
+    lines.forEach((line, row) => {
+      if (line.length !== cols) {
+        throw new Error(`TileMap: row ${row} has length ${line.length}, expected ${cols}`);
+      }
+      for (let col = 0; col < cols; col += 1) {
+        const kind = LEGEND[line[col]];
+        if (kind === undefined) {
+          throw new Error(`TileMap: unknown symbol "${line[col]}" at ${col},${row}`);
+        }
+        kinds[row * cols + col] = kind;
+      }
+    });
+    return new TileMap(cols, rows, kinds);
+  }
+
+  inBounds(col, row) {
+    return col >= 0 && row >= 0 && col < this.cols && row < this.rows;
+  }
+
+  /** Вне карты считается стеной. */
+  kindAt(col, row) {
+    return this.inBounds(col, row) ? this.kinds[row * this.cols + col] : TILE.WALL;
+  }
+
+  isSolid(col, row) {
+    return this.kindAt(col, row) === TILE.WALL;
+  }
+}
