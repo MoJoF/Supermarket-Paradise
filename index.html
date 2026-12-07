@@ -85,12 +85,13 @@
       <button type="button" data-menu="continue">Продолжить</button>
       <button type="button" data-menu="settings">Настройки</button>
       <button type="button" data-menu="achievements">Достижения</button>
-      <button type="button" data-menu="exit" disabled>Выйти из супермаркета</button>
-      <p class="menu-note">Выход появится вместе с сохранениями</p>
+      <button type="button" data-menu="exit">Выйти из супермаркета</button>
     </div>
   </div>
   <!-- Настройки (docs/10): полностью заменяют меню паузы; содержимое строит settings-screen.js. -->
   <div id="settings-screen" hidden></div>
+  <!-- Главное меню (этап 13): при запуске и после «Выйти из супермаркета»; содержимое строит main-menu.js. -->
+  <div id="main-menu" hidden></div>
   <!-- Достижения (docs/12): заменяют меню паузы; содержимое строит achievements-screen.js. -->
   <div id="achievements-screen" hidden></div>
   <!-- Расстановка сенсорного управления (docs/10 §7): панель с размерами, кнопки перетаскиваются. -->

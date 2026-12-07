@@ -36,6 +36,13 @@ export function expandedMap(map, template, addRows = EXPANSION_ROWS) {
   return next;
 }
 
+/** Сцена становится на +2 ряда ниже (покупка расширения и загрузка сохранения, этап 13). */
+export function growScene(scene, sceneId) {
+  scene.map = expandedMap(scene.map, EXPANSION_TEMPLATES[sceneId]);
+  // Покупатели появляются на тротуаре у нижнего края сцены (пользователь 2026-12-07).
+  if (scene.customerRoutes) scene.customerRoutes.spawn = [scene.customerRoutes.spawn[0], scene.map.rows - 1];
+}
+
 /** Можно ли купить расширение. */
 export function expansionCheck(game, sceneId) {
   if (!EXPANDABLE_SCENES.includes(sceneId)) return { ok: false, reason: 'Это помещение не расширяется' };
@@ -51,9 +58,7 @@ export function buyExpansion(game, sceneId) {
   const check = expansionCheck(game, sceneId);
   if (!check.ok) return check;
   const scene = game.scenes.get(sceneId);
-  scene.map = expandedMap(scene.map, EXPANSION_TEMPLATES[sceneId]);
-  // Покупатели появляются на тротуаре у нижнего края сцены (пользователь 2026-12-07).
-  if (scene.customerRoutes) scene.customerRoutes.spawn = [scene.customerRoutes.spawn[0], scene.map.rows - 1];
+  growScene(scene, sceneId);
   game.applyMoney('expansion', -EXPANSION_COST_CENTS);
   game.expansions += 1;
   game.expansionsBy[sceneId] += 1;

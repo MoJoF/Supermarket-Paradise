@@ -163,6 +163,15 @@ tests/unit/
 
 ---
 
+## Этап 13 — Сохранения (РЕАЛИЗОВАН 2026-12-07)
+
+Решения: S13 в `02`, описание — docs/11 §16а.
+- `game/save/save-format.js`: serializeGame / validateSave / restoreGame (SaveError), SAVE_VERSION 1.
+- `game/save/save-store.js`: main + backup.1–3, checksum, migrate, readSave с откатом на копии, saveSummary, deleteSave.
+- `ui/main-menu.js`; `main.js`: replaceGame (Object.assign в общий game), saveNow, автосохранение, pagehide, devSession.
+- `building/expansion.js`: growScene (общая для покупки и загрузки).
+- Мультиплеерные части docs/11 (снимки комнат, повтор команд, восстановление Host) — этап 14.
+
 ## Этап 12д — Достижения (РЕАЛИЗОВАН 2026-12-07)
 
 Решения: S12д в `02`, список — docs/12 §11а.

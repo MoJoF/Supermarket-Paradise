@@ -600,6 +600,7 @@ body {
    по масштабу холста: 1em = 8 пикселей мира. */
 
 #pause-menu,
+#main-menu,
 #settings-screen,
 #achievements-screen {
   position: fixed;
@@ -614,6 +615,7 @@ body {
 }
 
 #pause-menu[hidden],
+#main-menu[hidden],
 #settings-screen[hidden],
 #achievements-screen[hidden],
 #touch-editor[hidden],
@@ -1042,4 +1044,20 @@ body {
   display: block;
   height: 100%;
   background: #7fd67f;
+}
+
+/* Главное меню (этап 13): закрывает мир целиком, поверх — как меню паузы. */
+#main-menu {
+  z-index: 66;
+  background: #0d1219;
+  pointer-events: auto;
+}
+
+.main-menu-panel {
+  max-width: 30em;
+}
+
+.main-menu-question {
+  margin: 0;
+  line-height: 1.6;
 }

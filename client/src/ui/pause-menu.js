@@ -2,7 +2,7 @@
 //
 //   Открытие: Esc, кнопка паузы геймпада (Menu / Options), экранная кнопка «||».
 //   Мир не останавливается; персонаж стоит (game.menuOpen). Нельзя открыть во время уборки (game.menuBlockReason).
-//   Пункты: «Продолжить», «Настройки», «Достижения», «Выйти из супермаркета» (неактивен до сохранений, этап 13).
+//   Пункты: «Продолжить», «Настройки», «Достижения», «Выйти из супермаркета» (сохранить и в главное меню, этап 13).
 //   «Список игроков» — этап 14. Достижения (docs/12), как и настройки, полностью заменяют меню.
 //   Настройки полностью заменяют меню; Esc / X / «назад» — к паузе (docs/09 §7).
 //   Смена вкладки браузера в одиночной игре (docs/10 §5, S12а-8): при возврате открывается это меню,
@@ -25,7 +25,8 @@ export class PauseMenu {
    * @param {(text: string) => void} parts.notify  сообщение, почему меню не открылось
    * @param {() => void} [parts.onClose]  меню закрыто
    */
-  constructor({ root, settings, touchEditor, achievements, game, notify, onClose = () => {} }) {
+  constructor({ root, settings, touchEditor, achievements, game, notify, onClose = () => {}, onExit = () => {} }) {
+    this.onExit = onExit;
     this.achievements = achievements;
     this.onClose = onClose;
     this.root = root;
@@ -45,6 +46,7 @@ export class PauseMenu {
       if (action === 'continue') this.close();
       if (action === 'settings') this.showSettings();
       if (action === 'achievements') this.showAchievements();
+      if (action === 'exit') this.onExit();
     });
     achievements.onBack = () => this.showPause();
     settings.onBack = () => this.showPause();

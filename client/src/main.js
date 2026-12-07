@@ -30,6 +30,8 @@ import { drawNotifications } from './rendering/hud.js';
 import { uiPanelSize } from './rendering/ui-container.js';
 import { PauseMenu } from './ui/pause-menu.js';
 import { AchievementsScreen } from './ui/achievements-screen.js';
+import { MainMenu } from './ui/main-menu.js';
+import { AUTOSAVE_INTERVAL_MS, deleteSave, readSave, saveSummary, writeSave } from './game/save/save-store.js';
 import { SettingsScreen } from './ui/settings-screen.js';
 import { TouchLayoutEditor, applyTouchLayout } from './ui/touch-layout-editor.js';
 import { LofiMusic } from './audio/lofi-music.js';
@@ -117,7 +119,15 @@ function applySettings(profile) {
 const pointer = new PointerInput(view.canvas, GAME_CONFIG);
 /** Камера последнего кадра: по ней мышь и касание находят полку на экране. */
 let lastCam = null;
+/**
+ * Игра. При загрузке сохранения и новом магазине объект не заменяется — в него переносится новое состояние
+ * (replaceGame): меню и панели держат ссылку на этот объект.
+ */
 const game = new Game();
+// Отладочные параметры (?debug, ?start, ?time, ?sprites…): без главного меню и без автосохранения —
+// проверки не затирают настоящий магазин (этап 13). ?pad= (подписи кнопок) и ?debug=expose (доступ из консоли)
+// мир не меняют — с ними игра обычная.
+const devSession = [...params.keys()].some((key) => key !== 'pad' && key !== 'debug') || [...debug].some((flag) => flag !== 'expose');
 
 // Dev-параметры для проверки:
 //   ?start=street|shop|warehouse — игрок на тротуаре, в зале или на складе;
@@ -254,11 +264,75 @@ const pauseMenu = new PauseMenu({
   notify: (text) => game.notifications.push(text, 'error'),
   // Нажатия, сделанные в меню (например, Y, пока мир стоял), не должны сработать в игре после закрытия.
   onClose: () => input.clearLatches(),
+  // «Выйти из супермаркета»: сохранить и в главное меню (этап 13, S13-4).
+  onExit: () => {
+    saveNow();
+    pauseMenu.close();
+    mainMenu.show('Магазин сохранён');
+  },
+});
+
+// ---------- Сохранения (этап 13, docs/11; решения пользователя 2026-12-07 — S13) ----------
+// Автосохранение: в конце дня (с резервной копией), раз в 30 с, при скрытии и закрытии вкладки.
+let lastSaveAt = performance.now();
+let savedDay = game.day.day;
+let savedDefeat = false;
+let saveErrorShown = false;
+
+/** Сохраняет магазин; ошибка — уведомление (один раз подряд) и запись в журнал ошибок. */
+function saveNow({ rotate = false } = {}) {
+  if (devSession) return;
+  lastSaveAt = performance.now();
+  const result = writeSave(storage, game, { rotate });
+  if (result.ok) {
+    saveErrorShown = false;
+    return;
+  }
+  reportError('save', new Error(`Не удалось сохранить: ${result.reason}`));
+  if (!saveErrorShown) game.notifications.push(`Не удалось сохранить: ${result.reason}`, 'error');
+  saveErrorShown = true;
+}
+
+/** Переносит состояние другой игры (загрузка, новый магазин) в общий объект game. */
+function replaceGame(next) {
+  Object.assign(game, next);
+  savedDay = game.day.day;
+  savedDefeat = Boolean(game.defeat);
+  lastCam = null;
+  input.clearLatches();
+}
+
+/** Новый магазин: прежнее сохранение удаляется (с подтверждением в главном меню). */
+function startNewShop() {
+  deleteSave(storage);
+  replaceGame(new Game());
+  saveNow();
+}
+
+const mainMenu = new MainMenu(document.getElementById('main-menu'), {
+  summary: () => saveSummary(storage),
+  onContinue: () => {
+    const result = readSave(storage);
+    if (!result.game) {
+      reportError('save', new Error(`Сохранение не загружается: ${result.problems.join('; ')}`));
+      return { ok: false, reason: 'Сохранение повреждено и не загружается. Можно начать новый магазин.' };
+    }
+    replaceGame(result.game);
+    if (result.source === 'backup') {
+      // Основное повреждено — загружена последняя целая резервная копия (docs/11 §15).
+      reportError('save', new Error(`Загружена резервная копия ${result.backupIndex}: ${result.problems.join('; ')}`));
+      game.notifications.push('Сохранение было повреждено — загружена резервная копия', 'warning');
+      saveNow();
+    }
+    return { ok: true };
+  },
+  onNew: startNewShop,
+  onDelete: () => deleteSave(storage),
 });
 /** Открывает паузу; старые нажатия не должны сработать в меню или после него. */
 /** Открыт компьютер, режим строительства, итоги дня, экран поражения или меню паузы. */
 function anyMenuOpen() {
-  return pauseMenu.isOpen || game.computerOpen || Boolean(game.build) || Boolean(game.defeat) || game.day.phase === 'summary';
+  return mainMenu.isOpen || pauseMenu.isOpen || game.computerOpen || Boolean(game.build) || Boolean(game.defeat) || game.day.phase === 'summary';
 }
 
 function openPause(options) {
@@ -283,6 +357,7 @@ const computerClose = document.getElementById('computer-close');
 function layoutOverlays() {
   const rect = view.canvas.getBoundingClientRect();
   pauseMenu.layout(rect);
+  mainMenu.layout(rect);
   Object.assign(overlayCanvas.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
   const k = rect.width / GAME_CONFIG.width;
   Object.assign(pauseButton.style, {
@@ -354,8 +429,12 @@ function drawPadDebug() {
 }
 
 const newGameButton = document.getElementById('new-game-button');
-// Новая игра после поражения: загрузка сохранений — этап 13.
-newGameButton.addEventListener('click', () => window.location.reload());
+// Новая игра после поражения: сохранение удаляется, начинается новый магазин (этап 13).
+newGameButton.addEventListener('click', () => {
+  newGameButton.blur();
+  if (devSession) window.location.reload();
+  else startNewShop();
+});
 const switchButtons = document.getElementById('switch-buttons');
 const startPoint = START_POINTS[params.get('start')];
 if (startPoint) game.player.placeAtTile(...startPoint);
@@ -376,6 +455,20 @@ async function start() {
       input.poll();
       // Кнопка геймпада — тоже действие игрока: попробовать включить музыку (Chrome может не разрешить).
       if (input.lastDevice === 'gamepad' && music.ctx?.state !== 'running') music.unlock();
+      // Главное меню: мир стоит; выбор пункта тем же нажатием не должен сработать в игре.
+      if (mainMenu.isOpen) {
+        const keyNav = input.consumeMenuNav();
+        const padNav = input.consumeNav();
+        mainMenu.handleInput({
+          nav: keyNav.x !== 0 || keyNav.y !== 0 ? keyNav : padNav,
+          select: input.consumeMenuSelect(),
+          back: input.consumePause() || input.consumeMenuBack(),
+        });
+        input.consumeMenuTab();
+        input.consumePadPresses();
+        if (!mainMenu.isOpen) input.clearLatches();
+        return;
+      }
       // Меню паузы (этап 12а): пока оно открыто, стрелки / крестовина / стик выбирают пункт,
       // E / A (×) — нажимает, Esc / Q / B (○) / кнопка паузы — назад, LB / RB (L1 / R1) — вкладки.
       if (pauseMenu.isOpen) {
@@ -446,6 +539,16 @@ async function start() {
         redoPressed: input.consumeRedo() || buildBar.consume('redo'),
         buildTile,
       });
+      // Автосохранение: новый день — с резервной копией; поражение — сразу; иначе раз в 30 с.
+      if (game.day.day !== savedDay) {
+        savedDay = game.day.day;
+        saveNow({ rotate: true });
+      } else if (Boolean(game.defeat) !== savedDefeat) {
+        savedDefeat = Boolean(game.defeat);
+        saveNow();
+      } else if (performance.now() - lastSaveAt >= AUTOSAVE_INTERVAL_MS) {
+        saveNow();
+      }
     },
     render: (alpha) => {
       input.poll(); // кадры чаще шагов симуляции: короткие нажатия не теряются
@@ -464,7 +567,7 @@ async function start() {
         takeButton.hidden = !(game.interaction.hintTarget?.actions?.take || game.transfer);
         computerScreen.update(game);
         buildBar.update(game, input.getLabels());
-        newGameButton.hidden = !game.defeat;
+        newGameButton.hidden = !game.defeat || mainMenu.isOpen;
         lastCam = renderScene(view.ctx, game, alpha, assets, {
           interactLabel: input.getInteractLabel(),
           dropLabel: input.getDropLabel(),
@@ -486,12 +589,19 @@ async function start() {
     schedule: (cb) => requestAnimationFrame(cb),
     cancel: (handle) => cancelAnimationFrame(handle),
   });
+  // Главное меню при запуске (этап 13): «Продолжить» / «Новый магазин» / «Удалить магазин».
+  if (!devSession) mainMenu.show();
   loop.start();
+  // Закрытие или перезагрузка вкладки — сохранить (S13-2).
+  window.addEventListener('pagehide', () => {
+    if (!mainMenu.isOpen) saveNow();
+  });
   // Одиночная игра: при смене вкладки симуляция останавливается; после возвращения — меню паузы,
   // мир стоит до «Продолжить» (docs/10 §5; решение пользователя 2026-12-07, S12а-8).
   document.addEventListener('visibilitychange', () => {
     music.setHidden(document.hidden);
     if (document.hidden) {
+      if (!mainMenu.isOpen) saveNow();
       loop.stop();
       return;
     }
