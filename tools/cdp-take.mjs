@@ -3,10 +3,10 @@
 // Нужен запущенный dev-сервер (npm start). Это отладочный инструмент, в игру не входит.
 
 // Воспроизведение: headless Edge, нажатие клавиш через CDP, скриншоты.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 const [, , url, outDir, ...steps] = process.argv;
 const edge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
@@ -43,4 +43,12 @@ for (const step of steps) {
   else if (op === 'lclickjs') { const r = await send('Runtime.evaluate', { expression: `(()=>{const b=document.querySelector(${JSON.stringify(step.slice(9))}).getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2]})()`, returnByValue: true }); const [x, y] = r.result.result.value; for (const type of ['mousePressed', 'mouseReleased']) { await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 }); await sleep(120); } }
   else if (op === 'up') await key('keyUp', `Key${arg}`, arg.toLowerCase());
 }
-ws.close(); proc.kill();
+ws.close();
+// Закрыть Edge целиком (с дочерними процессами): иначе следующий запуск подключается к старому браузеру
+// с его настройками и localStorage, а процессы копятся.
+// Запуск Edge проходит через промежуточный процесс, дерево обрывается — закрываем по временному профилю.
+if (process.platform === 'win32') {
+  const name = basename(profile);
+  spawnSync('powershell', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -match '${name}' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`], { stdio: 'ignore' });
+}
+else proc.kill();

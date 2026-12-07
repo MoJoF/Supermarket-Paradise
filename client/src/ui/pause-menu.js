@@ -2,8 +2,8 @@
 //
 //   Открытие: Esc, кнопка паузы геймпада (Menu / Options), экранная кнопка «||».
 //   Мир не останавливается; персонаж стоит (game.menuOpen). Нельзя открыть во время уборки (game.menuBlockReason).
-//   Пункты: «Продолжить», «Настройки», «Выйти из супермаркета» (неактивен до сохранений, этап 13).
-//   «Список игроков» — этап 14, «Достижения» — после утверждения списка.
+//   Пункты: «Продолжить», «Настройки», «Достижения», «Выйти из супермаркета» (неактивен до сохранений, этап 13).
+//   «Список игроков» — этап 14. Достижения (docs/12), как и настройки, полностью заменяют меню.
 //   Настройки полностью заменяют меню; Esc / X / «назад» — к паузе (docs/09 §7).
 //   Смена вкладки браузера в одиночной игре (docs/10 §5, S12а-8): при возврате открывается это меню,
 //   и мир стоит (frozen), пока игрок не нажмёт «Продолжить».
@@ -20,11 +20,13 @@ export class PauseMenu {
    * @param {HTMLElement} parts.root  #pause-menu
    * @param {import('./settings-screen.js').SettingsScreen} parts.settings
    * @param {import('./touch-layout-editor.js').TouchLayoutEditor} parts.touchEditor
+   * @param {import('./achievements-screen.js').AchievementsScreen} parts.achievements
    * @param {import('../game/game.js').Game} parts.game
    * @param {(text: string) => void} parts.notify  сообщение, почему меню не открылось
    * @param {() => void} [parts.onClose]  меню закрыто
    */
-  constructor({ root, settings, touchEditor, game, notify, onClose = () => {} }) {
+  constructor({ root, settings, touchEditor, achievements, game, notify, onClose = () => {} }) {
+    this.achievements = achievements;
     this.onClose = onClose;
     this.root = root;
     this.panel = root.querySelector('.menu-panel');
@@ -32,7 +34,7 @@ export class PauseMenu {
     this.touchEditor = touchEditor;
     this.game = game;
     this.notify = notify;
-    /** 'closed' | 'pause' | 'settings' | 'touch' */
+    /** 'closed' | 'pause' | 'settings' | 'touch' | 'achievements' */
     this.state = 'closed';
     /** Мир стоит (возврат на вкладку), пока не нажали «Продолжить». */
     this.frozen = false;
@@ -42,7 +44,9 @@ export class PauseMenu {
       const action = event.target.closest('[data-menu]')?.dataset.menu;
       if (action === 'continue') this.close();
       if (action === 'settings') this.showSettings();
+      if (action === 'achievements') this.showAchievements();
     });
+    achievements.onBack = () => this.showPause();
     settings.onBack = () => this.showPause();
     settings.onEditTouch = () => this.#showTouchEditor();
     touchEditor.onDone = () => this.showSettings();
@@ -71,6 +75,7 @@ export class PauseMenu {
     closeMenuPicker();
     this.touchEditor.stop();
     this.settings.hide();
+    this.achievements.hide();
     this.state = 'closed';
     this.frozen = false;
     this.game.closeMenu();
@@ -95,6 +100,7 @@ export class PauseMenu {
     clearTimeout(this.closeTimer);
     this.touchEditor.stop();
     this.settings.hide();
+    this.achievements.hide();
     this.state = 'pause';
     this.root.hidden = false;
     this.panel.classList.remove('menu-closing');
@@ -114,6 +120,12 @@ export class PauseMenu {
     this.settings.show();
   }
 
+  showAchievements() {
+    this.state = 'achievements';
+    this.root.hidden = true;
+    this.achievements.show();
+  }
+
   #showTouchEditor() {
     this.state = 'touch';
     this.settings.hide();
@@ -124,6 +136,7 @@ export class PauseMenu {
   back() {
     if (this.state === 'touch') this.showSettings();
     else if (this.state === 'settings') this.settings.back();
+    else if (this.state === 'achievements') this.achievements.back();
     else if (this.state === 'pause') this.close();
   }
 
@@ -153,14 +166,20 @@ export class PauseMenu {
       this.settings.switchTab(tab);
       return;
     }
-    const root = this.state === 'settings' ? this.settings.root : this.root;
+    if (tab !== 0 && this.state === 'achievements') {
+      this.achievements.switchTab(tab);
+      return;
+    }
+    const root = { settings: this.settings.root, achievements: this.achievements.root }[this.state] ?? this.root;
     handleMenuInput(root, { nav, select });
   }
 
   /** Каждый кадр: меню повторяет положение и масштаб холста. */
   layout(canvasRect) {
     const fontSize = `${Math.max(6, (canvasRect.height / 360) * 8)}px`;
-    for (const el of [this.root, this.settings.root]) {
+    // Раздел «Достижения» обновляется, пока открыт: новые карточки и прогресс видны сразу.
+    this.achievements.update();
+    for (const el of [this.root, this.settings.root, this.achievements.root]) {
       Object.assign(el.style, {
         left: `${canvasRect.left}px`,
         top: `${canvasRect.top}px`,

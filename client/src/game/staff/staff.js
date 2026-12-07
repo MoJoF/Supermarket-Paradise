@@ -187,6 +187,7 @@ export class StaffSystem {
     const [col, row] = this.#waitTile(this.members.length);
     placeAt(member, col, row);
     this.members.push(member);
+    if (game.stats) game.stats.staffHired += 1;
     return { ok: true, member };
   }
 
@@ -383,7 +384,8 @@ export class StaffSystem {
       return;
     }
     if (!this.#tickAction(dt, m)) return;
-    removeDirt(scene, spot.id);
+    // Уборка сотрудником засчитывается в достижение «Чистота» (docs/12: действия NPC учитываются).
+    if (removeDirt(scene, spot.id) && game.stats) game.stats.dirtCleaned += 1;
     this.#completed(m); // убрал одно загрязнение (docs/06 §5)
     this.#release(m);
   }

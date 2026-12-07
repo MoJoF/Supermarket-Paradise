@@ -600,7 +600,8 @@ body {
    по масштабу холста: 1em = 8 пикселей мира. */
 
 #pause-menu,
-#settings-screen {
+#settings-screen,
+#achievements-screen {
   position: fixed;
   z-index: 65;
   display: flex;
@@ -614,6 +615,7 @@ body {
 
 #pause-menu[hidden],
 #settings-screen[hidden],
+#achievements-screen[hidden],
 #touch-editor[hidden],
 #pause-button[hidden] {
   display: none;
@@ -981,4 +983,63 @@ body {
 .efficiency-bar.level-bar {
   width: 12em;
   vertical-align: middle;
+}
+
+/* Достижения (docs/12 §5): карточка — иконка, название, описание, шкала; полученные — цветная рамка. */
+.ach-percent {
+  margin: 0;
+  color: #f5d76e;
+}
+
+.ach-card {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  padding: 0.6em 0.8em;
+  border: 0.25em solid #3b464d;
+  background: #2b3a4f;
+  color: #9fb0c4;
+  text-align: left;
+}
+
+.ach-card.earned {
+  border-color: #f5d76e;
+  color: #e9f1d8;
+}
+
+.ach-icon {
+  flex: none;
+  width: 2.4em;
+  height: 2.4em;
+}
+
+.ach-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+  flex: 1;
+}
+
+.ach-name {
+  color: inherit;
+}
+
+.ach-card.earned .ach-name {
+  color: #f5d76e;
+}
+
+.ach-desc {
+  font-size: 0.8em;
+}
+
+.ach-bar {
+  display: block;
+  height: 0.5em;
+  border: 0.15em solid #5b6b70;
+}
+
+.ach-bar > span {
+  display: block;
+  height: 100%;
+  background: #7fd67f;
 }

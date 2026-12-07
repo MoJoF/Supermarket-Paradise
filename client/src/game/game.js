@@ -29,6 +29,7 @@ import { Market } from './economy/pricing.js';
 import { DiscountBook, discountLimit, uniqueShelfProducts } from './economy/discounts.js';
 import { Progression } from './economy/progression.js';
 import { ShopStats } from './economy/statistics.js';
+import { AchievementBook } from './achievements/achievements.js';
 import { CustomerSystem, checkoutSpot } from './customers/customers.js';
 import { Notifications } from './notifications.js';
 import { StaffSystem } from './staff/staff.js';
@@ -80,6 +81,8 @@ export const RENT_PER_EXPANSION_CENTS = 40 * 100;
  * у двери в кабинет, клетка (1, 7) — подтверждено пользователем 2026-12-07.
  */
 export const DAY_START_POINT = Object.freeze({ sceneId: SCENE_ID.HALL, col: 1, row: 7 });
+/** Как часто проверять условия достижений, с. */
+const ACHIEVEMENT_CHECK_SECONDS = 0.5;
 
 /** Стеллажи, с которыми игрок перекладывает товар. */
 const SHELF_TYPES = new Set(['shelf-small', 'wall-shelf']);
@@ -116,6 +119,9 @@ export class Game {
     this.progression = new Progression();
     /** Итоги прошлых дней и показатели за всё время (вкладка «Финансы и статистика», этап 12г). */
     this.stats = new ShopStats();
+    /** Достижения магазина (docs/12). */
+    this.achievements = new AchievementBook();
+    this.achievementTimer = 0;
     /** Репутация магазина (docs/01: старт 100): штрафы раз в игровой час, восстановление в конце дня (этап 10в). */
     this.rep = new Reputation();
     this.day = new DayCycle();
@@ -204,6 +210,8 @@ export class Game {
     this.ledger.record(category, cents);
     this.balanceChanges.push({ cents, remaining: BALANCE_CHANGE_SECONDS });
     if (category === 'sales') this.progression.update(this.ledger.grossRevenueCents);
+    // Награда за пустую коробку в мусорке — одна коробка (игрок или продавец).
+    if (category === 'boxes' && cents > 0) this.stats.boxesTrashed += 1;
   }
 
   // ---------- Рабочий день (компьютер, вкладка «Рабочий день»; пользователь 2026-12-07) ----------
@@ -248,7 +256,9 @@ export class Game {
 
   /** @returns {{ ok: boolean, reason?: string }} */
   applyDiscount(productId, percent) {
-    return this.discounts.apply(productId, percent, uniqueShelfProducts(this.hall));
+    const result = this.discounts.apply(productId, percent, uniqueShelfProducts(this.hall));
+    if (result.ok) this.stats.discountsApplied += 1;
+    return result;
   }
 
   /** Досрочная отмена: снова назначить скидку этому товару сегодня нельзя. */
@@ -319,6 +329,7 @@ export class Game {
     this.day.phase = 'summary';
     this.computerOpen = false;
     this.stats.closeDay({ day: this.day.day, stats: this.ledger.dayStats(), reputation: this.reputation });
+    this.#checkAchievements(0, true);
     this.daySummary = {
       day: this.day.day,
       stats: this.ledger.dayStats(),
@@ -392,6 +403,7 @@ export class Game {
     }
     this.day.update(dt);
     this.#tickDisplay(dt);
+    this.#checkAchievements(dt);
     // Раз в игровой час — штраф за самую сильную проблему (пользователь 2026-12-07).
     const penalty = this.rep.update(dt, this);
     if (penalty && penalty.amount !== 0) {
@@ -500,6 +512,19 @@ export class Game {
     this.player.direction = 'down';
     this.cashier = { checkoutId: checkout.id };
     event.checkout = checkout.id;
+  }
+
+  /**
+   * Достижения проверяются дважды в секунду: новые карточки — уведомлением, каждая отдельно (docs/12 §4).
+   * Конец дня проверяется сразу (endWorkDay): итоги дня останавливают время не всегда.
+   */
+  #checkAchievements(dt, force = false) {
+    this.achievementTimer -= dt;
+    if (!force && this.achievementTimer > 0) return;
+    this.achievementTimer = ACHIEVEMENT_CHECK_SECONDS;
+    const wasComplete = this.achievements.complete;
+    for (const card of this.achievements.check(this)) this.notifications.push(`Достижение: ${card.name}`, 'success');
+    if (!wasComplete && this.achievements.complete) this.notifications.push('Все достижения получены!', 'success');
   }
 
   /** Всплывающие надписи у баланса и над слотами гаснут со временем. */
@@ -654,7 +679,10 @@ export class Game {
     if (event.targetId.startsWith('dirt:')) {
       // Удержание закончилось: пятно убрано.
       const id = event.targetId.slice('dirt:'.length);
-      if (this.carrying?.kind === 'mop' && removeDirt(scene, id)) events.push({ type: 'clean', targetId: id });
+      if (this.carrying?.kind === 'mop' && removeDirt(scene, id)) {
+        this.stats.dirtCleaned += 1;
+        events.push({ type: 'clean', targetId: id });
+      }
       return;
     }
     if (event.targetId.startsWith('thief:')) {

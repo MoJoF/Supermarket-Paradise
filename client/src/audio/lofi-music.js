@@ -160,7 +160,8 @@ export class LofiMusic {
     this.tone.frequency.value = 2600;
     this.tone.Q.value = 0.3;
     this.tone.connect(this.master);
-    this.master.connect(ctx.destination);
+    /** Подключена ли музыка к динамикам: выключенная — отключена полностью (см. #updateRunning). */
+    this.connected = false;
     // «Плавание» плёнки: медленное колебание высоты всех нот.
     this.wobble = ctx.createOscillator();
     this.wobble.frequency.value = 0.35;
@@ -175,13 +176,28 @@ export class LofiMusic {
 
   #applyGain() {
     if (!this.master) return;
+    const now = this.ctx.currentTime;
     const target = this.enabled ? this.volume * MUSIC_LEVEL : 0;
-    this.master.gain.setTargetAtTime(target, this.ctx.currentTime, 0.2);
+    this.master.gain.cancelScheduledValues(now);
+    // Выключение — сразу тишина; изменение громкости — плавно, без щелчка.
+    if (target === 0) this.master.gain.setValueAtTime(0, now);
+    else this.master.gain.setTargetAtTime(target, now, 0.1);
+  }
+
+  /** Подключить музыку к динамикам или отключить полностью. */
+  #connect(on) {
+    if (on === this.connected) return;
+    if (on) this.master.connect(this.ctx.destination);
+    else this.master.disconnect();
+    this.connected = on;
   }
 
   #updateRunning() {
     if (!this.ctx) return;
     const play = this.enabled && this.volume > 0 && !this.hidden;
+    // Выключенная музыка отключается от динамиков: приостановки звука мало — Safari на iPhone после
+    // звонка или уведомления может сам возобновить звук (пользователь 2026-12-07: «выключение не отключает»).
+    this.#connect(play);
     if (play) {
       // suspended — ещё не разрешён или остановлен нами; interrupted — Safari прервал (звонок, другое приложение).
       if (this.ctx.state !== 'running') this.ctx.resume().catch((error) => console.warn('Музыка: звук не включён', error));

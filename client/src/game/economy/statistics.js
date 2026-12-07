@@ -14,6 +14,11 @@ export class ShopStats {
     this.servedToday = 0;
     /** Задержано воров (игроком и охранниками). */
     this.thievesCaught = 0;
+    // Счётчики для достижений (docs/12; список — пользователь 2026-12-07). Действия сотрудников засчитываются.
+    this.staffHired = 0;
+    this.dirtCleaned = 0;
+    this.boxesTrashed = 0;
+    this.discountsApplied = 0;
   }
 
   customerServed() {
@@ -48,6 +53,16 @@ export class ShopStats {
   /** Последние дни, новые сверху. */
   recentDays(count = RECENT_DAYS) {
     return this.history.slice(-count).reverse();
+  }
+
+  /** Лучшая прибыль за один закрытый день, в центах (0, если дней не было). */
+  get bestDayProfitCents() {
+    return this.history.reduce((best, d) => Math.max(best, d.profitCents), 0);
+  }
+
+  /** Лучшая репутация на конец закрытого дня. */
+  get bestDayReputation() {
+    return this.history.reduce((best, d) => Math.max(best, d.reputation), 0);
   }
 
   /** Закрытых рабочих дней. */

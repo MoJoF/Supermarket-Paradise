@@ -29,6 +29,7 @@ import { FpsMonitor } from './settings/fps-monitor.js';
 import { drawNotifications } from './rendering/hud.js';
 import { uiPanelSize } from './rendering/ui-container.js';
 import { PauseMenu } from './ui/pause-menu.js';
+import { AchievementsScreen } from './ui/achievements-screen.js';
 import { SettingsScreen } from './ui/settings-screen.js';
 import { TouchLayoutEditor, applyTouchLayout } from './ui/touch-layout-editor.js';
 import { LofiMusic } from './audio/lofi-music.js';
@@ -248,6 +249,7 @@ const pauseMenu = new PauseMenu({
   root: document.getElementById('pause-menu'),
   settings: settingsScreen,
   touchEditor,
+  achievements: new AchievementsScreen(document.getElementById('achievements-screen'), { game }),
   game,
   notify: (text) => game.notifications.push(text, 'error'),
   // Нажатия, сделанные в меню (например, Y, пока мир стоял), не должны сработать в игре после закрытия.
