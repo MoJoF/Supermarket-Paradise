@@ -9,6 +9,7 @@ import { computeCamera } from '../game/world/camera.js';
 import { walkFrame } from '../game/player/walk-animation.js';
 import { drawPixelText } from './pixel-shapes.js';
 import { ATLAS_SPRITES, WALL_COLOR } from './sprite-catalog.js';
+import { drawInteraction } from './interaction-renderer.js';
 import { atlasSpriteSize, drawAtlasSprite, drawCharacter, drawSheetRect } from './sprite-draw.js';
 
 const DOOR_COLOR = '#8a5a2b';
@@ -23,7 +24,8 @@ const SCENE_LABELS = { hall: 'ТОРГОВЫЙ ЗАЛ', office: 'КАБИНЕТ'
 /** Тень под персонажем: нижний край тени чуть ниже линии ног. */
 const SHADOW_OFFSET_Y = 10;
 
-export function renderScene(ctx, game, alpha, assets) {
+/** @param {{ interactLabel?: string }} [ui] */
+export function renderScene(ctx, game, alpha, assets, ui = {}) {
   const { width, height, tileSize: ts } = GAME_CONFIG;
   const scene = game.currentScene;
   const { map } = scene;
@@ -47,6 +49,15 @@ export function renderScene(ctx, game, alpha, assets) {
   });
   drawables.sort((a, b) => a.sortY - b.sortY);
   for (const item of drawables) item.draw(ctx, assets, cam);
+
+  drawInteraction(
+    ctx,
+    game.interaction,
+    { footX: Math.round(px) - cam.x, footY: Math.round(py) - cam.y },
+    cam,
+    ui.interactLabel ?? 'E',
+    drawPixelText,
+  );
 
   drawPixelText(ctx, SCENE_LABELS[scene.id], 6, 6);
 }

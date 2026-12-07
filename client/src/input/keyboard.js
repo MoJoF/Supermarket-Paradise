@@ -1,20 +1,37 @@
 // Клавиатура. Использует event.code (физическая клавиша), поэтому
 // русская раскладка ЦФЫВ работает так же, как WASD (docs/01 §6).
-// ВРЕМЕННО: на этапе 3 заменится полноценной системой ввода.
+// Раскладка фиксированная, не переназначается (docs/10 §7).
 
 const LEFT = ['KeyA', 'ArrowLeft'];
 const RIGHT = ['KeyD', 'ArrowRight'];
 const UP = ['KeyW', 'ArrowUp'];
 const DOWN = ['KeyS', 'ArrowDown'];
 
+/** Клавиши, которые игра забирает у браузера (стрелки иначе прокручивают страницу). */
+const GAME_KEYS = new Set([...LEFT, ...RIGHT, ...UP, ...DOWN, 'KeyE', 'KeyQ']);
+
 export class KeyboardInput {
   /** @param {EventTarget} target */
   constructor(target) {
     this.pressed = new Set();
-    target.addEventListener('keydown', (e) => this.pressed.add(e.code));
+    this.presses = new Set(); // нажатия с прошлого consumePress
+    /** Вызывается при любом нажатии игровой клавиши (определение последнего устройства). */
+    this.onActivity = null;
+
+    target.addEventListener('keydown', (e) => {
+      if (!GAME_KEYS.has(e.code)) return;
+      e.preventDefault?.();
+      // Автоповтор при удержании не считается новым нажатием.
+      if (!e.repeat && !this.pressed.has(e.code)) this.presses.add(e.code);
+      this.pressed.add(e.code);
+      this.onActivity?.();
+    });
     target.addEventListener('keyup', (e) => this.pressed.delete(e.code));
     // Потеря фокуса не должна оставлять движение зажатым (TESTING_PLAN §5.1).
-    target.addEventListener('blur', () => this.pressed.clear());
+    target.addEventListener('blur', () => {
+      this.pressed.clear();
+      this.presses.clear();
+    });
   }
 
   #any(codes) {
@@ -27,5 +44,10 @@ export class KeyboardInput {
       x: (this.#any(RIGHT) ? 1 : 0) - (this.#any(LEFT) ? 1 : 0),
       y: (this.#any(DOWN) ? 1 : 0) - (this.#any(UP) ? 1 : 0),
     };
+  }
+
+  /** true, если клавишу нажали после прошлого вызова; сбрасывает признак. */
+  consumePress(code) {
+    return this.presses.delete(code);
   }
 }

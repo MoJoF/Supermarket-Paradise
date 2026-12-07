@@ -1,6 +1,6 @@
 // Виртуальный джойстик (слева, docs/01 §6). Чувствительность фиксированная.
 // Положение и размер настраиваются позже (этап 12, настройки).
-// Кнопка взаимодействия и управление Q на мобильных устройствах пока не определены.
+// Кнопка взаимодействия (справа): TouchInteractButton ниже. Управление Q на мобильных не определено.
 
 /** Радиус мёртвой зоны как доля радиуса. ВРЕМЕННО, в docs не задан. */
 export const JOYSTICK_DEAD_ZONE = 0.25;
@@ -31,6 +31,8 @@ export class TouchJoystick {
     this.knob = knob;
     this.pointerId = null;
     this.vector = { x: 0, y: 0 };
+    /** Вызывается при касании (определение последнего устройства). */
+    this.onActivity = null;
 
     base.addEventListener('pointerdown', (e) => this.#start(e));
     base.addEventListener('pointermove', (e) => this.#move(e));
@@ -47,6 +49,7 @@ export class TouchJoystick {
     if (this.pointerId !== null) return; // только один палец управляет джойстиком
     this.pointerId = e.pointerId;
     this.base.setPointerCapture(e.pointerId);
+    this.onActivity?.();
     this.#update(e);
     e.preventDefault();
   }
@@ -75,5 +78,92 @@ export class TouchJoystick {
     const kx = (dx / length) * clamped;
     const ky = (dy / length) * clamped;
     this.knob.style.transform = `translate(calc(-50% + ${kx}px), calc(-50% + ${ky}px))`;
+  }
+}
+
+/** Кнопка взаимодействия справа (docs/01 §6, ADR-037). Каждое касание — одно нажатие. */
+export class TouchInteractButton {
+  /** @param {HTMLElement} element */
+  constructor(element) {
+    this.element = element;
+    this.latched = false;
+    this.held = false;
+    this.onActivity = null;
+    element.addEventListener('pointerdown', (e) => {
+      this.latched = true;
+      this.held = true;
+      element.setPointerCapture?.(e.pointerId);
+      element.classList.add('pressed');
+      this.onActivity?.();
+      e.preventDefault();
+    });
+    const release = () => {
+      this.held = false;
+      element.classList.remove('pressed');
+    };
+    element.addEventListener('pointerup', release);
+    element.addEventListener('pointercancel', release);
+    element.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  consumePress() {
+    const was = this.latched;
+    this.latched = false;
+    return was;
+  }
+}
+
+/** Стрелки переключения цели (docs/08 §5): «назад» и «вперёд». Показываются, когда целей больше одной. */
+export class TouchSwitchButtons {
+  /** @param {HTMLElement} prev  @param {HTMLElement} next */
+  constructor(prev, next) {
+    this.latched = 0;
+    this.onActivity = null;
+    for (const [element, dir] of [[prev, -1], [next, 1]]) {
+      element.addEventListener('pointerdown', (e) => {
+        this.latched = dir;
+        this.onActivity?.();
+        e.preventDefault();
+      });
+      element.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+  }
+
+  consumeSwitch() {
+    const dir = this.latched;
+    this.latched = 0;
+    return dir;
+  }
+}
+
+/** Объединяет джойстик и кнопку в один источник ввода для InputManager. */
+export class TouchControls {
+  /** @param {TouchJoystick} joystick  @param {TouchInteractButton} interactButton  @param {TouchSwitchButtons} switchButtons */
+  constructor(joystick, interactButton, switchButtons) {
+    this.joystick = joystick;
+    this.interactButton = interactButton;
+    this.switchButtons = switchButtons;
+  }
+
+  set onActivity(fn) {
+    this.joystick.onActivity = fn;
+    this.interactButton.onActivity = fn;
+    this.switchButtons.onActivity = fn;
+  }
+
+  isInteractHeld() {
+    return this.interactButton.held;
+  }
+
+  consumeSwitch() {
+    return this.switchButtons.consumeSwitch();
+  }
+
+  getMoveVector() {
+    return this.joystick.getMoveVector();
+  }
+
+  consumeInteract() {
+    return this.interactButton.consumePress();
   }
 }

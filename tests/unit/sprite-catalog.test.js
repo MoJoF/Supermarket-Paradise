@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PRODUCTS, getProduct } from '../../client/src/game/data/products.js';
 import {
   ATLAS_SPRITES,
   CHARACTER_SHEETS,
@@ -32,13 +33,13 @@ test('спрайты атласа и товары лежат внутри кар
     assert.ok(r[0] >= 0 && r[1] >= 0 && r[0] + r[2] <= w && r[1] + r[3] <= h, id);
     assert.ok(r[2] > 0 && r[3] > 0, id);
   }
-  for (const r of GOODS_SPRITES) assert.ok(r[0] + r[2] <= w && r[1] + r[3] <= h);
+  for (const r of Object.values(GOODS_SPRITES)) assert.ok(r[0] + r[2] <= w && r[1] + r[3] <= h);
 });
 
 test('спрайты атласа и товары не пересекаются между собой', () => {
   const all = [
     ...Object.entries(ATLAS_SPRITES),
-    ...GOODS_SPRITES.map((r, i) => [`goods-${i + 1}`, r]),
+    ...Object.entries(GOODS_SPRITES).map(([id, r]) => [`goods-${id}`, r]),
   ];
   for (let i = 0; i < all.length; i += 1) {
     for (let j = i + 1; j < all.length; j += 1) {
@@ -47,8 +48,35 @@ test('спрайты атласа и товары не пересекаются 
   }
 });
 
-test('товаров 22', () => {
-  assert.equal(GOODS_SPRITES.length, 22);
+test('товаров 22, у каждого есть спрайт, и наоборот', () => {
+  assert.equal(PRODUCTS.length, 22);
+  assert.equal(Object.keys(GOODS_SPRITES).length, 22);
+  for (const product of PRODUCTS) assert.ok(GOODS_SPRITES[product.id], product.id);
+  for (const id of Object.keys(GOODS_SPRITES)) assert.ok(getProduct(id), id);
+});
+
+test('названия товаров утверждены пользователем и стоят в порядке текстуры', () => {
+  assert.deepEqual(
+    PRODUCTS.slice(0, 11).map((p) => p.name),
+    ['Хлеб', 'Рис', 'Масло сливочное', 'Соль', 'Сода', 'Перловая крупа', 'Майонез',
+      'Яблочный сок', 'Паштет из тунца', 'Яйца', 'Хлопья кукурузные'],
+  );
+  assert.deepEqual(
+    PRODUCTS.slice(11).map((p) => p.name),
+    ['Гречка', 'Макароны', 'Подсолнечное масло', 'Сахар', 'Маргарин', 'Яичная лапша',
+      'Кетчуп', 'Соус барбекю', 'Горчица', 'Медовые хлопья', 'Шоколадные хлопья'],
+  );
+});
+
+test('идентификаторы товаров уникальны, в kebab-case, без дублей названий', () => {
+  const ids = PRODUCTS.map((p) => p.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.equal(new Set(PRODUCTS.map((p) => p.name)).size, PRODUCTS.length);
+  for (const id of ids) assert.match(id, /^[a-z]+(-[a-z]+)*$/);
+});
+
+test('в данных товара нет придуманных цен и категорий', () => {
+  for (const product of PRODUCTS) assert.deepEqual(Object.keys(product).sort(), ['id', 'name']);
 });
 
 test('размеры листов персонажей соответствуют сетке 5 персонажей × 3 направления × 3 кадра', () => {

@@ -1,0 +1,119 @@
+// Единая система ввода: клавиатура, геймпад и сенсорное управление работают одновременно
+// (docs/10 §7). Менеджер запоминает последнее использованное устройство, чтобы подсказки
+// управления показывали правильные кнопки (docs/01 §6).
+
+/** Подписи кнопки взаимодействия по устройствам. Иконки рисуются в UI позже (этап 12). */
+export const INTERACT_LABELS = Object.freeze({
+  keyboard: 'E',
+  touch: 'E',
+  xbox: 'Y',
+  generic: 'Y',
+  playstation: 'TRIANGLE', // △
+});
+
+export class InputManager {
+  /**
+   * @param {{ keyboard: import('./keyboard.js').KeyboardInput,
+   *           gamepad?: import('./gamepad.js').GamepadInput | null,
+   *           touch?: { getMoveVector(): {x:number,y:number}, consumeInteract(): boolean,
+   *                     isInteractHeld(): boolean, consumeSwitch(): number } | null,
+   *           wheel?: { consumeSwitch(): number } | null }} devices
+   */
+  constructor({ keyboard, gamepad = null, touch = null, wheel = null }) {
+    this.keyboard = keyboard;
+    this.gamepad = gamepad;
+    this.touch = touch;
+    this.wheel = wheel;
+    this.interactHeld = false;
+    this.switchLatched = 0;
+    this.#padSwitchWasDir = 0;
+    this.lastDevice = 'keyboard';
+    this.gamepadKind = 'generic';
+    this.move = { x: 0, y: 0 };
+    this.interactLatched = false;
+    this.#padInteractWasDown = false;
+
+    keyboard.onActivity = () => {
+      this.lastDevice = 'keyboard';
+    };
+    if (touch) {
+      touch.onActivity = () => {
+        this.lastDevice = 'touch';
+      };
+    }
+  }
+
+  #padInteractWasDown;
+  #padSwitchWasDir;
+  #padSignature = '';
+
+  /**
+   * Обновляет состояние. Вызывается каждый кадр и каждый шаг симуляции: повторный вызов безопасен,
+   * короткое нажатие не теряется между шагами (шаг 20 Гц, кадр чаще).
+   */
+  poll() {
+    const kbMove = this.keyboard.getMoveVector();
+    const touchMove = this.touch?.getMoveVector() ?? { x: 0, y: 0 };
+    const pad = this.gamepad?.poll() ?? null;
+    const padMove = pad?.move ?? { x: 0, y: 0 };
+
+    if (pad) this.gamepadKind = pad.kind;
+    // Геймпад становится «последним» только при изменении ввода: зажатая кнопка не перебивает
+    // клавиатуру, которой игрок пользуется после неё.
+    const signature = pad?.active ? `${pad.move.x},${pad.move.y},${pad.interact}` : '';
+    if (signature && signature !== this.#padSignature) this.lastDevice = 'gamepad';
+    this.#padSignature = signature;
+
+    // Приоритет: тот, кто сейчас даёт движение; сначала сенсор, потом геймпад, потом клавиатура.
+    this.move = [touchMove, padMove, kbMove].find((v) => v.x !== 0 || v.y !== 0) ?? { x: 0, y: 0 };
+
+    // Взаимодействие — нажатие (фронт), удержание не повторяет действие.
+    if (this.keyboard.consumePress('KeyE')) this.interactLatched = true;
+    if (this.touch?.consumeInteract()) this.interactLatched = true;
+    const padDown = Boolean(pad?.interact);
+    if (padDown && !this.#padInteractWasDown) this.interactLatched = true;
+    this.#padInteractWasDown = padDown;
+    this.interactHeld = this.keyboard.pressed.has('KeyE') || padDown || Boolean(this.touch?.isInteractHeld());
+
+    // Переключение цели: колесо мыши, крестовина (по фронту), стрелки на экране.
+    const padSwitch = pad?.switchDir ?? 0;
+    if (padSwitch !== 0 && padSwitch !== this.#padSwitchWasDir) this.#addSwitch(padSwitch);
+    this.#padSwitchWasDir = padSwitch;
+    this.#addSwitch(this.wheel?.consumeSwitch() ?? 0);
+    this.#addSwitch(this.touch?.consumeSwitch() ?? 0);
+  }
+
+  #addSwitch(dir) {
+    if (dir !== 0) this.switchLatched = dir;
+  }
+
+  /** Направление переключения цели (-1, 0, 1) с прошлого вызова. */
+  consumeSwitch() {
+    const dir = this.switchLatched;
+    this.switchLatched = 0;
+    return dir;
+  }
+
+  /** Кнопка взаимодействия сейчас зажата (для действий с удержанием). */
+  isInteractHeld() {
+    return this.interactHeld;
+  }
+
+  /** @returns {{x:number,y:number}} */
+  getMoveVector() {
+    return this.move;
+  }
+
+  /** true один раз на каждое нажатие кнопки взаимодействия. */
+  consumeInteract() {
+    const was = this.interactLatched;
+    this.interactLatched = false;
+    return was;
+  }
+
+  /** Подпись кнопки взаимодействия для последнего использованного устройства. */
+  getInteractLabel() {
+    if (this.lastDevice === 'gamepad') return INTERACT_LABELS[this.gamepadKind];
+    return INTERACT_LABELS[this.lastDevice];
+  }
+}

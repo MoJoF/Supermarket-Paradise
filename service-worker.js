@@ -5,7 +5,7 @@
 // а без сети работает кэшированная версия. Версия кэша меняется при изменении списка файлов.
 // Локальные сохранения (IndexedDB) этот файл не затрагивает.
 
-const CACHE_NAME = 'supermarket-paradise-v3';
+const CACHE_NAME = 'supermarket-paradise-v6';
 
 const PRECACHE = [
   './',
@@ -25,7 +25,11 @@ const PRECACHE = [
   './client/src/core/error-reporter.js',
   './client/src/core/game-loop.js',
   './client/src/core/service-worker-register.js',
+  './client/src/game/data/products.js',
   './client/src/game/game.js',
+  './client/src/game/interaction/demo-targets.js',
+  './client/src/game/interaction/interaction-controller.js',
+  './client/src/game/interaction/targets.js',
   './client/src/game/player/player.js',
   './client/src/game/player/walk-animation.js',
   './client/src/game/world/camera.js',
@@ -33,11 +37,15 @@ const PRECACHE = [
   './client/src/game/world/props.js',
   './client/src/game/world/scenes.js',
   './client/src/game/world/tile-map.js',
+  './client/src/input/gamepad.js',
+  './client/src/input/input-manager.js',
   './client/src/input/keyboard.js',
   './client/src/input/touch-joystick.js',
+  './client/src/input/wheel.js',
   './client/src/rendering/assets.js',
   './client/src/rendering/canvas-scale.js',
   './client/src/rendering/canvas-view.js',
+  './client/src/rendering/interaction-renderer.js',
   './client/src/rendering/pixel-shapes.js',
   './client/src/rendering/scene-renderer.js',
   './client/src/rendering/sprite-catalog.js',

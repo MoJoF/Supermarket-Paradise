@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GAME_CONFIG, PLAYER_CONFIG } from '../../client/src/core/config.js';
-import { Game } from '../../client/src/game/game.js';
+import { Game, moveIntent } from '../../client/src/game/game.js';
 import { PROP_TYPES, propTiles } from '../../client/src/game/world/props.js';
 import { createScenes, SCENE_ID } from '../../client/src/game/world/scenes.js';
 import { TILE } from '../../client/src/game/world/tile-map.js';
@@ -67,7 +67,7 @@ test('неизвестный тип оборудования отвергает�
 test('игрок не проходит сквозь стеллаж, а упирается в нижнюю грань его области', () => {
   const game = new Game();
   game.player.placeAtTile(SCENE_ID.HALL, 4, 5); // под стеллажом shelf-small (колонки 3–5, ряд 2)
-  for (let i = 0; i < 100; i += 1) game.update(DT, { x: 0, y: -1 });
+  for (let i = 0; i < 100; i += 1) game.update(DT, moveIntent({ x: 0, y: -1 }));
   const feetTop = game.player.y - PLAYER_CONFIG.footprintHeight;
   assert.ok(Math.abs(feetTop - 3 * GAME_CONFIG.tileSize) < 1e-6, `top=${feetTop}`);
 });
@@ -75,7 +75,7 @@ test('игрок не проходит сквозь стеллаж, а упир�
 test('игрок не проходит сквозь кассу', () => {
   const game = new Game();
   game.player.placeAtTile(SCENE_ID.HALL, 14, 4); // над кассой (колонки 13–16, ряд 8)
-  for (let i = 0; i < 200; i += 1) game.update(DT, { x: 0, y: 1 });
+  for (let i = 0; i < 200; i += 1) game.update(DT, moveIntent({ x: 0, y: 1 }));
   const feetBottom = game.player.y;
   assert.ok(feetBottom <= 8 * GAME_CONFIG.tileSize + 1e-6, `y=${feetBottom}`);
 });

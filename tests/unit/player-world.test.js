@@ -1,19 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GAME_CONFIG, PLAYER_CONFIG } from '../../client/src/core/config.js';
-import { Game } from '../../client/src/game/game.js';
+import { Game, moveIntent } from '../../client/src/game/game.js';
 import { SCENE_ID } from '../../client/src/game/world/scenes.js';
 import { KeyboardInput } from '../../client/src/input/keyboard.js';
 
 const DT = 1 / GAME_CONFIG.simulationHz;
 
 function walk(game, move, steps) {
-  for (let i = 0; i < steps; i += 1) game.update(DT, move);
+  for (let i = 0; i < steps; i += 1) game.update(DT, moveIntent(move));
 }
 
 function walkUntilScene(game, move, sceneId, maxSteps = 200) {
   for (let i = 0; i < maxSteps; i += 1) {
-    game.update(DT, move);
+    game.update(DT, moveIntent(move));
     if (game.player.sceneId === sceneId) return true;
   }
   return false;
@@ -71,7 +71,7 @@ test('из зала можно выйти на улицу через вход', 
   const entranceX = 10 * 32; // граница двух клеток входа
   let guard = 0;
   while (Math.abs(game.player.x - entranceX) > 2 && guard++ < 300) {
-    game.update(DT, { x: game.player.x < entranceX ? 1 : -1, y: 0 });
+    game.update(DT, moveIntent({ x: game.player.x < entranceX ? 1 : -1, y: 0 }));
   }
   walk(game, { x: 0, y: 1 }, 60);
   assert.ok(game.player.y > 11 * 32, `y=${game.player.y}`);
@@ -84,7 +84,7 @@ test('игрок может выйти на улицу, дойти до доро
   const entranceX = 10 * 32;
   let guard = 0;
   while (Math.abs(game.player.x - entranceX) > 2 && guard++ < 300) {
-    game.update(DT, { x: game.player.x < entranceX ? 1 : -1, y: 0 });
+    game.update(DT, moveIntent({ x: game.player.x < entranceX ? 1 : -1, y: 0 }));
   }
   // Вниз до асфальта (ряд 13 начинается на y = 416).
   walk(game, { x: 0, y: 1 }, 80);

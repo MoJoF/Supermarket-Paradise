@@ -2,13 +2,17 @@
 // Нужен, чтобы проверить координаты каталога глазами и дать имена предметам.
 // Под каждым спрайтом — его номер (порядок в sprite-catalog.js).
 
+import { PRODUCTS } from '../game/data/products.js';
 import { ATLAS_SPRITES, CHARACTER_SHEETS, GOODS_SPRITES } from './sprite-catalog.js';
 import { drawCharacter } from './sprite-draw.js';
 import { drawPixelText } from './pixel-shapes.js';
 
 const GROUPS = {
   // Товары мелкие: рисуем в масштабе 2, оборудование — в масштабе 1, чтобы поместилось.
-  goods: { scale: 2, items: () => GOODS_SPRITES.map((rect, i) => ({ label: String(i + 1), rect })) },
+  goods: {
+    scale: 2,
+    items: () => PRODUCTS.map((product, i) => ({ label: String(i + 1), rect: GOODS_SPRITES[product.id] })),
+  },
   equipment: {
     scale: 1,
     items: () => Object.values(ATLAS_SPRITES).map((rect, i) => ({ label: String(i + 1), rect })),
