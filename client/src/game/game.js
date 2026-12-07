@@ -563,7 +563,10 @@ export class Game {
         const slotRect = { x: rect.x + (index % 2) * half, y: rect.y, w: half, h: rect.h };
         // Первый выбор (решение пользователя 2026-12-07): с товаром — сначала полка с тем же товаром,
         // потом свободная; с пустой коробкой в цели попадают только полки с товаром.
-        const priority = box.count > 0 && object.slots[index].count === 0 ? 1 : 0;
+        // Опустевшая полка, где стоял этот же товар, — как полка с ним (пользователь 2026-12-07).
+        const target = object.slots[index];
+        const sameAssortment = target.count === 0 && target.assignedProductId === box.productId;
+        const priority = box.count > 0 && target.count === 0 && !sameAssortment ? 1 : 0;
         const grid = { group: object.id, row: Math.floor(index / 2), col: index % 2, priority };
         slotTargets.push({ ...base, id: `${object.id}#${index}`, rect: slotRect, available: true, unavailableReason: '', slot: { objectId: object.id, index }, grid, actions });
       });

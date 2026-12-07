@@ -16,7 +16,7 @@ import { walkFrame } from '../game/player/walk-animation.js';
 import { drawPixelText } from './pixel-shapes.js';
 import { ATLAS_SPRITES, SPRITE_SCALE } from './sprite-catalog.js';
 import { HEAD_OFFSET, drawInteraction } from './interaction-renderer.js';
-import { UI_TEXT_COLOR, drawUiBox, drawUiKey, drawUiLabel, uiPanelSize } from './ui-container.js';
+import { UI_TEXT_COLOR, UI_WARNING_COLOR, drawUiBox, drawUiKey, drawUiLabel, uiPanelSize } from './ui-container.js';
 import { drawDaySummary, drawDefeat, drawHud, formatMoney } from './hud.js';
 import { discountedPrice } from '../game/economy/discounts.js';
 import { alarmFlashAlpha } from './alarm-flash.js';
@@ -570,6 +570,11 @@ function drawCellLabel(ctx, assets, box, frame, screenWidth) {
   drawUiLabel(ctx, assets.atlas, text, frame.x + frame.w / 2, frame.spriteTop - 1, screenWidth);
 }
 
+/** Товар полки: что лежит, а если раскупили — что стояло (ассортимент, его пополняет продавец). */
+function slotProductId(slot) {
+  return slot.count > 0 ? slot.productId : slot.assignedProductId ?? null;
+}
+
 /** Цвет черты, которой зачёркнута старая цена. ВРЕМЕННО. */
 const STRIKE_COLOR = '#b3261e';
 
@@ -578,11 +583,12 @@ const STRIKE_COLOR = '#b3261e';
  * Со скидкой — старая цена зачёркнута, рядом новая (docs/04 §5; цена в подписи полки — пользователь 2026-12-07).
  */
 function drawSlotLabel(ctx, assets, game, slot, frame, screenWidth) {
-  const product = getProduct(slot.productId);
+  // Раскупленная полка помнит свой товар: «Хлеб $1 0 / 16» красным (пользователь 2026-12-07).
+  const product = getProduct(slotProductId(slot));
   const count = `${slot.count} / ${SHELF_SLOT_CAPACITY}`;
   let text = `Пусто 0 / ${SHELF_SLOT_CAPACITY}`;
   let strike = null; // [начало, длина] зачёркнутой части в символах
-  if (slot.count > 0 && product) {
+  if (product) {
     const retail = game.market.retailPrice(product.id);
     const percent = game.discounts.percentFor(product.id);
     const old = formatMoney(retail);
@@ -594,7 +600,8 @@ function drawSlotLabel(ctx, assets, game, slot, frame, screenWidth) {
     }
   }
   // Над стеллажом, чтобы не перекрывать товар и подсказки над головой.
-  const rect = drawUiLabel(ctx, assets.atlas, text, frame.x + frame.w / 2, frame.spriteTop - 1, screenWidth);
+  const color = product && slot.count === 0 ? UI_WARNING_COLOR : undefined;
+  const rect = drawUiLabel(ctx, assets.atlas, text, frame.x + frame.w / 2, frame.spriteTop - 1, screenWidth, color);
   if (strike) {
     // Текст в панели по центру (ui-container.drawUiPanel): x — как там, черта — по середине строки.
     const textX = rect.x + Math.round((rect.w - text.length * 8) / 2);
@@ -612,12 +619,14 @@ const HUD_TOP_RESERVED = 28;
 
 /**
  * Над стеллажом (в ui-panel): по строке на полку с товаром — «Хлеб  $1  8 / 16», со скидкой старая
- * цена зачёркнута, рядом новая. Пустые полки не показываются; стеллаж без товара — «Стеллаж пуст».
+ * цена зачёркнута, рядом новая. Раскупленная полка — «Хлеб $1 0 / 16» красным: там стоял хлеб, его можно
+ * пополнить (пользователь 2026-12-07). Полки без товара и ассортимента не показываются; если таких нет —
+ * «Стеллаж пуст».
  */
 function drawShelfList(ctx, assets, game, shelf, cam, ts, screenWidth) {
   const rows = [];
   for (const slot of shelf.slots) {
-    const product = slot.count > 0 && getProduct(slot.productId);
+    const product = getProduct(slotProductId(slot));
     if (!product) continue;
     const retail = game.market.retailPrice(product.id);
     const percent = game.discounts.percentFor(product.id);
@@ -626,6 +635,7 @@ function drawShelfList(ctx, assets, game, shelf, cam, ts, screenWidth) {
       old: percent > 0 ? formatMoney(retail) : '',
       price: formatMoney(percent > 0 ? discountedPrice(retail, percent) : retail),
       count: `${slot.count} / ${SHELF_SLOT_CAPACITY}`,
+      empty: slot.count === 0,
     });
   }
   // Столбцы выровнены: шрифт моноширинный (8 px на символ).
@@ -635,7 +645,11 @@ function drawShelfList(ctx, assets, game, shelf, cam, ts, screenWidth) {
   const countW = Math.max(0, ...rows.map((r) => r.count.length));
   const lines = rows.map((r) => {
     const old = oldW ? `${r.old.padStart(oldW)} ` : '';
-    return { text: `${r.name.padEnd(nameW)} ${old}${r.price.padStart(priceW)} ${r.count.padStart(countW)}`, strike: r.old ? [nameW + 1 + (oldW - r.old.length), r.old.length] : null };
+    return {
+      text: `${r.name.padEnd(nameW)} ${old}${r.price.padStart(priceW)} ${r.count.padStart(countW)}`,
+      strike: r.old ? [nameW + 1 + (oldW - r.old.length), r.old.length] : null,
+      color: r.empty ? UI_WARNING_COLOR : UI_TEXT_COLOR,
+    };
   });
   if (lines.length === 0) lines.push({ text: 'Стеллаж пуст', strike: null });
 
@@ -658,7 +672,7 @@ function drawShelfList(ctx, assets, game, shelf, cam, ts, screenWidth) {
   drawUiBox(ctx, assets.atlas, x, y, w, h);
   lines.forEach((line, i) => {
     const ty = y + LIST_PAD + i * LIST_LINE - 1;
-    drawPixelText(ctx, line.text, x + LIST_PAD, ty, UI_TEXT_COLOR, null);
+    drawPixelText(ctx, line.text, x + LIST_PAD, ty, line.color ?? UI_TEXT_COLOR, null);
     if (line.strike) {
       ctx.fillStyle = STRIKE_COLOR;
       ctx.fillRect(x + LIST_PAD + line.strike[0] * 8 - 1, ty + 4, line.strike[1] * 8 + 1, 1);

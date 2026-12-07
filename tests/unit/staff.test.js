@@ -7,7 +7,7 @@ import { ROLES, hireCostCents, raisedSalaryCents, taskSeconds, taskSpeed } from 
 import { addToSlot } from '../../client/src/game/world/world-objects.js';
 import { placeOrder } from '../../client/src/game/economy/orders.js';
 import { createBox } from '../../client/src/game/items/floor-items.js';
-import { removeFromSlot } from '../../client/src/game/items/stock.js';
+import { removeFromSlot, takeFromSlot } from '../../client/src/game/items/stock.js';
 import { tileOf } from '../../client/src/game/npc/walker.js';
 
 const idle = moveIntent({ x: 0, y: 0 });
@@ -242,6 +242,21 @@ test('продавец: пополняет слот тем же товаром �
   assert.equal(m.efficiency, 101);
   assert.equal(m.carrying, null);
   assert.equal(game.balanceCents, balance + 8_00);
+});
+
+test('продавец: полку, с которой игрок сам забрал весь товар (R), пополняет тем же товаром (пользователь 2026-12-07)', () => {
+  const game = openGame();
+  const shelf = game.hall.objects.find((o) => o.type === 'shelf-small');
+  addToSlot(shelf, 2, 'bread', 16);
+  const box = createBox(game.objectIds);
+  assert.equal(takeFromSlot(shelf, 2, box, 16), 16); // игрок забрал всё в коробку
+  assert.equal(shelf.slots[2].count, 0);
+  assert.equal(shelf.slots[2].assignedProductId, 'bread'); // полка помнит хлеб
+  racks(game)[0].cells[0] = box; // коробку с хлебом — на склад
+  game.staff.hire(game, 'seller');
+  step(game, 90);
+  assert.equal(shelf.slots[2].count, 16);
+  assert.equal(shelf.slots[2].productId, 'bread');
 });
 
 test('продавец: остаток коробки возвращает на склад; слот без ассортимента не трогает', () => {

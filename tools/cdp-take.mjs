@@ -1,5 +1,5 @@
 // Скриншоты игры через headless Edge (DevTools Protocol): нажатия клавиш и JS по шагам.
-// node tools/cdp-take.mjs "<url>" <папка> wait:1500 "js:<код>" down:KeyE up:KeyE shot:<имя>
+// node tools/cdp-take.mjs "<url>" <папка> wait:1500 "js:<код>" down:E up:E esc enter shot:<имя>
 // Нужен запущенный dev-сервер (npm start). Это отладочный инструмент, в игру не входит.
 
 // Воспроизведение: headless Edge, нажатие клавиш через CDP, скриншоты.
@@ -37,6 +37,7 @@ for (const step of steps) {
   else if (op === 'wait') await sleep(Number(arg));
   else if (op === 'down') await key('keyDown', `Key${arg}`, arg.toLowerCase());
   else if (op === 'rdown' || op === 'rup') { const [x, y] = arg.split(','); await send('Input.dispatchMouseEvent', { type: op === 'rdown' ? 'mousePressed' : 'mouseReleased', x: Number(x), y: Number(y), button: 'right', buttons: op === 'rdown' ? 2 : 0, clickCount: 1 }); }
+  else if (op === 'esc') { await send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'Escape', key: 'Escape', windowsVirtualKeyCode: 27 }); await send('Input.dispatchKeyEvent', { type: 'keyUp', code: 'Escape', key: 'Escape', windowsVirtualKeyCode: 27 }); }
   else if (op === 'enter') { await send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'Enter', key: 'Enter', windowsVirtualKeyCode: 13, text: String.fromCharCode(13) }); await send('Input.dispatchKeyEvent', { type: 'keyUp', code: 'Enter', key: 'Enter', windowsVirtualKeyCode: 13 }); }
   else if (op === 'type') { await send('Input.insertText', { text: arg }); }
   else if (op === 'lclickjs') { const r = await send('Runtime.evaluate', { expression: `(()=>{const b=document.querySelector(${JSON.stringify(step.slice(9))}).getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2]})()`, returnByValue: true }); const [x, y] = r.result.result.value; for (const type of ['mousePressed', 'mouseReleased']) { await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 }); await sleep(120); } }

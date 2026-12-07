@@ -42,6 +42,18 @@ test('клавиатура: автоповтор E не считается но�
   assert.equal(kb.consumePress('KeyE'), false);
 });
 
+test('клавиатура: в поле ввода буквы печатаются, а Esc срабатывает и убирает фокус из поля (закрыть компьютер)', () => {
+  const target = fakeTarget();
+  const kb = new KeyboardInput(target);
+  let blurred = false;
+  const field = { tagName: 'INPUT', type: 'number', blur: () => (blurred = true) };
+  target.fire('keydown', { code: 'KeyQ', target: field });
+  assert.equal(kb.consumePress('KeyQ'), false);
+  target.fire('keydown', { code: 'Escape', target: field });
+  assert.equal(kb.consumePress('Escape'), true);
+  assert.equal(blurred, true);
+});
+
 test('геймпад: определение Xbox и PlayStation', () => {
   assert.equal(gamepadKind('Xbox Wireless Controller'), 'xbox');
   assert.equal(gamepadKind('Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)'), 'playstation');

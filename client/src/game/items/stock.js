@@ -133,10 +133,8 @@ export function takeFromSlot(shelf, index, box, n) {
   box.productId = slot.productId;
   sync(slot);
   sync(box);
-  // Игрок сам освободил слот — ассортимент снят (продавец его больше не пополняет). ВРЕМЕННО.
-  if (slot.count === 0) {
-    slot.productId = null;
-    slot.assignedProductId = null;
-  }
+  // Слот опустел — товар ушёл, но ассортимент остаётся: полка помнит товар, продавец её пополнит
+  // (пользователь 2026-12-07: и когда игрок сам забрал всё). Другой товар можно поставить поверх.
+  if (slot.count === 0) slot.productId = null;
   return amount;
 }

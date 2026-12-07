@@ -36,6 +36,30 @@ test('первый выбор с товаром: полка с тем же то�
   assert.equal(selectedIndex(game), 4);
 });
 
+test('первый выбор с товаром: раскупленная полка, где стоял этот товар, раньше свободной (пользователь 2026-12-07)', () => {
+  const { game } = atShelf({ productId: 'bread', count: 32, unitCostCents: 100 }, (shelf) => {
+    fill(shelf.slots[4], null, 0);
+    shelf.slots[4].assignedProductId = 'bread'; // хлеб раскупили — полка помнит товар
+  });
+  assert.equal(selectedIndex(game), 4);
+});
+
+test('на раскупленную полку можно поставить другой товар — она начинает помнить его', () => {
+  const { game, shelf } = atShelf({ productId: 'rice', count: 32, unitCostCents: 100 }, (sh) => {
+    for (const slot of sh.slots) {
+      fill(slot, 'salt', 16);
+      slot.assignedProductId = 'salt';
+    }
+    fill(sh.slots[4], null, 0);
+    sh.slots[4].assignedProductId = 'bread';
+  });
+  assert.equal(selectedIndex(game), 4);
+  game.update(DT, press);
+  game.update(DT, idle);
+  assert.equal(shelf.slots[4].productId, 'rice');
+  assert.equal(shelf.slots[4].assignedProductId, 'rice');
+});
+
 test('первый выбор с пустой коробкой: полка с товаром (нижняя, если товар только внизу)', () => {
   const { game } = atShelf({}, (shelf) => {
     fill(shelf.slots[5], 'rice', 6);

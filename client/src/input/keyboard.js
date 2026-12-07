@@ -28,7 +28,10 @@ export class KeyboardInput {
     this.onActivity = null;
 
     target.addEventListener('keydown', (e) => {
-      if (!GAME_KEYS.has(e.code) || isTyping(e.target)) return;
+      // Esc работает и в поле ввода: закрывает компьютер или меню (пользователь 2026-12-07), фокус уходит из поля.
+      const escape = e.code === 'Escape';
+      if (!GAME_KEYS.has(e.code) || (isTyping(e.target) && !escape)) return;
+      if (escape && isTyping(e.target)) e.target.blur?.();
       e.preventDefault?.();
       // Автоповтор при удержании не считается новым нажатием.
       if (!e.repeat && !this.pressed.has(e.code)) this.presses.add(e.code);
