@@ -10,6 +10,7 @@
 //   - автоматический переход при входе в клетку двери.
 
 import { TileMap } from './tile-map.js';
+import { propTiles } from './props.js';
 
 export const SCENE_ID = Object.freeze({
   HALL: 'hall',
@@ -70,30 +71,58 @@ const WAREHOUSE_ROWS = [
  * @property {number} spawnRow
  */
 
-/** @returns {Map<string, { id: string, map: TileMap, doors: Door[] }>} */
+/**
+ * ВРЕМЕННАЯ расстановка оборудования по стартовому набору docs/01 §7:
+ * два торговых стеллажа и одна обычная касса в зале, компьютер в кабинете,
+ * складские стеллажи на складе («несколько» — взято 2). Позиции не утверждены.
+ */
+const SCENE_PROPS = {
+  [SCENE_ID.HALL]: [
+    { type: 'shelf-small', col: 3, row: 2 },
+    { type: 'shelf-wide', col: 12, row: 2 },
+    { type: 'checkout', col: 13, row: 8 },
+  ],
+  [SCENE_ID.OFFICE]: [{ type: 'computer-desk', col: 4, row: 2 }],
+  [SCENE_ID.WAREHOUSE]: [
+    { type: 'warehouse-rack', col: 2, row: 3 },
+    { type: 'warehouse-rack', col: 6, row: 3 },
+  ],
+};
+
+function createScene(id, rows, doors) {
+  const map = TileMap.fromRows(rows);
+  const props = (SCENE_PROPS[id] ?? []).map((prop) => ({ ...prop }));
+  for (const prop of props) {
+    for (const { col, row } of propTiles(prop)) map.block(col, row);
+  }
+  return { id, map, doors, props };
+}
+
+/** @returns {Map<string, { id: string, map: TileMap, doors: Door[], props: object[] }>} */
 export function createScenes() {
   const scenes = new Map();
 
-  scenes.set(SCENE_ID.HALL, {
-    id: SCENE_ID.HALL,
-    map: TileMap.fromRows(HALL_ROWS),
-    doors: [{ col: 0, row: 5, toScene: SCENE_ID.OFFICE, spawnCol: 8, spawnRow: 4 }],
-  });
+  scenes.set(
+    SCENE_ID.HALL,
+    createScene(SCENE_ID.HALL, HALL_ROWS, [
+      { col: 0, row: 5, toScene: SCENE_ID.OFFICE, spawnCol: 8, spawnRow: 4 },
+    ]),
+  );
 
-  scenes.set(SCENE_ID.OFFICE, {
-    id: SCENE_ID.OFFICE,
-    map: TileMap.fromRows(OFFICE_ROWS),
-    doors: [
+  scenes.set(
+    SCENE_ID.OFFICE,
+    createScene(SCENE_ID.OFFICE, OFFICE_ROWS, [
       { col: 0, row: 4, toScene: SCENE_ID.WAREHOUSE, spawnCol: 8, spawnRow: 4 },
       { col: 9, row: 4, toScene: SCENE_ID.HALL, spawnCol: 1, spawnRow: 5 },
-    ],
-  });
+    ]),
+  );
 
-  scenes.set(SCENE_ID.WAREHOUSE, {
-    id: SCENE_ID.WAREHOUSE,
-    map: TileMap.fromRows(WAREHOUSE_ROWS),
-    doors: [{ col: 9, row: 4, toScene: SCENE_ID.OFFICE, spawnCol: 1, spawnRow: 4 }],
-  });
+  scenes.set(
+    SCENE_ID.WAREHOUSE,
+    createScene(SCENE_ID.WAREHOUSE, WAREHOUSE_ROWS, [
+      { col: 9, row: 4, toScene: SCENE_ID.OFFICE, spawnCol: 1, spawnRow: 4 },
+    ]),
+  );
 
   return scenes;
 }

@@ -31,6 +31,12 @@ export const PLAYER_CONFIG = Object.freeze({
   footprintHeight: 16,
 });
 
+/**
+ * Путь в px, за который сменяется один кадр ходьбы (12 px при скорости 96 px/с даёт 8 кадров/с).
+ * НЕ УТВЕРЖДЕНО: FPS анимаций в docs не заданы (ASSET_PIPELINE §12).
+ */
+export const WALK_STEP_LENGTH = 12;
+
 /** Допустимые лимиты FPS (ADR-044). null = без ограничения. */
 export const FPS_LIMITS = Object.freeze([30, 60, 120, null]);
 

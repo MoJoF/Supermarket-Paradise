@@ -38,6 +38,7 @@ test('в кэш попали все модули клиента, шрифт и �
   const required = [
     ...listFiles('client/src'),
     ...listFiles('client/assets/icons'),
+    ...listFiles('client/assets/sprites'),
     'client/assets/fonts/PressStart2P-Regular.ttf',
     'client/styles/main.css',
     'index.html',

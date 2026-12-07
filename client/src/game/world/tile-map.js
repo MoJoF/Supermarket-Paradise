@@ -33,6 +33,18 @@ export class TileMap {
     this.cols = cols;
     this.rows = rows;
     this.kinds = kinds;
+    /** Клетки, занятые оборудованием (реквизитом сцены). */
+    this.blocked = new Uint8Array(cols * rows);
+  }
+
+  /** Помечает клетку занятой оборудованием. */
+  block(col, row) {
+    if (!this.inBounds(col, row)) throw new Error(`TileMap: block out of bounds ${col},${row}`);
+    this.blocked[row * this.cols + col] = 1;
+  }
+
+  isBlocked(col, row) {
+    return this.inBounds(col, row) && this.blocked[row * this.cols + col] === 1;
   }
 
   /** @param {string[]} lines  строки одинаковой длины, символы из LEGEND */
@@ -64,7 +76,8 @@ export class TileMap {
     return this.inBounds(col, row) ? this.kinds[row * this.cols + col] : TILE.WALL;
   }
 
+  /** Непроходимо: стена, граница карты или оборудование. */
   isSolid(col, row) {
-    return this.kindAt(col, row) === TILE.WALL;
+    return this.kindAt(col, row) === TILE.WALL || this.isBlocked(col, row);
   }
 }

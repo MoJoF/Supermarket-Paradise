@@ -5,7 +5,7 @@
 // а без сети работает кэшированная версия. Версия кэша меняется при изменении списка файлов.
 // Локальные сохранения (IndexedDB) этот файл не затрагивает.
 
-const CACHE_NAME = 'supermarket-paradise-v2';
+const CACHE_NAME = 'supermarket-paradise-v3';
 
 const PRECACHE = [
   './',
@@ -16,6 +16,10 @@ const PRECACHE = [
   './client/assets/icons/icon-192.png',
   './client/assets/icons/icon-512.png',
   './client/assets/icons/icon-maskable-512.png',
+  './client/assets/sprites/atlas.png',
+  './client/assets/sprites/characters-male-walk.png',
+  './client/assets/sprites/characters-female-walk.png',
+  './client/assets/sprites/ui-box.png',
   './client/src/main.js',
   './client/src/core/config.js',
   './client/src/core/error-reporter.js',
@@ -23,16 +27,22 @@ const PRECACHE = [
   './client/src/core/service-worker-register.js',
   './client/src/game/game.js',
   './client/src/game/player/player.js',
+  './client/src/game/player/walk-animation.js',
   './client/src/game/world/camera.js',
   './client/src/game/world/collision.js',
+  './client/src/game/world/props.js',
   './client/src/game/world/scenes.js',
   './client/src/game/world/tile-map.js',
   './client/src/input/keyboard.js',
   './client/src/input/touch-joystick.js',
+  './client/src/rendering/assets.js',
   './client/src/rendering/canvas-scale.js',
   './client/src/rendering/canvas-view.js',
   './client/src/rendering/pixel-shapes.js',
   './client/src/rendering/scene-renderer.js',
+  './client/src/rendering/sprite-catalog.js',
+  './client/src/rendering/sprite-draw.js',
+  './client/src/rendering/sprite-sheet-view.js',
 ];
 
 self.addEventListener('install', (event) => {
