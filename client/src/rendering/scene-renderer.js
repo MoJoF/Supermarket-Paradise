@@ -5,6 +5,7 @@
 import { GAME_CONFIG } from '../core/config.js';
 import { TILE } from '../game/world/tile-map.js';
 import { staffLabel } from '../game/staff/roles.js';
+import { isDetainable } from '../game/security/theft.js';
 import { EQUIPMENT_TYPES, SHELF_SLOT_CAPACITY, fillState } from '../game/world/equipment-catalog.js';
 import { getProduct } from '../game/data/products.js';
 import { BOX_CAPACITY } from '../game/items/stock.js';
@@ -48,7 +49,9 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
   drawTiles(ctx, assets, map, cam, width, height, ts);
 
   // Оборудование и персонаж сортируются по нижнему краю: кто ниже, тот ближе к зрителю.
-  const drawables = scene.objects.map((object) => objectDrawable(object, ts));
+  // Ворота мигают, пока не кончилась тревога (вор с товаром прошёл через них): 4 раза в секунду.
+  const alarmOn = game.alarmSeconds > 0 && Math.floor(game.alarmSeconds * 4) % 2 === 0;
+  const drawables = scene.objects.map((object) => objectDrawable(object, ts, alarmOn));
   for (const item of scene.items ?? []) drawables.push(itemDrawable(item));
   if (scene === game.hall) {
     // Покупатели — в торговом зале; товары на ленте и пакет — поверх кассы.
@@ -77,6 +80,15 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
   // Над головой сотрудника — имя от игрока или должность (пользователь 2026-12-07); поверх всего в сцене.
   for (const member of game.staff.members) {
     if (member.sceneId === scene.id) drawStaffLabel(ctx, assets, member, scene, alpha, cam, ts, width);
+  }
+  // Значок над вором после первой кражи (docs/05 §9). ВРЕМЕННО: текстуры нет — красный «!».
+  if (scene === game.hall) {
+    for (const thief of game.customers.thieves) {
+      if (!isDetainable(thief)) continue;
+      const tx = thief.prevX + (thief.x - thief.prevX) * alpha;
+      const ty = thief.prevY + (thief.y - thief.prevY) * alpha;
+      drawUiLabel(ctx, assets.atlas, '!', Math.round(tx) - cam.x, Math.round(ty) - cam.y - HEAD_OFFSET, width, THIEF_MARK_COLOR);
+    }
   }
 
   // Название сцены и клетка игрока — под подсказками, чтобы UI-панели их перекрывали.
@@ -250,7 +262,22 @@ function drawWall(ctx, assets, map, col, row, x, y, ts) {
 }
 
 /** Предмет на полу: коробка стоит нижним краем на точке (x, y). */
+/** Значок вора и подсветка ворот при тревоге. ВРЕМЕННО: текстур нет. */
+const THIEF_MARK_COLOR = '#c53030';
+const ALARM_COLOR = 'rgba(229, 62, 62, 0.55)';
+/** Масштаб брошенного вором товара на полу. ВРЕМЕННО. */
+const FLOOR_GOODS_SCALE = 0.75;
+
 function itemDrawable(item) {
+  if (item.kind === 'goods') {
+    return {
+      sortY: item.y,
+      draw: (ctx, assets, cam) => {
+        const size = goodsSpriteSize(item.productId, FLOOR_GOODS_SCALE);
+        drawGoodsSprite(ctx, assets, item.productId, Math.round(item.x - size.w / 2) - cam.x, Math.round(item.y - size.h) - cam.y, FLOOR_GOODS_SCALE);
+      },
+    };
+  }
   return {
     sortY: item.y,
     draw: (ctx, assets, cam) => {
@@ -441,7 +468,7 @@ function drawPopups(ctx, game, scene, cam, ts) {
 /** Настенный стеллаж поднят над линией пола, чтобы висел на стене (пользователь: 4 + 3 px). Все новые — на этой же высоте. */
 const WALL_MOUNT_LIFT = 7;
 
-function objectDrawable(object, ts) {
+function objectDrawable(object, ts, alarmOn = false) {
   const type = EQUIPMENT_TYPES[object.type];
   const { w, h } = atlasSpriteSize(type.sprite);
   const bottom = (object.row + 1) * ts;
@@ -454,6 +481,10 @@ function objectDrawable(object, ts) {
       drawAtlasSprite(ctx, assets, type.sprite, dx, dy);
       if (object.slots) drawShelfGoods(ctx, assets, object, type.sprite, dx, dy);
       if (object.cells) drawRackBoxes(ctx, assets, object, dx, dy);
+      if (alarmOn && type.kind === 'gate') {
+        ctx.fillStyle = ALARM_COLOR;
+        ctx.fillRect(Math.round(dx), Math.round(dy), w, h);
+      }
     },
   };
 }

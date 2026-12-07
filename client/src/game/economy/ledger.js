@@ -7,6 +7,7 @@
 export const LEDGER_CATEGORY = Object.freeze({
   sales: 'Выручка',
   boxes: 'Пустые коробки',
+  returns: 'Возврат украденного',
   equipmentSale: 'Продажа оборудования',
   purchases: 'Закупка товара',
   rent: 'Аренда',

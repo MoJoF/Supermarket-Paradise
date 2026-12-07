@@ -60,7 +60,7 @@
   - `interaction-renderer.js` — `drawInteraction(ctx, interaction, foot, cam, labelOrLabels, hints, {hintOffsetX, frameRect, headStack})`.
 - `client/src/main.js` — подключение ввода; видимость экранных кнопок Q и R; отладочные параметры.
 - `index.html`, `client/styles/main.css` — экранная кнопка `#take-button`.
-- `service-worker.js` — кэш **v26**. При добавлении модуля — внести его в PRECACHE и поднять версию.
+- `service-worker.js` — кэш **v28**. При добавлении модуля — внести его в PRECACHE и поднять версию.
 
 - Экономика: `game.ledger` (баланс, статьи), `game.market`, `game.discounts`, `game.progression`, `game.day` (`economy/day-cycle.js`), `game.applyMoney(category, cents)` — единственный способ менять деньги.
 - `rendering/hud.js` — HUD, итоги, поражение; `ui/computer-screen.js` — экран компьютера (DOM поверх холста).

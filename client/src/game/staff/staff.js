@@ -11,7 +11,11 @@
 //   Продавец — по порядку стеллажей и слотов: слот, где осталось ≤ половины, пополняет тем же товаром
 //              (ассортимент не меняет) из коробки со склада, иначе с пола или улицы. Пустую коробку выбрасывает
 //              в мусорку (+$8), непустую возвращает на склад.
-//   Охранник, техник, уборщик — задач пока нет (воры — этап 10; поломок и загрязнений нет).
+//   Охранник — этап 10а, docs/05 §10: ближайший вор с товаром, не назначенный другому охраннику; преследует
+//              только в радиусе 20 м от входа, вне радиуса патрулирует; догнал — задержал.
+//              Воров нет — подбирает брошенный товар в радиусе (закупочная цена на баланс); иначе патрулирует
+//              снаружи тротуар перед магазином (пользователь 2026-12-07).
+//   Техник, уборщик — задач пока нет (поломок и загрязнений нет).
 //
 // ВРЕМЕННО (в docs не задано): длительности действий (PICK, STOCK, SCAN, TRASH), порог пополнения слота
 // (половина), места ожидания в кабинете. Скорость задач (эффективность, повышение) делит длительность действия;
@@ -26,6 +30,15 @@ import { canStockSlot, stockToSlot } from '../items/stock.js';
 import { putBox, takeBoxFromCell } from '../items/rack.js';
 import { CUSTOMER_SKINS, checkoutSpot, shelfStandTiles } from '../customers/customers.js';
 import { placeAt, tileOf, walkTo } from '../npc/walker.js';
+import {
+  CATCH_DISTANCE,
+  GUARD_CHASE_SPEED,
+  GUARD_PATROL_PAUSE,
+  GUARD_PATROL_ROUTE,
+  inGuardRadius,
+  isDetainable,
+  returnGoods,
+} from '../security/theft.js';
 import {
   EFFICIENCY_PER_TASK,
   INITIAL_SLOTS_PER_ROLE,
@@ -277,10 +290,17 @@ export class StaffSystem {
     }
     if (!m.task) m.task = this.#chooseTask(m, game);
     if (!m.task) {
-      this.#goWait(dt, m, game);
+      // Охранник без задачи патрулирует снаружи (пользователь 2026-12-07), остальные — в кабинете.
+      if (m.role === 'guard') this.#patrol(dt, m, game);
+      else this.#goWait(dt, m, game);
       return;
     }
-    const done = { cashier: () => this.#cashier(dt, m, game), loader: () => this.#loader(dt, m, game), seller: () => this.#seller(dt, m, game) };
+    const done = {
+      cashier: () => this.#cashier(dt, m, game),
+      loader: () => this.#loader(dt, m, game),
+      seller: () => this.#seller(dt, m, game),
+      guard: () => this.#guard(dt, m, game),
+    };
     done[m.role]?.();
   }
 
@@ -302,7 +322,80 @@ export class StaffSystem {
     if (m.role === 'cashier') return this.#chooseCheckout(game);
     if (m.role === 'loader') return this.#chooseDelivery(m, game);
     if (m.role === 'seller') return this.#chooseRestock(game);
+    if (m.role === 'guard') return this.#chooseGuardTask(m, game);
     return null;
+  }
+
+  // ---------- охранник ----------
+
+  /**
+   * Ближайший вор с товаром, которого не преследует другой охранник (docs/05 §10: один вор — один охранник).
+   * Видит воров и вне радиуса. Воров нет — брошенный товар в радиусе 20 м от входа.
+   */
+  #chooseGuardTask(m, game) {
+    const hall = game.hall;
+    const here = m.sceneId === SCENE_ID.HALL ? tileOf(m) : GUARD_PATROL_ROUTE[0];
+    const chased = new Set(this.members.filter((o) => o.task?.type === 'chase').map((o) => o.task.thiefId));
+    const thieves = game.customers.thieves.filter((c) => isDetainable(c) && !chased.has(c.id));
+    if (thieves.length > 0) {
+      const thief = thieves.reduce((best, c) => (distance(tileOf(c), here) < distance(tileOf(best), here) ? c : best));
+      return { type: 'chase', thiefId: thief.id, step: 'chase', timer: 0 };
+    }
+    const taken = new Set(this.members.filter((o) => o.task?.type === 'collect').map((o) => o.task.itemId));
+    const goods = (hall.items ?? []).filter((it) => it.kind === 'goods' && !taken.has(it.id) && inGuardRadius(hall, tileOf(it)));
+    if (goods.length === 0) return null;
+    const item = goods.reduce((best, it) => (distance(tileOf(it), here) < distance(tileOf(best), here) ? it : best));
+    return { type: 'collect', itemId: item.id, step: 'walk', timer: 0 };
+  }
+
+  #guard(dt, m, game) {
+    const task = m.task;
+    const hall = game.hall;
+    if (task.type === 'collect') {
+      const item = (hall.items ?? []).find((it) => it.id === task.itemId);
+      if (!item) {
+        this.#release(m); // подобрал кто-то другой
+        return;
+      }
+      if (this.#goTo(dt, m, game, SCENE_ID.HALL, itemGoals(item), `goods:${item.id}`, STAFF_SPEED)) {
+        returnGoods(game, hall, item);
+        this.#release(m);
+      }
+      return;
+    }
+    const thief = game.customers.customers.find((c) => c.id === task.thiefId);
+    if (!thief || !isDetainable(thief)) {
+      this.#release(m); // задержал игрок или вор ушёл — выбрать следующего
+      return;
+    }
+    const target = tileOf(thief);
+    if (!inGuardRadius(hall, target)) {
+      // Вне радиуса не преследует: патрулирует и ждёт (docs/05 §10).
+      this.#patrol(dt, m, game);
+      return;
+    }
+    if (m.sceneId === SCENE_ID.HALL && Math.hypot(thief.x - m.x, thief.y - m.y) <= CATCH_DISTANCE) {
+      game.customers.detain(game, hall, thief);
+      this.#completed(m);
+      this.#release(m);
+      return;
+    }
+    this.#goTo(dt, m, game, SCENE_ID.HALL, [target], `chase:${thief.id}`, GUARD_CHASE_SPEED);
+  }
+
+  /** Патруль снаружи: от точки к точке маршрута, у каждой — пауза лицом к магазину. */
+  #patrol(dt, m, game) {
+    m.seatedAt = null;
+    const p = (m.patrol ??= { index: 0, pause: 0 });
+    if (p.pause > 0) {
+      p.pause = Math.max(0, p.pause - dt);
+      if (p.pause === 0) p.index = (p.index + 1) % GUARD_PATROL_ROUTE.length;
+      return;
+    }
+    if (this.#goTo(dt, m, game, SCENE_ID.HALL, [GUARD_PATROL_ROUTE[p.index]], `patrol:${p.index}`, STAFF_SPEED)) {
+      m.direction = 'left';
+      p.pause = GUARD_PATROL_PAUSE;
+    }
   }
 
   /** Кассир без кассы ждёт в кабинете (docs/06 §10: «ожидает освобождения кассы»). */

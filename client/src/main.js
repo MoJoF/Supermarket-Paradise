@@ -129,6 +129,10 @@ if (debug.has('customers')) {
 if (debug.has('staff')) {
   for (const role of (params.get('staff') ?? 'cashier,loader,seller').split(',')) game.staff.hire(game, role);
 }
+// ?debug=thief — сразу входит вор (полезно вместе со stock): над ним «!» после первой кражи.
+if (debug.has('thief')) game.customers.spawn(game, game.hall, { thief: true });
+// ?debug=expose — игра доступна из консоли как window.game (проверки в браузере).
+if (debug.has('expose')) window.game = game;
 const computerScreen = new ComputerScreen(document.getElementById('computer-screen'), view.canvas);
 const newGameButton = document.getElementById('new-game-button');
 // Новая игра после поражения: загрузка сохранений — этап 13.

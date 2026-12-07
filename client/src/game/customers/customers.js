@@ -12,6 +12,10 @@
 // товар списка — случайный скидочный (пользователь: «пока не знаю»). Время у стеллажа — 1 с,
 // повторный поиск пути — раз в 1 с. Если товар не выставлен нигде, покупатель идёт к случайному стеллажу
 // его категории и там обнаруживает отсутствие.
+//
+// Воры (этап 10а, docs/05 §9) — те же покупатели с флагом thief и своими состояниями:
+// thief-decide → thief-to-shelf → stealing → fleeing (к выходу мимо ворот) → escaping (по тротуару прочь).
+// Константы и подбор брошенного товара — security/theft.js.
 
 import { PLAYER_CONFIG } from '../../core/config.js';
 import { PRODUCTS, canSellOn, getProduct } from '../data/products.js';
@@ -23,6 +27,19 @@ import { DAY_END_MINUTES } from '../economy/day-cycle.js';
 import { facingFromVector } from '../player/walk-animation.js';
 import { placeAt, tileOf, walkTo } from '../npc/walker.js';
 import { MAX_CUSTOMERS_INSIDE, arrivalSchedule, dailyPlan } from './flow.js';
+import {
+  ALARM_SECONDS,
+  SCATTER_RADIUS,
+  SPOT_RADIUS,
+  STEAL_MAX,
+  STEAL_MIN,
+  STEAL_SECONDS,
+  THIEF_CHANCE,
+  THIEF_FLEE_SPEED,
+  createGoods,
+  isDetainable,
+} from '../security/theft.js';
+import { dropItem } from '../items/floor-items.js';
 
 /** 80% скорости игрока (пользователь 2026-12-07, как у сотрудников в docs/06). */
 export const CUSTOMER_SPEED = PLAYER_CONFIG.speed * 0.8;
@@ -141,9 +158,10 @@ export function queueSpots(passable, checkout, count) {
 }
 
 export class CustomerSystem {
-  /** @param {{ rng?: () => number }} [options] */
-  constructor({ rng = Math.random } = {}) {
+  /** @param {{ rng?: () => number, thiefChance?: number }} [options]  thiefChance — доля воров (тесты задают 0 или 1) */
+  constructor({ rng = Math.random, thiefChance = THIEF_CHANCE } = {}) {
     this.rng = rng;
+    this.thiefChance = thiefChance;
     /** @type {object[]} */
     this.customers = [];
     this.nextId = 1;
@@ -179,8 +197,13 @@ export class CustomerSystem {
     while (this.plan.spawned < this.plan.schedule.length && this.plan.schedule[this.plan.spawned] < minutes) this.plan.spawned += 1;
   }
 
-  /** Новый покупатель на тротуаре (точка появления маршрута). */
-  spawn(game, hall) {
+  /** Воры, которые сейчас в мире. */
+  get thieves() {
+    return this.customers.filter((c) => c.thief);
+  }
+
+  /** Новый покупатель на тротуаре (точка появления маршрута). thief — вор (внешне такой же, docs/05 §9). */
+  spawn(game, hall, { thief = false } = {}) {
     const [col, row] = hall.customerRoutes.spawn;
     const discounted = [...game.discounts.active.keys()];
     const customer = {
@@ -207,8 +230,16 @@ export class CustomerSystem {
       checkoutId: null,
       timer: 0,
       walk: null,
+      thief,
+      /** Украденное: { productId, unitCostCents } по одной единице. */
+      stolen: [],
+      /** Сколько единиц вор хочет украсть (1–15). */
+      quota: thief ? STEAL_MIN + Math.floor(this.rng() * (STEAL_MAX - STEAL_MIN + 1)) : 0,
+      /** Ворота уже сработали на этого вора. */
+      alarmed: false,
     };
     this.nextId += 1;
+    if (thief) customer.list = [];
     // Обход в случайном порядке (docs/05 §4).
     customer.pending = shuffle([...customer.list], this.rng);
     placeAt(customer, col, row);
@@ -231,6 +262,8 @@ export class CustomerSystem {
       ) {
         this.spawn(game, hall);
         this.plan.spawned += 1;
+        // Вместе с покупателем иногда приходит вор (docs/05 §9: «один на десять»).
+        if (this.thiefChance > 0 && this.rng() < this.thiefChance) this.spawn(game, hall, { thief: true });
       }
     }
     for (const c of this.customers) this.#updateCustomer(dt, c, game, hall);
@@ -268,6 +301,101 @@ export class CustomerSystem {
     return { ok: true, done: true, revenueCents: sale.revenueCents };
   }
 
+  /**
+   * Задержание (игрок — E рядом с вором; охранник — догнав). Вор бросает украденное на пол
+   * и убегает без него (docs/05 §9). До первой кражи задержать нельзя.
+   * @returns {boolean} задержан
+   */
+  detain(game, hall, c) {
+    if (!isDetainable(c)) return false;
+    c.stolen.forEach((unit, i) => {
+      const angle = (i / c.stolen.length) * Math.PI * 2;
+      const r = c.stolen.length > 1 ? SCATTER_RADIUS : 0;
+      const goods = createGoods(game.objectIds, unit.productId, unit.unitCostCents);
+      dropItem(hall, goods, c.x + Math.cos(angle) * r, c.y + Math.sin(angle) * r * 0.6);
+    });
+    const count = c.stolen.length;
+    c.stolen = [];
+    c.quota = 0;
+    game.notifications.push(`Вор задержан: бросил ${count} шт.`, 'info');
+    if (c.state !== 'escaping' && c.state !== 'fleeing') this.#setState(c, 'fleeing');
+    return true;
+  }
+
+  #updateThief(dt, c, game, hall) {
+    const routes = hall.customerRoutes;
+    switch (c.state) {
+      case 'thief-decide': {
+        // Ближайший стеллаж, где есть хоть что-то (любые товары, docs/05 §9).
+        const shelf = nearest(hall.objects.filter((o) => o.slots?.some((s) => s.count > 0)), c);
+        if (shelf) {
+          c.shelfId = shelf.id;
+          this.#setState(c, 'thief-to-shelf');
+        } else {
+          // Уже украл — убегает; ничего не нашёл — уходит как обычный посетитель.
+          this.#setState(c, c.stolen.length > 0 ? 'fleeing' : 'leaving');
+        }
+        break;
+      }
+      case 'thief-to-shelf': {
+        const shelf = hall.objects.find((o) => o.id === c.shelfId);
+        if (!shelf) {
+          this.#setState(c, 'thief-decide');
+          break;
+        }
+        if (this.#walk(dt, c, hall, 'inside', standGoals(shelf, customerPassable(hall, 'inside')), shelf.id)) {
+          c.direction = 'up';
+          this.#setState(c, 'stealing');
+        }
+        break;
+      }
+      case 'stealing': {
+        // Игрок подошёл во время кражи — бросает кражу и убегает (docs/05 §9).
+        const player = game.player;
+        if (player.sceneId === hall.id && Math.hypot(player.x - c.x, player.y - c.y) <= SPOT_RADIUS) {
+          this.#setState(c, c.stolen.length > 0 ? 'fleeing' : 'leaving');
+          break;
+        }
+        c.timer += dt;
+        if (c.timer < STEAL_SECONDS) break;
+        c.timer = 0;
+        const shelf = hall.objects.find((o) => o.id === c.shelfId);
+        const index = shelf?.slots?.findIndex((s) => s.count > 0) ?? -1;
+        if (index < 0) {
+          this.#setState(c, 'thief-decide'); // здесь кончилось — другой стеллаж
+          break;
+        }
+        const productId = shelf.slots[index].productId; // при нуле слот забывает товар — запомнить до кражи
+        const [batch] = removeFromSlot(shelf, index, 1);
+        c.stolen.push({ productId, unitCostCents: batch.unitCostCents });
+        if (c.stolen.length >= c.quota) this.#setState(c, 'fleeing');
+        break;
+      }
+      case 'fleeing':
+        if (walkTo(c, dt, customerPassable(hall, 'inside'), toTiles(routes.exit), 'flee', THIEF_FLEE_SPEED)) {
+          // Проход через антикражные ворота с товаром: ворота мигают, уведомление (пользователь 2026-12-07).
+          if (c.stolen.length > 0 && !c.alarmed) {
+            c.alarmed = true;
+            game.alarmSeconds = ALARM_SECONDS;
+            game.notifications.push('Кража!', 'error');
+          }
+          c.inside = false;
+          this.#setState(c, 'escaping');
+        }
+        break;
+      case 'escaping':
+        if (walkTo(c, dt, customerPassable(hall, 'out'), toTiles([routes.despawn]), 'escape', THIEF_FLEE_SPEED)) {
+          // За картой украденное исчезает (docs/05 §9).
+          if (c.stolen.length > 0) game.notifications.push(`Вор ушёл с товаром: ${c.stolen.length} шт.`, 'warning');
+          c.stolen = [];
+          c.state = 'gone';
+        }
+        break;
+      default:
+        break;
+    }
+  }
+
   #setState(c, state) {
     c.state = state;
     c.walk = null;
@@ -288,7 +416,14 @@ export class CustomerSystem {
         }
         break;
       case 'entering':
-        if (this.#walk(dt, c, hall, 'in', toTiles(routes.entrance))) this.#setState(c, 'shopping');
+        if (this.#walk(dt, c, hall, 'in', toTiles(routes.entrance))) this.#setState(c, c.thief ? 'thief-decide' : 'shopping');
+        break;
+      case 'thief-decide':
+      case 'thief-to-shelf':
+      case 'stealing':
+      case 'fleeing':
+      case 'escaping':
+        this.#updateThief(dt, c, game, hall);
         break;
       case 'shopping':
         this.#decide(c, game, hall);

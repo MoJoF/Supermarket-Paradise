@@ -13,10 +13,10 @@ export const ROLES = Object.freeze({
 export const ROLE_IDS = Object.freeze(Object.keys(ROLES));
 
 /**
- * Должности, у которых пока нет задач: воров нет до этапа 10, поломок и загрязнений нет
- * (пользователь 2026-12-07: нанять можно, в списке — пометка «нет задач»).
+ * Должности, у которых пока нет задач: поломок и загрязнений нет (пользователь 2026-12-07: нанять можно,
+ * в списке — пометка «нет задач»). Охранник работает с этапа 10а.
  */
-export const ROLES_WITHOUT_TASKS = Object.freeze(new Set(['guard', 'technician', 'cleaner']));
+export const ROLES_WITHOUT_TASKS = Object.freeze(new Set(['technician', 'cleaner']));
 
 /** Начальные кадровые слоты: по одному на должность (docs/06 §2). Дополнительные — за очки развития (улучшений пока нет). */
 export const INITIAL_SLOTS_PER_ROLE = 1;

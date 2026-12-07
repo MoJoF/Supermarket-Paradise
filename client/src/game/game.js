@@ -31,6 +31,8 @@ import { Progression } from './economy/progression.js';
 import { CustomerSystem, checkoutSpot } from './customers/customers.js';
 import { Notifications } from './notifications.js';
 import { StaffSystem } from './staff/staff.js';
+import { clearGoods, isDetainable, returnGoods } from './security/theft.js';
+import { INTERACT_RADIUS, distanceToRect } from './interaction/targets.js';
 
 /** Намерение игрока, в котором есть только движение (для тестов и простых вызовов). */
 export const moveIntent = (move) => ({
@@ -66,8 +68,11 @@ export const DAY_START_POINT = Object.freeze({ sceneId: SCENE_ID.HALL, col: 1, r
 const SHELF_TYPES = new Set(['shelf-small', 'wall-shelf']);
 
 export class Game {
-  /** @param {{ rng?: () => number }} [options]  rng — случайные числа покупателей (тесты задают свой) */
-  constructor({ rng = Math.random } = {}) {
+  /**
+   * @param {{ rng?: () => number, thiefChance?: number }} [options]  rng — случайные числа покупателей
+   *   (тесты задают свой); thiefChance — доля воров (по умолчанию docs/05 §9, тесты задают 0)
+   */
+  constructor({ rng = Math.random, thiefChance } = {}) {
     /** Генератор постоянных ID объектов; его счётчик сохраняется вместе с миром. */
     this.objectIds = new ObjectIdGenerator();
     this.scenes = createScenes(this.objectIds);
@@ -105,7 +110,9 @@ export class Game {
     /** Поражение: денег не хватило на аренду (docs/04 §2). @type {{ day: number, reason: string, stats: object } | null} */
     this.defeat = null;
     /** Покупатели, план дня и очереди касс (этап 8). */
-    this.customers = new CustomerSystem({ rng });
+    this.customers = new CustomerSystem({ rng, thiefChance });
+    /** Сколько ещё секунд мигают антикражные ворота (вор с товаром прошёл через них). */
+    this.alarmSeconds = 0;
     /** Уведомления справа снизу (docs/09 §10). */
     this.notifications = new Notifications();
     /**
@@ -193,6 +200,8 @@ export class Game {
       return { ok: true, defeat: true };
     }
     this.applyMoney('rent', -rent);
+    // Неподобранный брошенный ворами товар исчезает в конце дня (docs/05 §9).
+    clearGoods(this.scenes);
     this.day.phase = 'summary';
     this.computerOpen = false;
     this.daySummary = { day: this.day.day, stats: this.ledger.dayStats(), remaining: DAY_SUMMARY_SECONDS };
@@ -265,7 +274,7 @@ export class Game {
       },
       scene,
       tileSize: GAME_CONFIG.tileSize,
-      targets: [...this.targets, ...pickupTargets(scene), ...this.#objectTargets(scene)],
+      targets: this.#thiefTargetsNear(scene) ?? [...this.targets, ...pickupTargets(scene), ...this.#objectTargets(scene)],
       intent: {
         pressed: intent.interactPressed,
         held: intent.interactHeld,
@@ -326,6 +335,7 @@ export class Game {
   #tickDisplay(dt) {
     for (const change of this.balanceChanges) change.remaining -= dt;
     this.balanceChanges = this.balanceChanges.filter((c) => c.remaining > 0);
+    this.alarmSeconds = Math.max(0, this.alarmSeconds - dt);
     for (const popup of this.popups) popup.remaining -= dt;
     this.popups = this.popups.filter((p) => p.remaining > 0);
   }
@@ -416,13 +426,47 @@ export class Game {
     return targets;
   }
 
+  /**
+   * Вор с товаром рядом — единственная цель: E задерживает его (пользователь 2026-12-07), стеллажи
+   * и коробки рядом не мешают. До первой кражи вор — обычный покупатель, целью не бывает (docs/05 §9).
+   * @returns {object[] | null} цели-воры или null, если рядом таких нет
+   */
+  #thiefTargetsNear(scene) {
+    if (scene !== this.hall) return null;
+    const ts = GAME_CONFIG.tileSize;
+    const targets = this.customers.thieves.filter(isDetainable).map((c) => ({
+      id: `thief:${c.id}`,
+      sceneId: scene.id,
+      rect: { x: c.x - ts * 0.4, y: c.y - ts * 1.4, w: ts * 0.8, h: ts * 1.4 },
+      kind: 'action',
+      holdSeconds: 0,
+      hintKey: 'interact',
+      available: true,
+      unavailableReason: '',
+      thief: true,
+    }));
+    const near = targets.filter((t) => distanceToRect(this.player.x, this.player.y, t.rect) <= INTERACT_RADIUS);
+    return near.length > 0 ? near : null;
+  }
+
   #handleInteraction(scene, event, events) {
     if (event.type !== 'interact') return;
+    if (event.targetId.startsWith('thief:')) {
+      const thief = this.customers.customers.find((c) => `thief:${c.id}` === event.targetId);
+      if (thief && this.customers.detain(this, this.hall, thief)) events.push({ type: 'detain', targetId: thief.id });
+      return;
+    }
     if (event.targetId.includes('@')) {
       this.#rackInteraction(scene, event, events);
       return;
     }
     const item = (scene.items ?? []).find((o) => o.id === event.targetId);
+    if (item?.kind === 'goods') {
+      // Брошенный вором товар: сразу закупочная цена на баланс, предмет исчезает (пользователь 2026-12-07).
+      const cents = returnGoods(this, scene, item);
+      events.push({ type: 'return-goods', targetId: item.id, cents });
+      return;
+    }
     if (item) {
       // Игрок держит только один предмет (docs/08 §2).
       if (this.carrying) {

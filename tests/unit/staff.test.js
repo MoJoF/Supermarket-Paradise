@@ -138,7 +138,7 @@ test('переходы: из зала на склад — через дверь 
 
 test('без задачи сотрудник идёт в кабинет; во время итогов дня стоит', () => {
   const game = new Game();
-  const m = game.staff.hire(game, 'guard').member;
+  const m = game.staff.hire(game, 'technician').member;
   m.sceneId = 'hall';
   game.player.placeAtTile('hall', 8, 8);
   m.x = 8 * 32 + 16;

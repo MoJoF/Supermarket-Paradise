@@ -11,7 +11,9 @@ import { escapeHtml as escape, holdRenderWhilePressed, isEditing } from './html.
 export function memberStatus(member) {
   if (ROLES_WITHOUT_TASKS.has(member.role)) return 'нет задач';
   const task = member.task;
-  if (!task) return 'ждёт в кабинете';
+  if (!task) return member.role === 'guard' ? 'патрулирует снаружи' : 'ждёт в кабинете';
+  if (task.type === 'chase') return 'преследует вора';
+  if (task.type === 'collect') return 'подбирает товар';
   if (task.type === 'checkout') return member.seatedAt ? 'за кассой' : 'идёт к кассе';
   if (task.type === 'deliver') return member.carrying ? 'несёт коробку на склад' : 'идёт за коробкой';
   if (task.type === 'restock') return member.carrying ? 'пополняет стеллаж' : 'идёт за товаром';
