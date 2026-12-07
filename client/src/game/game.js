@@ -22,7 +22,7 @@ export class Game {
       tileSize: GAME_CONFIG.tileSize,
     });
     // Новая игра начинается в кабинете (docs/04 §1: «Игрок находится в кабинете»).
-    this.player.placeAtTile(SCENE_ID.OFFICE, 4, 4);
+    this.player.placeAtTile(SCENE_ID.OFFICE, 4, 6);
     this.interaction = new InteractionController();
     /** Цели взаимодействия всех сцен. Пока пусто: объекты появятся на этапе 5. */
     this.targets = [];

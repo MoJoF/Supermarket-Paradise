@@ -4,12 +4,12 @@
 
 import { GAME_CONFIG } from '../core/config.js';
 import { TILE } from '../game/world/tile-map.js';
-import { EQUIPMENT_TYPES, fillState } from '../game/world/equipment-catalog.js';
+import { EQUIPMENT_TYPES, SHELF_SLOT_CAPACITY, fillState } from '../game/world/equipment-catalog.js';
 import { getProduct } from '../game/data/products.js';
 import { computeCamera } from '../game/world/camera.js';
 import { walkFrame } from '../game/player/walk-animation.js';
 import { drawPixelText } from './pixel-shapes.js';
-import { ATLAS_SPRITES, SPRITE_SCALE, WALL_COLOR } from './sprite-catalog.js';
+import { ATLAS_SPRITES, SPRITE_SCALE } from './sprite-catalog.js';
 import { drawInteraction } from './interaction-renderer.js';
 import { atlasSpriteSize, drawAtlasSprite, drawCharacter, drawGoodsSprite, drawSheetRect, goodsSpriteSize } from './sprite-draw.js';
 
@@ -71,16 +71,18 @@ function drawTiles(ctx, assets, map, cam, width, height, ts) {
 
   for (let row = row0; row <= row1; row += 1) {
     for (let col = col0; col <= col1; col += 1) {
-      drawTile(ctx, assets, map.kindAt(col, row), col, row, col * ts - cam.x, row * ts - cam.y, ts);
+      drawTile(ctx, assets, map, map.kindAt(col, row), col, row, col * ts - cam.x, row * ts - cam.y, ts);
     }
   }
 }
 
-function drawTile(ctx, assets, kind, col, row, x, y, ts) {
+function drawTile(ctx, assets, map, kind, col, row, x, y, ts) {
   switch (kind) {
     case TILE.WALL:
-      ctx.fillStyle = WALL_COLOR;
-      ctx.fillRect(x, y, ts, ts);
+      drawWall(ctx, assets, map, col, row, x, y, ts);
+      break;
+    case TILE.WALL_FACE:
+      drawWallFace(ctx, assets, map, col, row, x, y);
       break;
     case TILE.DOOR:
       ctx.fillStyle = DOOR_COLOR;
@@ -107,6 +109,57 @@ function drawTile(ctx, assets, kind, col, row, x, y, ts) {
   }
 }
 
+const OUTDOOR = new Set([TILE.SIDEWALK, TILE.ASPHALT, TILE.ROAD_MARK]);
+const INTERIOR = new Set([TILE.FLOOR, TILE.DOOR, TILE.WALL_FACE]);
+/** Толщина тонкой стены (вид сбоку и сзади): 6 px текстуры ×2. */
+const BAR = 12;
+
+/**
+ * Стена «вид спереди»: срез текстуры wall-panel (48×48 = 3×3 тайла по 16 px).
+ * Ряд среза — номер клетки стены сверху (0..2), столбец — левый край, середина или правый край.
+ */
+function drawWallFace(ctx, assets, map, col, row, x, y) {
+  let level = 0;
+  while (level < 2 && map.kindAt(col, row - level - 1) === TILE.WALL_FACE) level += 1;
+  const leftEdge = map.kindAt(col - 1, row) !== TILE.WALL_FACE;
+  const rightEdge = map.kindAt(col + 1, row) !== TILE.WALL_FACE;
+  const third = leftEdge ? 0 : rightEdge ? 2 : 1;
+  const [px, py] = ATLAS_SPRITES['wall-panel'];
+  drawSheetRect(ctx, assets.atlas, [px + third * 16, py + level * 16, 16, 16], x, y);
+}
+
+/**
+ * Тонкая стена: вид сбоку (вертикальная полоса) или сзади (горизонтальная) со стороны помещения.
+ * Остальная часть клетки — то, что снаружи: тротуар у улицы или пустота.
+ */
+function drawWall(ctx, assets, map, col, row, x, y, ts) {
+  const at = (dc, dr) => map.kindAt(col + dc, row + dr);
+  const outdoor = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dc, dr]) => OUTDOOR.has(at(dc, dr)));
+  if (outdoor) {
+    ctx.fillStyle = (col + row) % 2 === 0 ? SIDEWALK_A : SIDEWALK_B;
+  } else {
+    ctx.fillStyle = '#000';
+  }
+  ctx.fillRect(x, y, ts, ts);
+
+  const [vx, vy] = ATLAS_SPRITES['wall-bar-v'];
+  const [hx, hy] = ATLAS_SPRITES['wall-bar-h'];
+  const inside = (dc, dr) => INTERIOR.has(at(dc, dr));
+  const vertical = [vx, vy, 6, 16];
+  const horizontal = [hx, hy, 16, 6];
+  if (inside(-1, 0)) drawSheetRect(ctx, assets.atlas, vertical, x, y);
+  if (inside(1, 0)) drawSheetRect(ctx, assets.atlas, vertical, x + ts - BAR, y);
+  if (inside(0, -1)) drawSheetRect(ctx, assets.atlas, horizontal, x, y);
+  if (inside(0, 1)) drawSheetRect(ctx, assets.atlas, horizontal, x, y + ts - BAR);
+  // Внешние углы: помещение только по диагонали.
+  const corner = [hx, hy, 6, 6];
+  for (const [dc, dr] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    if (inside(dc, dr) && !inside(dc, 0) && !inside(0, dr)) {
+      drawSheetRect(ctx, assets.atlas, corner, dc < 0 ? x : x + ts - BAR, dr < 0 ? y : y + ts - BAR);
+    }
+  }
+}
+
 /** Блок пола 32×32 исходника покрывает 2×2 тайла игры: берём нужную четверть. */
 function drawFloor(ctx, assets, col, row, x, y) {
   const [bx, by] = ATLAS_SPRITES['floor-tile'];
@@ -130,9 +183,24 @@ const SHELF_LAYOUTS = {
   'shelf-wide': { boards: [10, 18, 26], left: 1, right: 47 },
 };
 
-/** Сколько упаковок рисовать в слоте: пусто — 0, не полностью — 1, заполнен — 2 (рядом, без наложения). */
-const UNITS_BY_STATE = { empty: 0, partial: 1, full: 2 };
-const UNIT_GAP = 2;
+/**
+ * Ряды торгового стеллажа (сверху вниз) по эскизу пользователя (Screenshot_2.png):
+ * чем ниже ряд, тем мельче товар и тем больше упаковок помещается.
+ * scale — масштаб текстуры товара, lift — подъём над линией полки (px экрана), max — упаковок при 16/16.
+ */
+const SHELF_ROWS = [
+  { scale: 0.75, lift: 6, max: 3, gap: 2 },
+  { scale: 0.5, lift: 5, max: 4, gap: 2 },
+  { scale: 0.4, lift: 2, max: 5, gap: 1 },
+];
+
+/** Сколько упаковок показать: пусто — 0, заполнен — max, не полностью — пропорционально, от 1 до max−1. */
+export function visibleUnits(count, max) {
+  const state = fillState(count);
+  if (state === 'empty') return 0;
+  if (state === 'full') return max;
+  return Math.min(max - 1, Math.max(1, Math.ceil((count / SHELF_SLOT_CAPACITY) * max)));
+}
 
 function objectDrawable(object, ts) {
   const type = EQUIPMENT_TYPES[object.type];
@@ -154,17 +222,19 @@ function drawShelfGoods(ctx, assets, object, sprite, spriteX, spriteY) {
   if (!layout) return;
   const half = ((layout.right - layout.left) * SPRITE_SCALE) / 2;
   object.slots.forEach((slot, i) => {
-    const units = UNITS_BY_STATE[fillState(slot.count)];
-    if (units === 0 || !getProduct(slot.productId)) return;
-    const board = layout.boards[Math.floor(i / 2)];
-    if (board === undefined) return;
-    const goods = goodsSpriteSize(slot.productId);
+    const level = Math.floor(i / 2);
+    const board = layout.boards[level];
+    const rowStyle = SHELF_ROWS[level];
+    if (board === undefined || !rowStyle || !getProduct(slot.productId)) return;
+    const units = visibleUnits(slot.count, rowStyle.max);
+    if (units === 0) return;
+    const goods = goodsSpriteSize(slot.productId, rowStyle.scale);
     const regionX = spriteX + layout.left * SPRITE_SCALE + (i % 2) * half;
-    const total = units * goods.w + (units - 1) * UNIT_GAP;
+    const total = units * goods.w + (units - 1) * rowStyle.gap;
     const startX = Math.round(regionX + (half - total) / 2);
-    const y = spriteY + board * SPRITE_SCALE - goods.h;
+    const y = Math.round(spriteY + board * SPRITE_SCALE - rowStyle.lift - goods.h);
     for (let u = 0; u < units; u += 1) {
-      drawGoodsSprite(ctx, assets, slot.productId, startX + u * (goods.w + UNIT_GAP), y);
+      drawGoodsSprite(ctx, assets, slot.productId, startX + u * (goods.w + rowStyle.gap), y, rowStyle.scale);
     }
   });
 }

@@ -9,6 +9,8 @@ export const TILE = Object.freeze({
   ASPHALT: 4,
   /** Разметка дороги: проходима, как и асфальт. */
   ROAD_MARK: 5,
+  /** Стена «вид спереди» (верхняя стена комнаты, 3 клетки высотой). Непроходима; на неё вешаются настенные стеллажи. */
+  WALL_FACE: 6,
 });
 
 const LEGEND = Object.freeze({
@@ -18,6 +20,7 @@ const LEGEND = Object.freeze({
   D: TILE.DOOR,
   '~': TILE.ASPHALT,
   ':': TILE.ROAD_MARK,
+  F: TILE.WALL_FACE,
 });
 
 export class TileMap {
@@ -81,8 +84,14 @@ export class TileMap {
     return this.inBounds(col, row) ? this.kinds[row * this.cols + col] : TILE.WALL;
   }
 
+  /** Стена любого вида (вне карты тоже стена). */
+  isWall(col, row) {
+    const kind = this.kindAt(col, row);
+    return kind === TILE.WALL || kind === TILE.WALL_FACE;
+  }
+
   /** Непроходимо: стена, граница карты или оборудование. */
   isSolid(col, row) {
-    return this.kindAt(col, row) === TILE.WALL || this.isBlocked(col, row);
+    return this.isWall(col, row) || this.isBlocked(col, row);
   }
 }

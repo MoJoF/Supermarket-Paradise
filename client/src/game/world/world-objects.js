@@ -70,13 +70,32 @@ export function canPlace(scene, typeId, col, row, { ignoreId } = {}) {
   const tiles = objectTiles({ type: typeId, col, row });
   const ignored = ignoreId ? scene.objects.find((o) => o.id === ignoreId) : null;
   const ownTiles = ignored ? tileKeys(objectTiles(ignored)) : new Set();
-  const wanted = type.surface === 'sidewalk' ? TILE.SIDEWALK : TILE.FLOOR;
+  const { map } = scene;
 
   for (const t of tiles) {
-    if (!scene.map.inBounds(t.col, t.row)) return { ok: false, reason: 'За пределами помещения' };
-    if (scene.map.kindAt(t.col, t.row) !== wanted) return { ok: false, reason: 'Нельзя ставить на эту клетку' };
-    if (scene.map.isBlocked(t.col, t.row) && !ownTiles.has(`${t.col},${t.row}`)) {
+    if (!map.inBounds(t.col, t.row)) return { ok: false, reason: 'За пределами помещения' };
+    if (map.isBlocked(t.col, t.row) && !ownTiles.has(`${t.col},${t.row}`)) {
       return { ok: false, reason: 'Клетка занята' };
+    }
+  }
+
+  if (type.mount === 'wall') {
+    // Только нижний ряд стены «вид спереди», под ним пол (стеллаж висит на стене).
+    const onWall = tiles.every(
+      (t) => map.kindAt(t.col, t.row) === TILE.WALL_FACE && map.kindAt(t.col, t.row + 1) === TILE.FLOOR,
+    );
+    return onWall ? { ok: true } : { ok: false, reason: 'Этот стеллаж вешается только на стену' };
+  }
+
+  const wanted = type.surface === 'sidewalk' ? TILE.SIDEWALK : TILE.FLOOR;
+  for (const t of tiles) {
+    if (map.kindAt(t.col, t.row) !== wanted) return { ok: false, reason: 'Нельзя ставить на эту клетку' };
+    // Не вплотную к стенам и дверям (решение пользователя 2026-12-07).
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const kind = map.kindAt(t.col + dc, t.row + dr);
+      if (kind === TILE.WALL || kind === TILE.WALL_FACE || kind === TILE.DOOR) {
+        return { ok: false, reason: 'Нельзя ставить вплотную к стене' };
+      }
     }
   }
 

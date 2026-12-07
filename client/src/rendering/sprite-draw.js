@@ -24,14 +24,15 @@ export function atlasSpriteSize(id) {
 export function goodsSpriteSize(productId, scale = 1) {
   const rect = GOODS_SPRITES[productId];
   if (!rect) return { w: 0, h: 0 };
-  return { w: rect[2] * scale, h: rect[3] * scale };
+  return { w: Math.round(rect[2] * scale), h: Math.round(rect[3] * scale) };
 }
 
 /** Рисует произвольный прямоугольник листа. (dx, dy) — левый верхний угол на экране. */
 export function drawSheetRect(ctx, image, rect, dx, dy, flip = false, scale = SPRITE_SCALE) {
   const [sx, sy, sw, sh] = rect;
-  const w = sw * scale;
-  const h = sh * scale;
+  // Дробный масштаб (товары на полках) округляется до целых пикселей; сглаживание выключено.
+  const w = Math.round(sw * scale);
+  const h = Math.round(sh * scale);
   if (!image) {
     ctx.fillStyle = MISSING_COLOR;
     ctx.fillRect(dx, dy, w, h);

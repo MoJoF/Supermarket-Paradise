@@ -235,8 +235,8 @@ test('игра: демонстрационная цель у компьютер�
   const game = new Game();
   game.targets = createDemoTargets(game.scenes);
   assert.ok(game.targets.length >= 5);
-  // Рядом со столом в кабинете (стол: клетки 4–5, ряд 2).
-  game.player.placeAtTile(SCENE_ID.OFFICE, 4, 3);
+  // Рядом со столом в кабинете (стол: клетки 4–5, ряд 5).
+  game.player.placeAtTile(SCENE_ID.OFFICE, 4, 6);
   const idle = moveIntent({ x: 0, y: 0 });
   const desk = game.scenes.get(SCENE_ID.OFFICE).objects.find((o) => o.type === 'computer-desk');
   game.update(0.05, idle);
@@ -248,7 +248,7 @@ test('игра: демонстрационная цель у компьютер�
 test('игра: демо-касса держит игрока на месте, пока кнопка зажата', () => {
   const game = new Game();
   game.targets = createDemoTargets(game.scenes);
-  game.player.placeAtTile(SCENE_ID.HALL, 14, 9);
+  game.player.placeAtTile(SCENE_ID.HALL, 14, 11);
   const idle = moveIntent({ x: 0, y: 0 });
   game.update(0.05, idle);
   game.update(0.05, { ...idle, interactPressed: true, interactHeld: true });

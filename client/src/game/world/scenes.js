@@ -18,30 +18,39 @@ export const SCENE_ID = Object.freeze({
   WAREHOUSE: 'warehouse',
 });
 
-// Зал 20×11 тайлов внутри + улица ниже: 2 ряда тротуара и 4 ряда асфальтовой дороги
-// с разметкой. Вход в магазин — 2 клетки в нижней стене. Улица — часть сцены зала (docs/07).
+// Стены: верхняя стена каждой комнаты — «вид спереди» (F), 3 клетки высотой, как текстура стены
+// (48 px текстуры = 3 тайла). Боковые и нижние стены (#) рисуются тонкими: вид сбоку и сзади.
+// Оборудование на полу не ставится вплотную к стенам (решение пользователя 2026-12-07).
+
+// Зал: 18×9 клеток пола. Выход на улицу — справа, 2 клетки (решение пользователя 2026-12-07).
+// Снаружи: тротуар справа от зала и вдоль улицы, ниже — асфальтовая дорога с разметкой.
+// Улица — часть сцены зала (docs/07). ВРЕМЕННО: размеры и положение выхода не утверждены.
 const HALL_ROWS = [
-  '####################',
-  '#..................#',
-  '#..................#',
-  '#..................#',
-  '#..................#',
-  'D..................#', // дверь в кабинет (левая сторона)
-  '#..................#',
-  '#..................#',
-  '#..................#',
-  '#..................#',
-  '#########..#########', // вход с улицы
-  '====================', // тротуар
-  '====================',
-  '~~~~~~~~~~~~~~~~~~~~', // дорога
-  '::::::::::::::::::::', // разметка
-  '~~~~~~~~~~~~~~~~~~~~',
-  '~~~~~~~~~~~~~~~~~~~~',
+  '#FFFFFFFFFFFFFFFFFF#==',
+  '#FFFFFFFFFFFFFFFFFF#==',
+  '#FFFFFFFFFFFFFFFFFF#==',
+  '#..................#==',
+  '#..................#==',
+  '#..................#==',
+  '#..................#==',
+  'D..................#==', // дверь в кабинет (левая сторона)
+  '#..................#==',
+  '#...................==', // выход на улицу (правая сторона)
+  '#...................==',
+  '#..................#==',
+  '####################==',
+  '======================', // тротуар
+  '======================',
+  '~~~~~~~~~~~~~~~~~~~~~~', // дорога
+  '::::::::::::::::::::::', // разметка
+  '~~~~~~~~~~~~~~~~~~~~~~',
+  '~~~~~~~~~~~~~~~~~~~~~~',
 ];
 
 const OFFICE_ROWS = [
-  '##########',
+  '#FFFFFFFF#',
+  '#FFFFFFFF#',
+  '#FFFFFFFF#',
   '#........#',
   '#........#',
   '#........#',
@@ -51,10 +60,12 @@ const OFFICE_ROWS = [
   '##########',
 ];
 
-// Склад 16×10 внутри (18×12 с учётом стен): больше одного экрана по высоте, камера прокручивает.
+// Склад 16×10 клеток пола: больше одного экрана, камера прокручивает.
 // ВРЕМЕННО: размер не утверждён; склад будет расширяться (этап 11).
 const WAREHOUSE_ROWS = [
-  '##################',
+  '#FFFFFFFFFFFFFFFF#',
+  '#FFFFFFFFFFFFFFFF#',
+  '#FFFFFFFFFFFFFFFF#',
   '#................#',
   '#................#',
   '#................#',
@@ -85,16 +96,16 @@ const WAREHOUSE_ROWS = [
  */
 const INITIAL_OBJECTS = {
   [SCENE_ID.HALL]: [
-    { type: 'shelf-small', col: 3, row: 2 },
-    { type: 'shelf-wide', col: 12, row: 2 },
-    { type: 'checkout', col: 13, row: 8 },
-    { type: 'trash-can', col: 11, row: 9 }, // у входа, с внутренней стороны
-    { type: 'mailbox', col: 2, row: 11 },
+    { type: 'shelf-small', col: 3, row: 5 }, // спрайт высокий: ряд 5, чтобы не касаться стены
+    { type: 'wall-shelf', col: 12, row: 2 }, // на стене (нижний ряд стены)
+    { type: 'checkout', col: 13, row: 10 },
+    { type: 'trash-can', col: 11, row: 10 }, // у бывшего входа; от стены отступ в клетку
+    { type: 'mailbox', col: 2, row: 14 },
   ],
-  [SCENE_ID.OFFICE]: [{ type: 'computer-desk', col: 4, row: 2 }],
+  [SCENE_ID.OFFICE]: [{ type: 'computer-desk', col: 4, row: 5 }],
   [SCENE_ID.WAREHOUSE]: [
-    { type: 'warehouse-rack', col: 2, row: 3 },
-    { type: 'warehouse-rack', col: 6, row: 3 },
+    { type: 'warehouse-rack', col: 2, row: 6 },
+    { type: 'warehouse-rack', col: 6, row: 6 },
   ],
 };
 
@@ -115,22 +126,22 @@ export function createScenes(ids = new ObjectIdGenerator()) {
   scenes.set(
     SCENE_ID.HALL,
     createScene(SCENE_ID.HALL, HALL_ROWS, [
-      { col: 0, row: 5, toScene: SCENE_ID.OFFICE, spawnCol: 8, spawnRow: 4 },
+      { col: 0, row: 7, toScene: SCENE_ID.OFFICE, spawnCol: 8, spawnRow: 6 },
     ], ids),
   );
 
   scenes.set(
     SCENE_ID.OFFICE,
     createScene(SCENE_ID.OFFICE, OFFICE_ROWS, [
-      { col: 0, row: 4, toScene: SCENE_ID.WAREHOUSE, spawnCol: 16, spawnRow: 6 },
-      { col: 9, row: 4, toScene: SCENE_ID.HALL, spawnCol: 1, spawnRow: 5 },
+      { col: 0, row: 6, toScene: SCENE_ID.WAREHOUSE, spawnCol: 16, spawnRow: 8 },
+      { col: 9, row: 6, toScene: SCENE_ID.HALL, spawnCol: 1, spawnRow: 7 },
     ], ids),
   );
 
   scenes.set(
     SCENE_ID.WAREHOUSE,
     createScene(SCENE_ID.WAREHOUSE, WAREHOUSE_ROWS, [
-      { col: 17, row: 6, toScene: SCENE_ID.OFFICE, spawnCol: 1, spawnRow: 4 },
+      { col: 17, row: 8, toScene: SCENE_ID.OFFICE, spawnCol: 1, spawnRow: 6 },
     ], ids),
   );
 

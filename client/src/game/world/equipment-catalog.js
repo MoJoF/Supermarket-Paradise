@@ -10,6 +10,8 @@
 //   zones       — где можно ставить. Названо только для торговых и складских стеллажей.
 //   fixed       — зафиксированные объекты: нельзя двигать и продавать (компьютер, почтовый ящик).
 //   sellable    — false: можно двигать, но продажа не предусмотрена (мусорка).
+//   mount       — 'wall': только на стене (нижний ряд стены «вид спереди»), на пол нельзя (пользователь).
+//   Остальное оборудование ставится на пол и не вплотную к стенам (пользователь).
 
 /** Вместимость одного слота стеллажа (docs/07 §7 пример «8 / 16», решение пользователя). */
 export const SHELF_SLOT_CAPACITY = 16;
@@ -22,13 +24,14 @@ export const SELL_REFUND_RATE = 0.75;
  * @property {string} sprite  id спрайта в ATLAS_SPRITES
  * @property {number} cols
  * @property {number} rows
- * @property {'shelf'|'warehouse-shelf'|'checkout'|'fridge'|'storage'|'desk'|'trash'|'mailbox'|'coffee'|'camera'} kind
+ * @property {'shelf'|'warehouse-shelf'|'checkout'|'fridge'|'storage'|'desk'|'trash'|'mailbox'|'coffee'|'camera'|'gate'} kind
  * @property {number | null} cost
  * @property {boolean} [fixed]
  * @property {boolean} [sellable]
  * @property {string[]} [zones]  id сцен, где разрешена установка
  * @property {'floor'|'sidewalk'} [surface]  по умолчанию 'floor'
  * @property {number} [slotCount]
+ * @property {'wall'} [mount]
  */
 
 /** @type {Readonly<Record<string, EquipmentType>>} */
@@ -36,20 +39,24 @@ export const EQUIPMENT_TYPES = Object.freeze({
   // Торговые стеллажи: «стеллаж в зал — 200».
   // 3 ряда, на каждом 2 вида товара (пользователь): слоты 0–1 — верхний ряд, 2–3 — средний, 4–5 — нижний.
   'shelf-small': { sprite: 'shelf-small', cols: 3, rows: 1, kind: 'shelf', cost: 200, zones: ['hall'], slotCount: 6 },
-  'shelf-wide': { sprite: 'shelf-wide', cols: 3, rows: 1, kind: 'shelf', cost: 200, zones: ['hall'], slotCount: 6 },
+  // Настенный стеллаж: только на стене (пользователь). Стоимость отдельно не названа — взята как у стеллажа в зал.
+  'wall-shelf': { sprite: 'shelf-wide', cols: 3, rows: 1, kind: 'shelf', cost: 200, zones: ['hall'], slotCount: 6, mount: 'wall' },
   // Складской стеллаж: «стеллаж на склад — 300».
   'warehouse-rack': { sprite: 'warehouse-rack', cols: 3, rows: 1, kind: 'warehouse-shelf', cost: 300, zones: ['warehouse'] },
   checkout: { sprite: 'checkout', cols: 4, rows: 1, kind: 'checkout', cost: 3000 },
-  'storage-unit-a': { sprite: 'storage-unit-a', cols: 2, rows: 1, kind: 'storage', cost: 1000 },
-  'storage-unit-b': { sprite: 'storage-unit-b', cols: 2, rows: 1, kind: 'storage', cost: 1000 },
+  'storage-unit': { sprite: 'storage-unit', cols: 2, rows: 1, kind: 'storage', cost: 1000 },
   'coffee-machine': { sprite: 'coffee-machine', cols: 2, rows: 1, kind: 'coffee', cost: 10000 },
   // Холодильники: 500–1000 по размеру текстуры — маленький 500, большие 1000 (пользователь).
   'meat-fridge': { sprite: 'meat-fridge', cols: 3, rows: 1, kind: 'fridge', cost: 1000 },
   'meat-semi-fridge': { sprite: 'meat-semi-fridge', cols: 3, rows: 1, kind: 'fridge', cost: 1000 },
   'frozen-fridge': { sprite: 'frozen-fridge', cols: 3, rows: 1, kind: 'fridge', cost: 500 },
   'video-camera': { sprite: 'video-camera', cols: 1, rows: 1, kind: 'camera', cost: 500 },
-  // Стеллаж для овощей с весами: стоимость, слоты и правила не названы.
-  'veg-rack-scales': { sprite: 'veg-rack-scales', cols: 5, rows: 1, kind: 'shelf', cost: null, zones: ['hall'] },
+  // Стеллаж для овощей с весами: 12 видов товара — 6 сверху, 6 снизу (пользователь). Стоимость не названа.
+  'veg-rack-scales': { sprite: 'veg-rack-scales', cols: 5, rows: 1, kind: 'shelf', cost: null, zones: ['hall'], slotCount: 12 },
+  // Одиночная корзинка для овощей: один вид товара, $100 (пользователь).
+  'veg-basket': { sprite: 'veg-basket', cols: 1, rows: 1, kind: 'shelf', cost: 100, zones: ['hall'], slotCount: 1 },
+  // Арка антикражных ворот: сканеры у выхода, чтобы никто не украл (пользователь). Стоимость не названа.
+  'anti-theft-gate': { sprite: 'anti-theft-gate', cols: 1, rows: 1, kind: 'gate', cost: null, zones: ['hall'] },
   // Постоянные объекты.
   'computer-desk': { sprite: 'computer-desk', cols: 2, rows: 1, kind: 'desk', cost: null, fixed: true },
   // Мусорка: у входа внутри зала, можно перемещать (пользователь). Продажа не названа.

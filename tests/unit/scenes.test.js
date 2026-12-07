@@ -93,18 +93,27 @@ test('все проходимые клетки каждой сцены связ�
 
 test('улица — часть сцены зала: тротуар, асфальтовая дорога с разметкой', () => {
   const { map } = scenes.get(SCENE_ID.HALL);
-  assert.equal(map.kindAt(0, 11), TILE.SIDEWALK);
-  assert.equal(map.kindAt(5, 13), TILE.ASPHALT);
-  assert.equal(map.kindAt(5, 14), TILE.ROAD_MARK);
-  assert.equal(map.kindAt(19, 16), TILE.ASPHALT);
+  assert.equal(map.kindAt(0, 13), TILE.SIDEWALK);
+  assert.equal(map.kindAt(20, 3), TILE.SIDEWALK); // тротуар справа от зала
+  assert.equal(map.kindAt(5, 15), TILE.ASPHALT);
+  assert.equal(map.kindAt(5, 16), TILE.ROAD_MARK);
+  assert.equal(map.kindAt(21, 18), TILE.ASPHALT);
 });
 
-test('вход в магазин — проём в нижней стене между залом и тротуаром', () => {
+test('выход на улицу — проём в правой стене зала; нижняя стена сплошная', () => {
   const { map } = scenes.get(SCENE_ID.HALL);
-  assert.equal(map.kindAt(9, 10), TILE.FLOOR);
-  assert.equal(map.kindAt(10, 10), TILE.FLOOR);
-  assert.equal(map.kindAt(8, 10), TILE.WALL);
-  assert.equal(map.kindAt(11, 10), TILE.WALL);
-  assert.equal(map.kindAt(9, 9), TILE.FLOOR);
-  assert.equal(map.kindAt(9, 11), TILE.SIDEWALK);
+  assert.equal(map.kindAt(19, 9), TILE.FLOOR);
+  assert.equal(map.kindAt(19, 10), TILE.FLOOR);
+  assert.equal(map.kindAt(19, 8), TILE.WALL);
+  assert.equal(map.kindAt(19, 11), TILE.WALL);
+  assert.equal(map.kindAt(20, 9), TILE.SIDEWALK);
+  for (let c = 0; c < 20; c += 1) assert.equal(map.kindAt(c, 12), TILE.WALL, `нижняя стена ${c}`);
+});
+
+test('верхняя стена каждой комнаты — «вид спереди», 3 клетки', () => {
+  for (const scene of scenes.values()) {
+    for (let r = 0; r < 3; r += 1) assert.equal(scene.map.kindAt(3, r), TILE.WALL_FACE, `${scene.id} ряд ${r}`);
+    assert.equal(scene.map.kindAt(3, 3), TILE.FLOOR, scene.id);
+    assert.equal(scene.map.isSolid(3, 1), true);
+  }
 });

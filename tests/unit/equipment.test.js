@@ -25,7 +25,7 @@ test('ширина области оборудования не меньше ш�
 
 test('стартовый набор: 2 торговых стеллажа и касса в зале, компьютер в кабинете, стеллажи на складе', () => {
   const count = (scene, type) => scenes.get(scene).objects.filter((p) => p.type === type).length;
-  assert.equal(count(SCENE_ID.HALL, 'shelf-small') + count(SCENE_ID.HALL, 'shelf-wide'), 2);
+  assert.equal(count(SCENE_ID.HALL, 'shelf-small') + count(SCENE_ID.HALL, 'wall-shelf'), 2);
   assert.equal(count(SCENE_ID.HALL, 'checkout'), 1);
   assert.equal(count(SCENE_ID.OFFICE, 'computer-desk'), 1);
   assert.ok(count(SCENE_ID.WAREHOUSE, 'warehouse-rack') >= 1);
@@ -37,7 +37,8 @@ test('оборудование стоит на полу: не в стенах, �
     for (const prop of scene.objects) {
       for (const { col, row } of objectTiles(prop)) {
         assert.ok(scene.map.inBounds(col, row), `${scene.id} ${prop.type} вне карты`);
-        const wanted = EQUIPMENT_TYPES[prop.type].surface === 'sidewalk' ? TILE.SIDEWALK : TILE.FLOOR;
+        const type = EQUIPMENT_TYPES[prop.type];
+        const wanted = type.mount === 'wall' ? TILE.WALL_FACE : type.surface === 'sidewalk' ? TILE.SIDEWALK : TILE.FLOOR;
         assert.equal(scene.map.kindAt(col, row), wanted, `${scene.id} ${prop.type} на ${col},${row}`);
         assert.ok(scene.map.isBlocked(col, row));
         const key = `${col},${row}`;
@@ -57,8 +58,7 @@ test('оборудование не перекрывает двери, их то
     }
   }
   const hall = scenes.get(SCENE_ID.HALL).map;
-  assert.equal(hall.isBlocked(9, 10), false);
-  assert.equal(hall.isBlocked(10, 10), false);
+  for (const [c, r] of [[19, 9], [19, 10], [18, 9], [18, 10]]) assert.equal(hall.isBlocked(c, r), false);
 });
 
 test('неизвестный тип оборудования отвергается', () => {
@@ -67,16 +67,16 @@ test('неизвестный тип оборудования отвергает�
 
 test('игрок не проходит сквозь стеллаж, а упирается в нижнюю грань его области', () => {
   const game = new Game();
-  game.player.placeAtTile(SCENE_ID.HALL, 4, 5); // под стеллажом shelf-small (колонки 3–5, ряд 2)
+  game.player.placeAtTile(SCENE_ID.HALL, 4, 8); // под стеллажом shelf-small (колонки 3–5, ряд 5)
   for (let i = 0; i < 100; i += 1) game.update(DT, moveIntent({ x: 0, y: -1 }));
   const feetTop = game.player.y - PLAYER_CONFIG.footprintHeight;
-  assert.ok(Math.abs(feetTop - 3 * GAME_CONFIG.tileSize) < 1e-6, `top=${feetTop}`);
+  assert.ok(Math.abs(feetTop - 6 * GAME_CONFIG.tileSize) < 1e-6, `top=${feetTop}`);
 });
 
 test('игрок не проходит сквозь кассу', () => {
   const game = new Game();
-  game.player.placeAtTile(SCENE_ID.HALL, 14, 4); // над кассой (колонки 13–16, ряд 8)
+  game.player.placeAtTile(SCENE_ID.HALL, 14, 6); // над кассой (колонки 13–16, ряд 10)
   for (let i = 0; i < 200; i += 1) game.update(DT, moveIntent({ x: 0, y: 1 }));
   const feetBottom = game.player.y;
-  assert.ok(feetBottom <= 8 * GAME_CONFIG.tileSize + 1e-6, `y=${feetBottom}`);
+  assert.ok(feetBottom <= 10 * GAME_CONFIG.tileSize + 1e-6, `y=${feetBottom}`);
 });

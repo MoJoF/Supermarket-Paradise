@@ -27,7 +27,8 @@ test('стены не пускают игрока за пределы сцены
   const game = new Game();
   walk(game, { x: 0, y: -1 }, 200);
   const top = game.player.y - PLAYER_CONFIG.footprintHeight;
-  assert.ok(top >= GAME_CONFIG.tileSize - 1e-6, `top=${top}`);
+  // Верхняя стена «вид спереди» — 3 клетки.
+  assert.ok(top >= 3 * GAME_CONFIG.tileSize - 1e-6, `top=${top}`);
   assert.equal(game.player.sceneId, SCENE_ID.OFFICE);
 });
 
@@ -36,8 +37,8 @@ test('диагональ не быстрее прямого движения', (
   const b = new Game();
   walk(a, { x: 1, y: 0 }, 5);
   walk(b, { x: 1, y: 1 }, 5);
-  const da = Math.hypot(a.player.x - 4.5 * 32, a.player.y - (4.5 * 32 + 8));
-  const db = Math.hypot(b.player.x - 4.5 * 32, b.player.y - (4.5 * 32 + 8));
+  const da = Math.hypot(a.player.x - 4.5 * 32, a.player.y - (6.5 * 32 + 8));
+  const db = Math.hypot(b.player.x - 4.5 * 32, b.player.y - (6.5 * 32 + 8));
   assert.ok(Math.abs(da - db) < 1e-6, `${da} vs ${db}`);
   assert.ok(Math.abs(da - PLAYER_CONFIG.speed * DT * 5) < 1e-6);
 });
@@ -64,43 +65,45 @@ test('после перехода интерполяция сброшена (н�
   assert.equal(game.player.prevY, game.player.y);
 });
 
-test('из зала можно выйти на улицу через вход', () => {
-  const game = new Game();
+/** Из кабинета в зал, затем к выходу справа (ряды 9–10) и наружу. */
+function walkOutside(game) {
   walkUntilScene(game, { x: 1, y: 0 }, SCENE_ID.HALL);
-  // Идём к входу (колонки 9–10) и вниз.
-  const entranceX = 10 * 32; // граница двух клеток входа
+  const exitY = 9 * 32 + 24; // центр ряда 9 по линии ног (ряд 10 у выхода занят мусоркой и кассой)
   let guard = 0;
-  while (Math.abs(game.player.x - entranceX) > 2 && guard++ < 300) {
-    game.update(DT, moveIntent({ x: game.player.x < entranceX ? 1 : -1, y: 0 }));
+  while (Math.abs(game.player.y - exitY) > 2 && guard++ < 300) {
+    game.update(DT, moveIntent({ x: 0, y: game.player.y < exitY ? 1 : -1 }));
   }
-  walk(game, { x: 0, y: 1 }, 60);
-  assert.ok(game.player.y > 11 * 32, `y=${game.player.y}`);
+  walk(game, { x: 1, y: 0 }, 140);
+}
+
+test('из зала можно выйти на улицу через выход справа', () => {
+  const game = new Game();
+  walkOutside(game);
+  assert.ok(game.player.x > 20 * 32, `x=${game.player.x}`);
   assert.equal(game.player.sceneId, SCENE_ID.HALL);
 });
 
 test('игрок может выйти на улицу, дойти до дороги и вернуться в магазин', () => {
   const game = new Game();
-  walkUntilScene(game, { x: 1, y: 0 }, SCENE_ID.HALL);
-  const entranceX = 10 * 32;
+  walkOutside(game);
+  walk(game, { x: 0, y: 1 }, 120); // вниз по тротуару до дороги (ряд 15 начинается на y = 480)
+  assert.ok(game.player.y > 15 * 32, `y=${game.player.y}`);
+  walk(game, { x: 0, y: -1 }, 200); // обратно вверх вдоль правого тротуара
+  const exitY = 9 * 32 + 24;
   let guard = 0;
-  while (Math.abs(game.player.x - entranceX) > 2 && guard++ < 300) {
-    game.update(DT, moveIntent({ x: game.player.x < entranceX ? 1 : -1, y: 0 }));
+  while (Math.abs(game.player.y - exitY) > 2 && guard++ < 300) {
+    game.update(DT, moveIntent({ x: 0, y: game.player.y < exitY ? 1 : -1 }));
   }
-  // Вниз до асфальта (ряд 13 начинается на y = 416).
-  walk(game, { x: 0, y: 1 }, 80);
-  assert.ok(game.player.y > 13 * 32, `y=${game.player.y}`);
-  // Обратно вверх, в зал.
-  walk(game, { x: 0, y: -1 }, 120);
-  assert.ok(game.player.y < 10 * 32, `y=${game.player.y}`);
+  walk(game, { x: -1, y: 0 }, 60);
+  assert.ok(game.player.x < 19 * 32, `x=${game.player.x}`);
   assert.equal(game.player.sceneId, SCENE_ID.HALL);
 });
 
-test('на улице игрок упирается в край сцены и фасад магазина', () => {
+test('нижняя стена зала сплошная: изнутри на улицу вниз не выйти', () => {
   const game = new Game();
   walkUntilScene(game, { x: 1, y: 0 }, SCENE_ID.HALL);
-  // Идём вниз у левой стены: проёма нет, упрёмся в нижнюю стену зала.
-  walk(game, { x: 0, y: 1 }, 120);
-  assert.ok(game.player.y <= 10 * 32 + 1e-6, `y=${game.player.y}`);
+  walk(game, { x: 0, y: 1 }, 160);
+  assert.ok(game.player.y <= 12 * 32 + 1e-6, `y=${game.player.y}`);
 });
 
 test('клавиатура: WASD, стрелки и русская раскладка (по физической клавише)', () => {

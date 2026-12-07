@@ -44,12 +44,18 @@ const game = new Game();
 // Dev-параметры для проверки:
 //   ?start=street|shop|warehouse — игрок на тротуаре, в зале или на складе;
 //   ?sprites=goods|equipment|characters — контрольный лист текстур вместо игры.
-const START_POINTS = { street: ['hall', 10, 11], shop: ['hall', 8, 6], checkout: ['hall', 14, 9], warehouse: ['warehouse', 5, 5] };
+const START_POINTS = {
+  street: ['hall', 20, 13],
+  shop: ['hall', 8, 8],
+  shelves: ['hall', 8, 4],
+  checkout: ['hall', 14, 11],
+  warehouse: ['warehouse', 5, 8],
+};
 // ?debug=targets включает демонстрационные цели взаимодействия (не игровые механики).
 if (params.get('debug') === 'targets') game.targets = createDemoTargets(game.scenes);
 // ?debug=stock раскладывает товары по торговым стеллажам зала: все три состояния (0, 8, 16 из 16).
 if (params.get('debug') === 'stock') {
-  const counts = [16, 8, 16, 0, 8, 16];
+  const counts = [16, 8, 16, 4, 16, 0];
   const shelves = game.scenes.get('hall').objects.filter((o) => o.slots);
   let p = 0;
   for (const shelf of shelves) {
