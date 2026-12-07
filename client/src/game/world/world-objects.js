@@ -150,7 +150,7 @@ export function sellObject(scene, id) {
   const object = findObject(scene, id);
   if (!object) return { ok: false, reason: 'Объект больше недоступен' };
   const type = EQUIPMENT_TYPES[object.type];
-  if (type.fixed) return { ok: false, reason: 'Этот объект нельзя продать' };
+  if (type.fixed || type.sellable === false) return { ok: false, reason: 'Этот объект нельзя продать' };
   const refund = sellPrice(object.type);
   if (refund === null) return { ok: false, reason: 'Стоимость не определена' };
   release(scene, object);

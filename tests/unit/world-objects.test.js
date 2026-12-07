@@ -32,6 +32,21 @@ test('стоимости оборудования совпадают с назв
   assert.equal(EQUIPMENT_TYPES['storage-unit-a'].cost, 1000);
   assert.equal(EQUIPMENT_TYPES.checkout.cost, 3000);
   assert.equal(EQUIPMENT_TYPES['coffee-machine'].cost, 10000);
+  assert.equal(EQUIPMENT_TYPES['video-camera'].cost, 500);
+  assert.equal(EQUIPMENT_TYPES['frozen-fridge'].cost, 500); // маленький холодильник
+  assert.equal(EQUIPMENT_TYPES['meat-fridge'].cost, 1000);
+  assert.equal(EQUIPMENT_TYPES['meat-semi-fridge'].cost, 1000);
+  assert.equal(EQUIPMENT_TYPES['robot-vacuum'], undefined); // робот — не стационарное оборудование
+});
+
+test('торговый стеллаж: 3 ряда по 2 вида товара = 6 слотов', () => {
+  const { ids, scenes } = fresh();
+  for (const type of ['shelf-small', 'shelf-wide']) {
+    assert.equal(EQUIPMENT_TYPES[type].slotCount, 6);
+    const shelf = placeObject(scenes.get(SCENE_ID.HALL), ids, type, 3, 6).object;
+    assert.equal(shelf.slots.length, 6);
+    sellObject(scenes.get(SCENE_ID.HALL), shelf.id);
+  }
 });
 
 test('вместимость слота 16; три состояния: пуст, не полностью, заполнен', () => {
@@ -47,7 +62,8 @@ test('продажа возвращает 75% первоначальной ст�
   assert.equal(sellPrice('shelf-small'), 150);
   assert.equal(sellPrice('checkout'), 2250);
   assert.equal(sellPrice('coffee-machine'), 7500);
-  assert.equal(sellPrice('meat-fridge'), null);
+  assert.equal(sellPrice('meat-fridge'), 750);
+  assert.equal(sellPrice('veg-rack-scales'), null);
 });
 
 test('начальным объектам выданы уникальные постоянные ID, включая мусорку и почтовый ящик', () => {
@@ -134,8 +150,8 @@ test('перемещение отвергается: чужая клетка, п
   const hall = scenes.get(SCENE_ID.HALL);
   const placed = placeObject(hall, ids, 'shelf-small', 3, 6).object;
   assert.equal(moveObject(hall, placed.id, 3, 2).ok, false); // на другой стеллаж
-  const trash = hall.objects.find((o) => o.type === 'trash-can');
-  assert.equal(moveObject(hall, trash.id, 5, 5).reason, 'Этот объект нельзя перемещать');
+  const mailbox = hall.objects.find((o) => o.type === 'mailbox');
+  assert.equal(moveObject(hall, mailbox.id, 3, 11).reason, 'Этот объект нельзя перемещать');
   assert.equal(moveObject(hall, 'obj-999999', 1, 1).reason, 'Объект больше недоступен');
 });
 
@@ -150,8 +166,8 @@ test('продажа: возврат 75%, клетки освобождены, �
   assert.equal(sellObject(hall, placed.id).ok, false); // повторная продажа
   const trash = hall.objects.find((o) => o.type === 'trash-can');
   assert.equal(sellObject(hall, trash.id).ok, false);
-  const fridge = placeObject(hall, ids, 'meat-fridge', 4, 6).object;
-  assert.equal(sellObject(hall, fridge.id).reason, 'Стоимость не определена');
+  const veg = placeObject(hall, ids, 'veg-rack-scales', 4, 6).object;
+  assert.equal(sellObject(hall, veg.id).reason, 'Стоимость не определена');
 });
 
 test('слот стеллажа: вместимость 16, один товар в слоте', () => {
@@ -171,4 +187,28 @@ test('область объекта в пикселях и игра хранит
   const shelf = game.scenes.get(SCENE_ID.HALL).objects.find((o) => o.type === 'shelf-small');
   assert.deepEqual(objectRect(shelf, 32), { x: 96, y: 64, w: 96, h: 32 });
   assert.ok(game.objectIds.next > 1);
+});
+
+test('мусорка стоит у входа в магазин с внутренней стороны; её можно перемещать, но не продавать', () => {
+  const { scenes } = fresh();
+  const hall = scenes.get(SCENE_ID.HALL);
+  const trash = hall.objects.find((o) => o.type === 'trash-can');
+  // Вход — клетки 9–10 в ряду 10; внутренняя сторона — ряд 9, рядом со входом.
+  assert.equal(trash.row, 9);
+  assert.ok(Math.abs(trash.col - 9.5) <= 2, `колонка ${trash.col}`);
+  assert.equal(hall.map.isBlocked(9, 9), false);
+  assert.equal(hall.map.isBlocked(10, 9), false);
+  assert.ok(moveObject(hall, trash.id, 15, 4).ok);
+  assert.equal(sellObject(hall, trash.id).reason, 'Этот объект нельзя продать');
+});
+
+test('склад стал больше: есть место для новых стеллажей, сцена больше одного экрана', () => {
+  const { ids, scenes } = fresh();
+  const warehouse = scenes.get(SCENE_ID.WAREHOUSE);
+  assert.ok(warehouse.map.rows * 32 > 360, 'больше экрана по высоте');
+  let placed = 0;
+  for (const [col, row] of [[10, 3], [2, 9], [6, 9], [10, 9]]) {
+    if (placeObject(warehouse, ids, 'warehouse-rack', col, row).ok) placed += 1;
+  }
+  assert.equal(placed, 4);
 });

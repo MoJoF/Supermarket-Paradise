@@ -9,9 +9,9 @@ import { getProduct } from '../game/data/products.js';
 import { computeCamera } from '../game/world/camera.js';
 import { walkFrame } from '../game/player/walk-animation.js';
 import { drawPixelText } from './pixel-shapes.js';
-import { ATLAS_SPRITES, WALL_COLOR } from './sprite-catalog.js';
+import { ATLAS_SPRITES, SPRITE_SCALE, WALL_COLOR } from './sprite-catalog.js';
 import { drawInteraction } from './interaction-renderer.js';
-import { atlasSpriteSize, drawAtlasSprite, drawCharacter, drawGoodsSprite, drawSheetRect } from './sprite-draw.js';
+import { atlasSpriteSize, drawAtlasSprite, drawCharacter, drawGoodsSprite, drawSheetRect, goodsSpriteSize } from './sprite-draw.js';
 
 const DOOR_COLOR = '#8a5a2b';
 const SIDEWALK_A = '#c9c9c4';
@@ -120,8 +120,19 @@ function drawFloor(ctx, assets, col, row, x, y) {
   );
 }
 
-/** Товары на полке: пустой слот — ничего, не полностью — один товар, заполнен — два (с наложением). */
-const SHELF_ROW_OFFSETS = { partial: [8], full: [8, 26] };
+/**
+ * Геометрия полок в пикселях исходной текстуры (измерено по атласу):
+ * boards — линии полок, на которых стоит товар (сверху вниз, 3 ряда);
+ * left/right — внутренние границы между стойками. Каждый ряд делится пополам: 2 вида товара.
+ */
+const SHELF_LAYOUTS = {
+  'shelf-small': { boards: [12, 21, 27], left: 3, right: 45 },
+  'shelf-wide': { boards: [10, 18, 26], left: 1, right: 47 },
+};
+
+/** Сколько упаковок рисовать в слоте: пусто — 0, не полностью — 1, заполнен — 2 (рядом, без наложения). */
+const UNITS_BY_STATE = { empty: 0, partial: 1, full: 2 };
+const UNIT_GAP = 2;
 
 function objectDrawable(object, ts) {
   const type = EQUIPMENT_TYPES[object.type];
@@ -133,19 +144,27 @@ function objectDrawable(object, ts) {
       const dx = object.col * ts + (type.cols * ts - w) / 2 - cam.x;
       const dy = bottom - h - cam.y;
       drawAtlasSprite(ctx, assets, type.sprite, dx, dy);
-      if (object.slots) drawShelfGoods(ctx, assets, object, ts, cam, bottom);
+      if (object.slots) drawShelfGoods(ctx, assets, object, type.sprite, dx, dy);
     },
   };
 }
 
-function drawShelfGoods(ctx, assets, object, ts, cam, bottom) {
+function drawShelfGoods(ctx, assets, object, sprite, spriteX, spriteY) {
+  const layout = SHELF_LAYOUTS[sprite];
+  if (!layout) return;
+  const half = ((layout.right - layout.left) * SPRITE_SCALE) / 2;
   object.slots.forEach((slot, i) => {
-    const state = fillState(slot.count);
-    if (state === 'empty' || !getProduct(slot.productId)) return;
-    const goods = atlasSpriteSize(slot.productId, true);
-    for (const offset of SHELF_ROW_OFFSETS[state]) {
-      const gx = (object.col + i) * ts + (ts - goods.w) / 2 - cam.x;
-      drawGoodsSprite(ctx, assets, slot.productId, gx, bottom - cam.y - offset - goods.h);
+    const units = UNITS_BY_STATE[fillState(slot.count)];
+    if (units === 0 || !getProduct(slot.productId)) return;
+    const board = layout.boards[Math.floor(i / 2)];
+    if (board === undefined) return;
+    const goods = goodsSpriteSize(slot.productId);
+    const regionX = spriteX + layout.left * SPRITE_SCALE + (i % 2) * half;
+    const total = units * goods.w + (units - 1) * UNIT_GAP;
+    const startX = Math.round(regionX + (half - total) / 2);
+    const y = spriteY + board * SPRITE_SCALE - goods.h;
+    for (let u = 0; u < units; u += 1) {
+      drawGoodsSprite(ctx, assets, slot.productId, startX + u * (goods.w + UNIT_GAP), y);
     }
   });
 }

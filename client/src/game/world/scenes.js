@@ -51,15 +51,21 @@ const OFFICE_ROWS = [
   '##########',
 ];
 
+// Склад 16×10 внутри (18×12 с учётом стен): больше одного экрана по высоте, камера прокручивает.
+// ВРЕМЕННО: размер не утверждён; склад будет расширяться (этап 11).
 const WAREHOUSE_ROWS = [
-  '##########',
-  '#........#',
-  '#........#',
-  '#........#',
-  '#........D', // дверь в кабинет
-  '#........#',
-  '#........#',
-  '##########',
+  '##################',
+  '#................#',
+  '#................#',
+  '#................#',
+  '#................#',
+  '#................#',
+  '#................D', // дверь в кабинет
+  '#................#',
+  '#................#',
+  '#................#',
+  '#................#',
+  '##################',
 ];
 
 /**
@@ -75,14 +81,14 @@ const WAREHOUSE_ROWS = [
  * ВРЕМЕННАЯ начальная расстановка (позиции не утверждены): по стартовому набору docs/01 §7 —
  * два торговых стеллажа и касса в зале, компьютер в кабинете, складские стеллажи на складе
  * («несколько» — взято 2). Мусорка в зале и почтовый ящик на улице — решение пользователя
- * 2026-12-07 (местоположение не названо, поставлены по краям).
+ * 2026-12-07: мусорка у входа с внутренней стороны, почтовый ящик на улице (место не названо).
  */
 const INITIAL_OBJECTS = {
   [SCENE_ID.HALL]: [
     { type: 'shelf-small', col: 3, row: 2 },
     { type: 'shelf-wide', col: 12, row: 2 },
     { type: 'checkout', col: 13, row: 8 },
-    { type: 'trash-can', col: 18, row: 1 },
+    { type: 'trash-can', col: 11, row: 9 }, // у входа, с внутренней стороны
     { type: 'mailbox', col: 2, row: 11 },
   ],
   [SCENE_ID.OFFICE]: [{ type: 'computer-desk', col: 4, row: 2 }],
@@ -116,7 +122,7 @@ export function createScenes(ids = new ObjectIdGenerator()) {
   scenes.set(
     SCENE_ID.OFFICE,
     createScene(SCENE_ID.OFFICE, OFFICE_ROWS, [
-      { col: 0, row: 4, toScene: SCENE_ID.WAREHOUSE, spawnCol: 8, spawnRow: 4 },
+      { col: 0, row: 4, toScene: SCENE_ID.WAREHOUSE, spawnCol: 16, spawnRow: 6 },
       { col: 9, row: 4, toScene: SCENE_ID.HALL, spawnCol: 1, spawnRow: 5 },
     ], ids),
   );
@@ -124,7 +130,7 @@ export function createScenes(ids = new ObjectIdGenerator()) {
   scenes.set(
     SCENE_ID.WAREHOUSE,
     createScene(SCENE_ID.WAREHOUSE, WAREHOUSE_ROWS, [
-      { col: 9, row: 4, toScene: SCENE_ID.OFFICE, spawnCol: 1, spawnRow: 4 },
+      { col: 17, row: 6, toScene: SCENE_ID.OFFICE, spawnCol: 1, spawnRow: 4 },
     ], ids),
   );
 

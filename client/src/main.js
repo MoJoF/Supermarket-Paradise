@@ -7,6 +7,7 @@ import { GamepadInput } from './input/gamepad.js';
 import { InputManager } from './input/input-manager.js';
 import { KeyboardInput } from './input/keyboard.js';
 import { WheelSwitchInput } from './input/wheel.js';
+import { PRODUCTS } from './game/data/products.js';
 import { createDemoTargets } from './game/interaction/demo-targets.js';
 import { TouchControls, TouchInteractButton, TouchJoystick, TouchSwitchButtons } from './input/touch-joystick.js';
 import { loadAssets } from './rendering/assets.js';
@@ -46,11 +47,17 @@ const game = new Game();
 const START_POINTS = { street: ['hall', 10, 11], shop: ['hall', 8, 6], checkout: ['hall', 14, 9], warehouse: ['warehouse', 5, 5] };
 // ?debug=targets включает демонстрационные цели взаимодействия (не игровые механики).
 if (params.get('debug') === 'targets') game.targets = createDemoTargets(game.scenes);
-// ?debug=stock раскладывает товары по полкам трёх торговых слотов: пусто, 8/16, 16/16 (проверка видов).
+// ?debug=stock раскладывает товары по торговым стеллажам зала: все три состояния (0, 8, 16 из 16).
 if (params.get('debug') === 'stock') {
-  const [first] = game.scenes.get('hall').objects.filter((o) => o.slots);
-  const demo = [[0, 'bread'], [8, 'rice'], [16, 'sugar']];
-  first.slots.forEach((slot, i) => Object.assign(slot, { productId: demo[i][1], count: demo[i][0] }));
+  const counts = [16, 8, 16, 0, 8, 16];
+  const shelves = game.scenes.get('hall').objects.filter((o) => o.slots);
+  let p = 0;
+  for (const shelf of shelves) {
+    shelf.slots.forEach((slot, i) => {
+      Object.assign(slot, { productId: PRODUCTS[p % PRODUCTS.length].id, count: counts[i] });
+      p += 1;
+    });
+  }
 }
 const switchButtons = document.getElementById('switch-buttons');
 const startPoint = START_POINTS[params.get('start')];
