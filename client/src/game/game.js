@@ -33,6 +33,7 @@ import { Notifications } from './notifications.js';
 import { StaffSystem } from './staff/staff.js';
 import { clearGoods, isDetainable, returnGoods } from './security/theft.js';
 import { INTERACT_RADIUS, distanceToRect } from './interaction/targets.js';
+import { CLEAN_SECONDS, dirtOf, placeMop, removeDirt, returnMop } from './cleaning/dirt.js';
 
 /** Намерение игрока, в котором есть только движение (для тестов и простых вызовов). */
 export const moveIntent = (move) => ({
@@ -69,13 +70,16 @@ const SHELF_TYPES = new Set(['shelf-small', 'wall-shelf']);
 
 export class Game {
   /**
-   * @param {{ rng?: () => number, thiefChance?: number }} [options]  rng — случайные числа покупателей
-   *   (тесты задают свой); thiefChance — доля воров (по умолчанию docs/05 §9, тесты задают 0)
+   * @param {{ rng?: () => number, thiefChance?: number, dirtChance?: number }} [options]  rng — случайные числа
+   *   покупателей (тесты задают свой); thiefChance — доля воров (по умолчанию docs/05 §9, тесты задают 0);
+   *   dirtChance — доля покупателей, оставляющих пятно (по умолчанию docs/05 §12)
    */
-  constructor({ rng = Math.random, thiefChance } = {}) {
+  constructor({ rng = Math.random, thiefChance, dirtChance } = {}) {
     /** Генератор постоянных ID объектов; его счётчик сохраняется вместе с миром. */
     this.objectIds = new ObjectIdGenerator();
     this.scenes = createScenes(this.objectIds);
+    // Одна швабра лежит в кабинете (пользователь 2026-12-07).
+    placeMop(this.scenes, this.objectIds, GAME_CONFIG.tileSize);
     this.player = new Player({
       sceneId: SCENE_ID.OFFICE,
       x: 0,
@@ -110,7 +114,7 @@ export class Game {
     /** Поражение: денег не хватило на аренду (docs/04 §2). @type {{ day: number, reason: string, stats: object } | null} */
     this.defeat = null;
     /** Покупатели, план дня и очереди касс (этап 8). */
-    this.customers = new CustomerSystem({ rng, thiefChance });
+    this.customers = new CustomerSystem({ rng, thiefChance, dirtChance });
     /** Сколько ещё секунд мигают антикражные ворота (вор с товаром прошёл через них). */
     this.alarmSeconds = 0;
     /** Уведомления справа снизу (docs/09 §10). */
@@ -202,6 +206,8 @@ export class Game {
     this.applyMoney('rent', -rent);
     // Неподобранный брошенный ворами товар исчезает в конце дня (docs/05 §9).
     clearGoods(this.scenes);
+    // Швабра возвращается в кабинет (docs/08 §11); пятна остаются (пользователь 2026-12-07).
+    returnMop(this, GAME_CONFIG.tileSize);
     this.day.phase = 'summary';
     this.computerOpen = false;
     this.daySummary = { day: this.day.day, stats: this.ledger.dayStats(), remaining: DAY_SUMMARY_SECONDS };
@@ -274,7 +280,7 @@ export class Game {
       },
       scene,
       tileSize: GAME_CONFIG.tileSize,
-      targets: this.#thiefTargetsNear(scene) ?? [...this.targets, ...pickupTargets(scene), ...this.#objectTargets(scene)],
+      targets: this.#thiefTargetsNear(scene) ?? [...this.targets, ...pickupTargets(scene), ...this.#objectTargets(scene), ...this.#dirtTargets(scene)],
       intent: {
         pressed: intent.interactPressed,
         held: intent.interactHeld,
@@ -449,8 +455,40 @@ export class Game {
     return near.length > 0 ? near : null;
   }
 
+  /**
+   * Пятна: со шваброй в руках — удерживать E 3 с (docs/08 §8). С пустыми руками пятно — недоступная цель
+   * («Нужна швабра»); с другим предметом в руках пятна не цели. Пятно, которое уже убирает уборщик, недоступно.
+   */
+  #dirtTargets(scene) {
+    const mop = this.carrying?.kind === 'mop';
+    if (this.carrying && !mop) return [];
+    const ts = GAME_CONFIG.tileSize;
+    const cleaning = this.staff.cleaningDirtIds();
+    return dirtOf(scene).map((spot) => {
+      const busy = cleaning.has(spot.id);
+      const available = mop && !busy;
+      return {
+        id: `dirt:${spot.id}`,
+        sceneId: scene.id,
+        rect: { x: spot.col * ts + 4, y: spot.row * ts + 4, w: ts - 8, h: ts - 8 },
+        kind: 'action',
+        holdSeconds: CLEAN_SECONDS,
+        hintKey: 'interact',
+        available,
+        unavailableReason: available ? '' : busy ? 'Убирает уборщик' : 'Нужна швабра',
+        dirt: true,
+      };
+    });
+  }
+
   #handleInteraction(scene, event, events) {
     if (event.type !== 'interact') return;
+    if (event.targetId.startsWith('dirt:')) {
+      // Удержание закончилось: пятно убрано.
+      const id = event.targetId.slice('dirt:'.length);
+      if (this.carrying?.kind === 'mop' && removeDirt(scene, id)) events.push({ type: 'clean', targetId: id });
+      return;
+    }
     if (event.targetId.startsWith('thief:')) {
       const thief = this.customers.customers.find((c) => `thief:${c.id}` === event.targetId);
       if (thief && this.customers.detain(this, this.hall, thief)) events.push({ type: 'detain', targetId: thief.id });

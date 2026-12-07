@@ -14,6 +14,7 @@ export function memberStatus(member) {
   if (!task) return member.role === 'guard' ? 'патрулирует снаружи' : 'ждёт в кабинете';
   if (task.type === 'chase') return 'преследует вора';
   if (task.type === 'collect') return 'подбирает товар';
+  if (task.type === 'clean') return task.timer > 0 ? 'убирает пятно' : 'идёт к пятну';
   if (task.type === 'checkout') return member.seatedAt ? 'за кассой' : 'идёт к кассе';
   if (task.type === 'deliver') return member.carrying ? 'несёт коробку на склад' : 'идёт за коробкой';
   if (task.type === 'restock') return member.carrying ? 'пополняет стеллаж' : 'идёт за товаром';

@@ -47,6 +47,8 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
   ctx.fillRect(0, 0, width, height);
 
   drawTiles(ctx, assets, map, cam, width, height, ts);
+  // Пятна лежат на полу под всем остальным (docs/05 §12).
+  for (const spot of scene.dirt ?? []) drawDirt(ctx, spot, cam, ts);
 
   // Оборудование и персонаж сортируются по нижнему краю: кто ниже, тот ближе к зрителю.
   // Ворота мигают, пока не кончилась тревога (вор с товаром прошёл через них): 4 раза в секунду.
@@ -268,7 +270,55 @@ const ALARM_COLOR = 'rgba(229, 62, 62, 0.55)';
 /** Масштаб брошенного вором товара на полу. ВРЕМЕННО. */
 const FLOOR_GOODS_SCALE = 0.75;
 
+/**
+ * ВРЕМЕННО: текстур пятна и швабры нет (пользователь 2026-12-07: простые фигуры до текстур).
+ * Пятно — коричневая полупрозрачная клякса из прямоугольников; форма немного разная у разных пятен.
+ */
+const DIRT_COLOR = 'rgba(110, 74, 40, 0.55)';
+const MOP_HANDLE_COLOR = '#8b5a2b';
+const MOP_HEAD_COLOR = '#a0a7ad';
+const MOP_STRAND_COLOR = '#7b8288';
+
+function drawDirt(ctx, spot, cam, ts) {
+  let hash = 0;
+  for (const ch of spot.id) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  const jx = (hash % 5) - 2;
+  const jy = ((hash >> 3) % 5) - 2;
+  const cx = spot.col * ts + ts / 2 + jx - cam.x;
+  const cy = spot.row * ts + ts / 2 + jy - cam.y;
+  ctx.fillStyle = DIRT_COLOR;
+  ctx.fillRect(cx - 9, cy - 4, 18, 8);
+  ctx.fillRect(cx - 6, cy - 7, 12, 14);
+  ctx.fillRect(cx + 5 + (hash % 3), cy - 2 - ((hash >> 2) % 3), 4, 4);
+  ctx.fillRect(cx - 12, cy + 1, 3, 3);
+}
+
+/** Швабра на полу: лежит горизонтально, ногами в точке (x, y). */
+function drawMopLying(ctx, x, y) {
+  ctx.fillStyle = MOP_HANDLE_COLOR;
+  ctx.fillRect(x - 11, y - 4, 16, 2);
+  ctx.fillStyle = MOP_HEAD_COLOR;
+  ctx.fillRect(x + 5, y - 8, 4, 10);
+  ctx.fillStyle = MOP_STRAND_COLOR;
+  ctx.fillRect(x + 9, y - 8, 2, 10);
+}
+
+/** Швабра над головой (в руках): вертикально, нижним краем на bottomY. */
+function drawMopIcon(ctx, centerX, bottomY) {
+  const x = Math.round(centerX);
+  const y = Math.round(bottomY);
+  ctx.fillStyle = MOP_HANDLE_COLOR;
+  ctx.fillRect(x - 1, y - 20, 2, 15);
+  ctx.fillStyle = MOP_HEAD_COLOR;
+  ctx.fillRect(x - 5, y - 6, 10, 4);
+  ctx.fillStyle = MOP_STRAND_COLOR;
+  ctx.fillRect(x - 5, y - 2, 10, 2);
+}
+
 function itemDrawable(item) {
+  if (item.kind === 'mop') {
+    return { sortY: item.y, draw: (ctx, assets, cam) => drawMopLying(ctx, Math.round(item.x) - cam.x, Math.round(item.y) - cam.y) };
+  }
   if (item.kind === 'goods') {
     return {
       sortY: item.y,
@@ -299,6 +349,10 @@ const CARRIED_STACK_HEIGHT = 22;
 
 /** Иконка коробки (box.png, масштаб 1) над головой. */
 function drawCarriedIcon(ctx, assets, carried, centerX, bottomY, screenWidth, showCount = true) {
+  if (carried?.kind === 'mop') {
+    drawMopIcon(ctx, centerX, bottomY);
+    return;
+  }
   const image = assets.uiBox;
   const w = image?.width ?? 17;
   const h = image?.height ?? 22;

@@ -118,7 +118,7 @@ test('увольнение: сотрудник удаляется, коробк�
   m.carrying = createBox(game.objectIds, { productId: 'bread', count: 32, unitCostCents: 100 });
   assert.ok(game.staff.fire(game, m.id).ok);
   assert.equal(game.staff.members.length, 0);
-  assert.equal(game.scenes.get('office').items.length, 1);
+  assert.equal(game.scenes.get('office').items.filter((it) => it.kind === 'box').length, 1); // швабра тоже лежит в кабинете
 });
 
 // ---------- переходы ----------

@@ -15,7 +15,9 @@
 //              только в радиусе 20 м от входа, вне радиуса патрулирует; догнал — задержал.
 //              Воров нет — подбирает брошенный товар в радиусе (закупочная цена на баланс); иначе патрулирует
 //              снаружи тротуар перед магазином (пользователь 2026-12-07).
-//   Техник, уборщик — задач пока нет (поломок и загрязнений нет).
+//   Уборщик  — этап 10б, docs/06 §15: ближайшее пятно, которое не убирает другой уборщик и не убирает игрок;
+//              своя невидимая швабра; уборка — CLEAN_SECONDS, делённое на скорость задач.
+//   Техник   — задач пока нет (поломок нет).
 //
 // ВРЕМЕННО (в docs не задано): длительности действий (PICK, STOCK, SCAN, TRASH), порог пополнения слота
 // (половина), места ожидания в кабинете. Скорость задач (эффективность, повышение) делит длительность действия;
@@ -30,6 +32,7 @@ import { canStockSlot, stockToSlot } from '../items/stock.js';
 import { putBox, takeBoxFromCell } from '../items/rack.js';
 import { CUSTOMER_SKINS, checkoutSpot, shelfStandTiles } from '../customers/customers.js';
 import { placeAt, tileOf, walkTo } from '../npc/walker.js';
+import { CLEAN_SECONDS, allDirt, removeDirt } from '../cleaning/dirt.js';
 import {
   CATCH_DISTANCE,
   GUARD_CHASE_SPEED,
@@ -263,6 +266,11 @@ export class StaffSystem {
     return ids;
   }
 
+  /** Пятна, которые уборщик уже убирает (стоит и моет): игрок их убирать не может (docs/08 §8). */
+  cleaningDirtIds() {
+    return new Set(this.members.filter((m) => m.task?.type === 'clean' && m.task.timer > 0).map((m) => m.task.dirtId));
+  }
+
   /** Касса занята кассиром-NPC (сидит или идёт к ней). */
   checkoutTaken(checkoutId) {
     return this.members.some((m) => m.task?.type === 'checkout' && m.task.checkoutId === checkoutId);
@@ -300,6 +308,7 @@ export class StaffSystem {
       loader: () => this.#loader(dt, m, game),
       seller: () => this.#seller(dt, m, game),
       guard: () => this.#guard(dt, m, game),
+      cleaner: () => this.#cleaner(dt, m, game),
     };
     done[m.role]?.();
   }
@@ -323,7 +332,53 @@ export class StaffSystem {
     if (m.role === 'loader') return this.#chooseDelivery(m, game);
     if (m.role === 'seller') return this.#chooseRestock(game);
     if (m.role === 'guard') return this.#chooseGuardTask(m, game);
+    if (m.role === 'cleaner') return this.#chooseClean(m, game);
     return null;
+  }
+
+  // ---------- уборщик ----------
+
+  /** Пятно, которое игрок сейчас убирает (держит E со шваброй). */
+  #playerCleaning(game) {
+    const id = game.interaction.hold?.target.id;
+    return id?.startsWith('dirt:') ? id.slice('dirt:'.length) : null;
+  }
+
+  /**
+   * Ближайшее пятно, которое не убирает другой уборщик и не убирает игрок (docs/06 §15).
+   * ВРЕМЕННО: «фиксированный порядок выбора» в docs не раскрыт — ближайшее к уборщику, при равенстве — старшее.
+   */
+  #chooseClean(m, game) {
+    const taken = new Set(this.members.filter((o) => o.task?.type === 'clean').map((o) => o.task.dirtId));
+    const byPlayer = this.#playerCleaning(game);
+    const free = allDirt(game.scenes).filter(({ spot }) => !taken.has(spot.id) && spot.id !== byPlayer);
+    if (free.length === 0) return null;
+    const here = tileOf(m);
+    const cost = ({ scene, spot }) => (scene.id === m.sceneId ? distance(spot, here) : 1000 + distance(spot, here));
+    const best = free.reduce((a, b) => (cost(b) < cost(a) ? b : a));
+    return { type: 'clean', dirtId: best.spot.id, sceneId: best.scene.id, step: 'walk', timer: 0 };
+  }
+
+  #cleaner(dt, m, game) {
+    const task = m.task;
+    const scene = game.scenes.get(task.sceneId);
+    const spot = scene.dirt?.find((d) => d.id === task.dirtId);
+    // Пятно убрал игрок, или игрок начал его убирать, пока уборщик шёл, — выбрать другое (docs/06 §15).
+    if (!spot || (task.step === 'walk' && this.#playerCleaning(game) === spot.id)) {
+      this.#release(m);
+      return;
+    }
+    if (task.step === 'walk') {
+      // На пятно или рядом с ним (пятно может быть занято покупателем).
+      const { col, row } = spot;
+      const goals = [{ col, row }, { col, row: row + 1 }, { col: col - 1, row }, { col: col + 1, row }, { col, row: row - 1 }];
+      if (this.#goTo(dt, m, game, task.sceneId, goals, `dirt:${spot.id}`, STAFF_SPEED)) this.#startAction(m, 'clean', CLEAN_SECONDS);
+      return;
+    }
+    if (!this.#tickAction(dt, m)) return;
+    removeDirt(scene, spot.id);
+    this.#completed(m); // убрал одно загрязнение (docs/06 §5)
+    this.#release(m);
   }
 
   // ---------- охранник ----------

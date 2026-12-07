@@ -8,7 +8,8 @@ import { InputManager } from './input/input-manager.js';
 import { KeyboardInput } from './input/keyboard.js';
 import { WheelSwitchInput } from './input/wheel.js';
 import { PRODUCTS } from './game/data/products.js';
-import { createBox, dropItem } from './game/items/floor-items.js';
+import { createBox, dropItem, takeItem } from './game/items/floor-items.js';
+import { addDirt } from './game/cleaning/dirt.js';
 import { placeOrder } from './game/economy/orders.js';
 import { addToSlot } from './game/world/world-objects.js';
 import { createDemoTargets } from './game/interaction/demo-targets.js';
@@ -131,6 +132,15 @@ if (debug.has('staff')) {
 }
 // ?debug=thief — сразу входит вор (полезно вместе со stock): над ним «!» после первой кражи.
 if (debug.has('thief')) game.customers.spawn(game, game.hall, { thief: true });
+// ?debug=dirt — в зале несколько пятен; ?debug=mop — швабра сразу в руках (этап 10б).
+if (debug.has('dirt')) {
+  for (const [col, row] of [[5, 6], [9, 7], [12, 9], [15, 6]]) addDirt(game.hall, game.objectIds, col, row);
+}
+if (debug.has('mop')) {
+  const office = game.scenes.get('office');
+  const mop = office.items.find((it) => it.kind === 'mop');
+  game.carrying = takeItem(office, mop.id);
+}
 // ?debug=expose — игра доступна из консоли как window.game (проверки в браузере).
 if (debug.has('expose')) window.game = game;
 const computerScreen = new ComputerScreen(document.getElementById('computer-screen'), view.canvas);

@@ -40,6 +40,7 @@ import {
   isDetainable,
 } from '../security/theft.js';
 import { dropItem } from '../items/floor-items.js';
+import { DIRT_CHANCE, DIRT_DELAY_MAX, addDirt, canDirty } from '../cleaning/dirt.js';
 
 /** 80% скорости игрока (пользователь 2026-12-07, как у сотрудников в docs/06). */
 export const CUSTOMER_SPEED = PLAYER_CONFIG.speed * 0.8;
@@ -158,10 +159,14 @@ export function queueSpots(passable, checkout, count) {
 }
 
 export class CustomerSystem {
-  /** @param {{ rng?: () => number, thiefChance?: number }} [options]  thiefChance — доля воров (тесты задают 0 или 1) */
-  constructor({ rng = Math.random, thiefChance = THIEF_CHANCE } = {}) {
+  /**
+   * @param {{ rng?: () => number, thiefChance?: number, dirtChance?: number }} [options]
+   *   thiefChance — доля воров, dirtChance — доля покупателей, оставляющих пятно (тесты задают 0 или 1)
+   */
+  constructor({ rng = Math.random, thiefChance = THIEF_CHANCE, dirtChance = DIRT_CHANCE } = {}) {
     this.rng = rng;
     this.thiefChance = thiefChance;
+    this.dirtChance = dirtChance;
     /** @type {object[]} */
     this.customers = [];
     this.nextId = 1;
@@ -237,7 +242,11 @@ export class CustomerSystem {
       quota: thief ? STEAL_MIN + Math.floor(this.rng() * (STEAL_MAX - STEAL_MIN + 1)) : 0,
       /** Ворота уже сработали на этого вора. */
       alarmed: false,
+      /** Через сколько секунд в зале оставит пятно (docs/05 §12); null — не оставит. */
+      dirtIn: null,
     };
+    // Пятно оставляет примерно каждый десятый покупатель там, где идёт по залу (пользователь 2026-12-07).
+    if (this.dirtChance > 0 && this.rng() < this.dirtChance) customer.dirtIn = this.rng() * DIRT_DELAY_MAX;
     this.nextId += 1;
     if (thief) customer.list = [];
     // Обход в случайном порядке (docs/05 §4).
@@ -406,6 +415,7 @@ export class CustomerSystem {
     c.prevX = c.x;
     c.prevY = c.y;
     c.isMoving = false;
+    this.#leaveDirt(dt, c, game, hall);
     const routes = hall.customerRoutes;
     switch (c.state) {
       case 'outside':
@@ -465,6 +475,17 @@ export class CustomerSystem {
       default:
         break;
     }
+  }
+
+  /** Пятно под покупателем: когда пройдёт время и он стоит на полу зала (не в проёме и не на чужом пятне). */
+  #leaveDirt(dt, c, game, hall) {
+    if (c.dirtIn === null || !c.inside) return;
+    c.dirtIn = Math.max(0, c.dirtIn - dt);
+    if (c.dirtIn > 0) return;
+    const { col, row } = tileOf(c);
+    if (!canDirty(hall, col, row)) return;
+    addDirt(hall, game.objectIds, col, row);
+    c.dirtIn = null;
   }
 
   /** Следующий шаг покупок: следующий товар списка, повторная проверка, касса или уход. */
