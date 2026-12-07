@@ -9,8 +9,7 @@ import { objectRect } from '../world/equipment-catalog.js';
 const DEMO_BEHAVIOR = {
   'shelf-small': { kind: 'action', holdSeconds: 0 },
   'shelf-wide': { kind: 'action', holdSeconds: 0 },
-  checkout: { kind: 'action', holdSeconds: 2 }, // проверка удержания
-  'computer-desk': { kind: 'action', holdSeconds: 0 },
+  // Касса — настоящая цель с этапа 8 (встать за кассу); демо удержания — на складском стеллаже ниже.
   'warehouse-rack': { kind: 'action', holdSeconds: 0, available: false, unavailableReason: 'Демо: недоступно' },
 };
 

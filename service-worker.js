@@ -5,7 +5,7 @@
 // а без сети работает кэшированная версия. Версия кэша меняется при изменении списка файлов.
 // Локальные сохранения (IndexedDB) этот файл не затрагивает.
 
-const CACHE_NAME = 'supermarket-paradise-v19';
+const CACHE_NAME = 'supermarket-paradise-v22';
 
 const PRECACHE = [
   './',
@@ -29,6 +29,16 @@ const PRECACHE = [
   './client/src/game/game.js',
   './client/src/game/interaction/demo-targets.js',
   './client/src/game/economy/orders.js',
+  './client/src/game/economy/day-cycle.js',
+  './client/src/game/economy/discounts.js',
+  './client/src/game/economy/ledger.js',
+  './client/src/game/economy/pricing.js',
+  './client/src/game/economy/progression.js',
+  './client/src/game/economy/sales.js',
+  './client/src/game/customers/customers.js',
+  './client/src/game/customers/flow.js',
+  './client/src/game/customers/pathfinding.js',
+  './client/src/game/notifications.js',
   './client/src/game/items/floor-items.js',
   './client/src/game/items/rack.js',
   './client/src/game/items/stock.js',
@@ -53,6 +63,8 @@ const PRECACHE = [
   './client/src/rendering/canvas-view.js',
   './client/src/rendering/interaction-renderer.js',
   './client/src/rendering/ui-container.js',
+  './client/src/rendering/hud.js',
+  './client/src/ui/computer-screen.js',
   './client/src/rendering/pixel-shapes.js',
   './client/src/rendering/scene-renderer.js',
   './client/src/rendering/sprite-catalog.js',

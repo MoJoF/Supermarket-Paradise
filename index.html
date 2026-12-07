@@ -29,6 +29,28 @@
     <button id="interact-button" type="button" aria-label="Взаимодействие">E</button>
   </div>
 
+  <!-- Компьютер в кабинете (docs/09 §8): полноэкранный, закрывается только кнопкой X. -->
+  <div id="computer-screen" hidden>
+    <div class="computer-header">
+      <div class="computer-tabs" role="tablist">
+        <button type="button" class="computer-tab active" role="tab" aria-selected="true">Рабочий день</button>
+      </div>
+      <button id="computer-close" type="button" aria-label="Закрыть компьютер">X</button>
+    </div>
+    <div class="computer-body">
+      <p id="computer-day"></p>
+      <p id="computer-time"></p>
+      <p id="computer-status"></p>
+      <p id="computer-rent"></p>
+      <p id="computer-customers"></p>
+      <button id="workday-button" type="button"></button>
+      <p id="workday-reason" role="status"></p>
+    </div>
+  </div>
+
+  <!-- Поражение: новая игра (загрузка сохранений — этап 13). -->
+  <button id="new-game-button" type="button" hidden>Новая игра</button>
+
   <!-- Просьба повернуть устройство: показывается на телефонах/планшетах в вертикальной ориентации. -->
   <div id="rotate-overlay" role="alert">
     <div class="rotate-icon"></div>

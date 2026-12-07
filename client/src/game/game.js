@@ -23,6 +23,13 @@ import {
 } from './items/stock.js';
 import { RACK_COLUMNS, putBox, takeBoxFromCell } from './items/rack.js';
 import { objectRect } from './world/equipment-catalog.js';
+import { DAY_SUMMARY_SECONDS, DayCycle } from './economy/day-cycle.js';
+import { Ledger } from './economy/ledger.js';
+import { Market } from './economy/pricing.js';
+import { DiscountBook } from './economy/discounts.js';
+import { Progression } from './economy/progression.js';
+import { CustomerSystem, checkoutSpot } from './customers/customers.js';
+import { Notifications } from './notifications.js';
 
 /** Намерение игрока, в котором есть только движение (для тестов и простых вызовов). */
 export const moveIntent = (move) => ({
@@ -44,11 +51,22 @@ export const BALANCE_CHANGE_SECONDS = 2;
 /** Сколько секунд видна надпись над слотом. ВРЕМЕННО. */
 export const POPUP_SECONDS = 1;
 
+/** Аренда: $200 в день, +$40 за каждое купленное расширение зала или склада (пользователь 2026-12-07). */
+export const BASE_RENT_CENTS = 200 * 100;
+export const RENT_PER_EXPANSION_CENTS = 40 * 100;
+
+/**
+ * Где игрок оказывается в начале нового дня: торговый зал (пользователь 2026-12-07),
+ * у двери в кабинет, клетка (1, 7) — подтверждено пользователем 2026-12-07.
+ */
+export const DAY_START_POINT = Object.freeze({ sceneId: SCENE_ID.HALL, col: 1, row: 7 });
+
 /** Стеллажи, с которыми игрок перекладывает товар. */
 const SHELF_TYPES = new Set(['shelf-small', 'wall-shelf']);
 
 export class Game {
-  constructor() {
+  /** @param {{ rng?: () => number }} [options]  rng — случайные числа покупателей (тесты задают свой) */
+  constructor({ rng = Math.random } = {}) {
     /** Генератор постоянных ID объектов; его счётчик сохраняется вместе с миром. */
     this.objectIds = new ObjectIdGenerator();
     this.scenes = createScenes(this.objectIds);
@@ -64,8 +82,36 @@ export class Game {
     this.interaction = new InteractionController();
     /** Дополнительные цели (демо `?debug=targets`). Остальные цели строятся каждый шаг. */
     this.targets = [];
-    /** Баланс магазина в центах (docs/04: стартовый $15,000). Остальная экономика — этап 7. */
-    this.balanceCents = STARTING_BALANCE_CENTS;
+    /** Деньги магазина: баланс, статьи за день, валовая выручка (docs/04: стартовый $15,000). */
+    this.ledger = new Ledger(STARTING_BALANCE_CENTS);
+    /** Закупочные и розничные цены товаров. */
+    this.market = new Market();
+    this.discounts = new DiscountBook();
+    this.progression = new Progression();
+    /** Репутация магазина (docs/01: старт 100). Изменение — этап 10. */
+    this.reputation = 100;
+    this.day = new DayCycle();
+    /** Купленные расширения зала и склада (этап 11) — от них растёт аренда. */
+    this.expansions = 0;
+    /** Сотрудники (этап 9): зарплаты списываются в начале дня. */
+    this.staff = [];
+    /** Результаты выполненных команд по commandId: повтор не выполняется второй раз (docs/03). */
+    this.processedCommands = new Map();
+    /** Компьютер в кабинете открыт (полноэкранный интерфейс, docs/09 §8). */
+    this.computerOpen = false;
+    /** Итоги закончившегося дня, пока они на экране. @type {{ day: number, stats: object, remaining: number } | null} */
+    this.daySummary = null;
+    /** Поражение: денег не хватило на аренду (docs/04 §2). @type {{ day: number, reason: string, stats: object } | null} */
+    this.defeat = null;
+    /** Покупатели, план дня и очереди касс (этап 8). */
+    this.customers = new CustomerSystem({ rng });
+    /** Уведомления справа снизу (docs/09 §10). */
+    this.notifications = new Notifications();
+    /**
+     * Игрок стоит за кассой (пользователь 2026-12-07): E — сканировать товар, Q — выйти из-за кассы.
+     * @type {{ checkoutId: string } | null}
+     */
+    this.cashier = null;
     /** Предмет в руках игрока (docs/08: только один). */
     this.carrying = null;
     /**
@@ -81,6 +127,95 @@ export class Game {
     this.lastInteractionEvent = null;
   }
 
+  /** Баланс в центах. Меняется только через applyMoney (журнал); запись — для отладки и тестов. */
+  get balanceCents() {
+    return this.ledger.balanceCents;
+  }
+
+  set balanceCents(cents) {
+    this.ledger.balanceCents = cents;
+  }
+
+  /** Покупатели в магазине и по пути в него или из него: пока они есть, день не заканчивается. */
+  get customersInside() {
+    return this.customers.activeCount;
+  }
+
+  get hall() {
+    return this.scenes.get(SCENE_ID.HALL);
+  }
+
+  /** Аренда за день. */
+  get rentCents() {
+    return BASE_RENT_CENTS + RENT_PER_EXPANSION_CENTS * this.expansions;
+  }
+
+  /** Изменение баланса со статьёй; у баланса на пару секунд всплывает «+$N» / «−$N». */
+  applyMoney(category, cents) {
+    if (cents === 0) return;
+    this.ledger.record(category, cents);
+    this.balanceChanges.push({ cents, remaining: BALANCE_CHANGE_SECONDS });
+    if (category === 'sales') this.progression.update(this.ledger.grossRevenueCents);
+  }
+
+  // ---------- Рабочий день (компьютер, вкладка «Рабочий день»; пользователь 2026-12-07) ----------
+
+  openComputer() {
+    this.computerOpen = true;
+    this.transfer = null;
+  }
+
+  /** Компьютер закрывается только кнопкой X (docs/09 §8). */
+  closeComputer() {
+    this.computerOpen = false;
+  }
+
+  /** «Начать рабочий день»: магазин открывается, часы идут с 08:00. */
+  startWorkDay() {
+    const result = this.day.start();
+    if (result.ok) this.customers.startDay(this, this.hall);
+    return result;
+  }
+
+  /**
+   * «Закончить рабочий день» (= закрытие магазина): после 22:00 и без покупателей внутри.
+   * Списывается аренда; если на неё не хватает денег — поражение. Затем 5 секунд итогов и следующий день.
+   */
+  endWorkDay() {
+    const reason = this.day.endBlockReason(this.customersInside);
+    if (reason) return { ok: false, reason };
+    const rent = this.rentCents;
+    if (!this.ledger.canAfford(rent)) {
+      this.day.phase = 'defeat';
+      this.computerOpen = false;
+      this.defeat = { day: this.day.day, reason: 'Не хватило денег на аренду', stats: this.ledger.dayStats() };
+      return { ok: true, defeat: true };
+    }
+    this.applyMoney('rent', -rent);
+    this.day.phase = 'summary';
+    this.computerOpen = false;
+    this.daySummary = { day: this.day.day, stats: this.ledger.dayStats(), remaining: DAY_SUMMARY_SECONDS };
+    return { ok: true, defeat: false };
+  }
+
+  /**
+   * Начало следующего дня (docs/04 §3, PROJECT_SPEC §7): пересчёт закупочных цен по продажам прошлого дня,
+   * скидки прошлого дня заканчиваются, зарплаты списываются до открытия; игрок — в торговом зале.
+   */
+  #beginNextDay() {
+    this.daySummary = null;
+    this.day.nextDay();
+    this.ledger.newDay();
+    this.market.recalcForNewDay();
+    this.discounts.newDay();
+    const salaries = this.staff.reduce((sum, member) => sum + (member.salaryCents ?? 0), 0);
+    // Нехватка денег на зарплаты — правила увольнения, этап 9 (сотрудников пока нет).
+    if (salaries > 0) this.applyMoney('salaries', -salaries);
+    this.transfer = null;
+    this.cashier = null;
+    this.player.placeAtTile(DAY_START_POINT.sceneId, DAY_START_POINT.col, DAY_START_POINT.row);
+  }
+
   get currentScene() {
     return this.scenes.get(this.player.sceneId);
   }
@@ -92,6 +227,23 @@ export class Game {
    * @returns {object[]} события взаимодействия
    */
   update(dt, intent) {
+    // Поражение: игра стоит до новой игры. Итоги дня — 5 секунд, затем следующий день.
+    if (this.defeat) return [];
+    if (this.daySummary) {
+      this.daySummary.remaining -= dt;
+      if (this.daySummary.remaining <= 0) this.#beginNextDay();
+    }
+    this.day.update(dt);
+    this.#tickDisplay(dt);
+    // Покупатели живут независимо от того, где игрок и открыт ли компьютер.
+    this.customers.update(dt, this, this.hall);
+    this.notifications.update(dt, this.computerOpen);
+    if (this.computerOpen) {
+      // Персонаж неподвижно стоит перед компьютером (docs/09 §8); мир продолжает симуляцию.
+      this.player.update(dt, { x: 0, y: 0 }, this.scenes);
+      return [];
+    }
+    if (this.cashier) return this.#updateCashier(dt, intent);
     // Во время действия с удержанием и перекладывания игрок неподвижен (docs/08 §7).
     const busy = this.interaction.isHolding || this.transfer !== null;
     this.player.update(dt, busy ? { x: 0, y: 0 } : intent.move, this.scenes);
@@ -122,12 +274,55 @@ export class Game {
     if (intent.dropPressed && !this.transfer) this.#onDropPressed(scene, events);
     if (intent.takePressed && !this.transfer) this.#onTakePressed();
     this.#updateTransfer(dt, scene, intent, events);
+    if (events.length > 0) this.lastInteractionEvent = events[events.length - 1];
+    return events;
+  }
+
+  /**
+   * За кассой игрок стоит неподвижно: E сканирует один товар покупателя перед кассой, после последнего
+   * оплата проходит сама; Q — выйти из-за кассы (пользователь 2026-12-07).
+   */
+  #updateCashier(dt, intent) {
+    const events = [];
+    this.player.update(dt, { x: 0, y: 0 }, this.scenes);
+    // Цели не нужны: выбор и рамка сбрасываются, сообщения продолжают гаснуть.
+    this.interaction.update({
+      dt,
+      player: { x: this.player.x, y: this.player.y, sceneId: this.player.sceneId, isMoving: false, footprintHeight: this.player.config.footprintHeight },
+      scene: this.currentScene,
+      tileSize: GAME_CONFIG.tileSize,
+      targets: [],
+      intent: { pressed: false, held: false, switchDir: 0, nav: { x: 0, y: 0 }, pointId: null, pointClick: false },
+    });
+    const checkoutId = this.cashier.checkoutId;
+    if (intent.dropPressed) {
+      this.cashier = null;
+      events.push({ type: 'leave-checkout', targetId: checkoutId });
+    } else if (intent.interactPressed || intent.pointClick) {
+      const result = this.customers.scan(this, checkoutId);
+      if (!result.ok) this.interaction.showMessage(result.reason);
+      else events.push({ type: result.done ? 'payment' : 'scan', targetId: checkoutId, revenueCents: result.revenueCents });
+    }
+    if (events.length > 0) this.lastInteractionEvent = events[events.length - 1];
+    return events;
+  }
+
+  /** E у кассы: встать за неё (с пустыми руками — ВРЕМЕННО, в docs не задано). */
+  #enterCheckout(scene, checkout, event) {
+    const spot = checkoutSpot(checkout, 'cashierSpot');
+    this.transfer = null;
+    this.player.placeAtTile(scene.id, spot.col, spot.row);
+    this.player.direction = 'down';
+    this.cashier = { checkoutId: checkout.id };
+    event.checkout = checkout.id;
+  }
+
+  /** Всплывающие надписи у баланса и над слотами гаснут со временем. */
+  #tickDisplay(dt) {
     for (const change of this.balanceChanges) change.remaining -= dt;
     this.balanceChanges = this.balanceChanges.filter((c) => c.remaining > 0);
     for (const popup of this.popups) popup.remaining -= dt;
     this.popups = this.popups.filter((p) => p.remaining > 0);
-    if (events.length > 0) this.lastInteractionEvent = events[events.length - 1];
-    return events;
   }
 
   /**
@@ -143,6 +338,17 @@ export class Game {
       const base = { sceneId: scene.id, kind: 'action', holdSeconds: 0, hintKey: 'interact' };
       if (object.cells) {
         targets.push(...this.#rackTargets(scene, object, rect, base));
+        continue;
+      }
+      if (object.type === 'computer-desk') {
+        // Компьютер: управление рабочим днём (пользователь 2026-12-07).
+        targets.push({ ...base, id: object.id, rect, available: true, unavailableReason: '', computer: true });
+        continue;
+      }
+      if (object.type === 'checkout') {
+        // Касса: встать за неё и обслуживать покупателей. Кассир-NPC (этап 9) — тогда недоступна.
+        const free = !this.carrying;
+        targets.push({ ...base, id: object.id, rect, available: free, unavailableReason: free ? '' : 'Руки заняты', checkout: true });
         continue;
       }
       if (!box) continue;
@@ -215,16 +421,24 @@ export class Game {
       event.pickedUp = item.id;
       return;
     }
-    if (!this.carrying) return;
-
     const [objectId, slotText] = event.targetId.split('#');
     const object = scene.objects.find((o) => o.id === objectId);
     if (!object) return;
+    if (object.type === 'computer-desk') {
+      this.openComputer();
+      event.computer = true;
+      return;
+    }
+    if (object.type === 'checkout') {
+      if (!this.carrying) this.#enterCheckout(scene, object, event);
+      return;
+    }
+    if (!this.carrying) return;
     if (object.type === 'trash-can' && isEmptyBox(this.carrying)) {
       // Предмет в мусорке пропадает навсегда, без подтверждения; +$8 за пустую коробку.
       events.push({ type: 'discard', targetId: this.carrying.id });
       this.carrying = null;
-      this.#changeBalance(EMPTY_BOX_REWARD_CENTS);
+      this.applyMoney('boxes', EMPTY_BOX_REWARD_CENTS);
       return;
     }
     if (slotText === undefined || !SHELF_TYPES.has(object.type)) return;
@@ -277,12 +491,6 @@ export class Game {
       events.push({ type: 'stock', targetId: `${object.id}#${index}`, count: moved });
       this.#popup(scene, object, index, '+' + moved);
     }
-  }
-
-  /** Меняет баланс и показывает изменение у баланса на пару секунд. */
-  #changeBalance(cents) {
-    this.balanceCents += cents;
-    this.balanceChanges.push({ cents, remaining: BALANCE_CHANGE_SECONDS });
   }
 
   /** Всплывающая надпись над слотом («+16», «−1»). Только отображение. */

@@ -193,6 +193,116 @@ body {
 
 /* ---------- Просьба повернуть устройство ---------- */
 
+/* ---------- Компьютер (ВРЕМЕННО: вид до этапа 12) ---------- */
+
+#computer-screen {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  background: #1f2a3a;
+  color: #e9f1d8;
+  font-family: 'Press Start 2P', monospace;
+  font-size: clamp(8px, 1.6vw, 16px);
+  border: 4px solid #5b6b4f;
+}
+
+#computer-screen[hidden] {
+  display: none;
+}
+
+#computer-screen button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.computer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: stretch;
+  background: #2b3a4f;
+  border-bottom: 4px solid #5b6b4f;
+}
+
+.computer-tab {
+  padding: 0.8em 1.2em;
+  border: 0;
+  background: transparent;
+  color: #9fb0c4;
+}
+
+.computer-tab.active {
+  background: #e9f1d8;
+  color: #2f3b2f;
+}
+
+#computer-close {
+  min-width: 3em;
+  border: 0;
+  background: #b3261e;
+  color: #fff;
+}
+
+.computer-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1em;
+  padding: 1.5em;
+  line-height: 1.4;
+}
+
+.computer-body p {
+  margin: 0;
+}
+
+.status-open {
+  color: #7fd67f;
+}
+
+.status-closed {
+  color: #ff8a80;
+}
+
+#workday-button,
+#new-game-button {
+  padding: 1em 1.5em;
+  border: 4px solid #5b6b4f;
+  background: #e9f1d8;
+  color: #2f3b2f;
+}
+
+#workday-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+#workday-button:focus-visible,
+#computer-close:focus-visible,
+#new-game-button:focus-visible {
+  outline: 3px solid #e8d44d;
+}
+
+#workday-reason {
+  min-height: 1.4em;
+  color: #e8d44d;
+}
+
+#new-game-button {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  bottom: 12%;
+  transform: translateX(-50%);
+  font-family: 'Press Start 2P', monospace;
+  cursor: pointer;
+}
+
+#new-game-button[hidden] {
+  display: none;
+}
+
 #rotate-overlay {
   display: none;
   position: fixed;

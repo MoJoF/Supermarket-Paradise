@@ -35,6 +35,8 @@ export const SELL_REFUND_RATE = 0.75;
  * @property {'wall'} [mount]
  * @property {boolean} [againstWall]  можно ставить вплотную к стене
  * @property {boolean} [passable]  через объект можно пройти (антикражные ворота)
+ * @property {[number, number]} [cashierSpot]  касса: клетка кассира (смещение от опорной)
+ * @property {[number, number]} [customerSpot]  касса: клетка обслуживаемого покупателя
  */
 
 /** @type {Readonly<Record<string, EquipmentType>>} */
@@ -46,7 +48,10 @@ export const EQUIPMENT_TYPES = Object.freeze({
   'wall-shelf': { sprite: 'shelf-wide', cols: 3, rows: 1, kind: 'shelf', cost: 200, zones: ['hall'], slotCount: 6, mount: 'wall' },
   // Складской стеллаж: «стеллаж на склад — 300».
   'warehouse-rack': { sprite: 'warehouse-rack', cols: 3, rows: 1, kind: 'warehouse-shelf', cost: 300, zones: ['warehouse'], againstWall: true },
-  checkout: { sprite: 'checkout', cols: 4, rows: 1, kind: 'checkout', cost: 3000 },
+  // Касса: длинная лента слева (X +0…+1), касса с монитором (X +2), короткая лента (X +3); вид спереди — снизу.
+  // cashierSpot — клетка кассира: за кассой, у стула (сидит на стуле — пользователь 2026-12-07), customerSpot —
+  // первый в очереди (перед кассой); смещения от опорной клетки. Очередь тянется влево от customerSpot (пользователь 2026-12-07: «стоят перед кассой»).
+  checkout: { sprite: 'checkout', cols: 4, rows: 1, kind: 'checkout', cost: 3000, cashierSpot: [2, -1], customerSpot: [2, 1] },
   'storage-unit': { sprite: 'storage-unit', cols: 2, rows: 1, kind: 'storage', cost: 1000 },
   'coffee-machine': { sprite: 'coffee-machine', cols: 2, rows: 1, kind: 'coffee', cost: 10000 },
   // Холодильники: 500–1000 по размеру текстуры — маленький 500, большие 1000 (пользователь).

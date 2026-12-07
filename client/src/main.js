@@ -19,6 +19,8 @@ import { pickShelfTargetAt, renderScene } from './rendering/scene-renderer.js';
 import { PointerInput } from './input/pointer.js';
 import { renderSpriteSheet } from './rendering/sprite-sheet-view.js';
 import { PIXEL_FONT, drawPixelText } from './rendering/pixel-shapes.js';
+import { ComputerScreen } from './ui/computer-screen.js';
+import { DAY_END_MINUTES, DAY_START_MINUTES } from './game/economy/day-cycle.js';
 
 installGlobalErrorHandlers(window);
 
@@ -61,8 +63,10 @@ const START_POINTS = {
   shelves: ['hall', 8, 4],
   shelf: ['hall', 4, 4],
   checkout: ['hall', 13, 6],
+  cashier: ['hall', 14, 5], // перед кассой: E — встать за неё
   warehouse: ['warehouse', 5, 8],
   rack: ['warehouse', 3, 4],
+  computer: ['office', 4, 4],
 };
 // ?debug=targets включает демонстрационные цели взаимодействия (не игровые механики).
 if (debug.has('targets')) game.targets = createDemoTargets(game.scenes);
@@ -106,6 +110,25 @@ if (debug.has('rack')) {
     rack.cells[(i * 2) % rack.cells.length] =createBox(game.objectIds, productId ? { productId, count: 32, unitCostCents: 100 } : {});
   });
 }
+// ?debug=open — рабочий день уже начат; ?time=21:58 — начат и часы стоят на этом времени (проверка 22:00).
+const timeParam = /^(\d{1,2}):(\d{2})$/.exec(params.get('time') ?? '');
+if (debug.has('open') || timeParam) game.startWorkDay();
+if (timeParam) {
+  const minutes = Number(timeParam[1]) * 60 + Number(timeParam[2]);
+  game.day.minutes = Math.max(DAY_START_MINUTES, Math.min(DAY_END_MINUTES, minutes));
+  // Покупатели, которые по плану пришли бы раньше, не появляются толпой.
+  game.customers.skipArrivalsBefore(game.day.minutes);
+}
+// ?debug=customers — рабочий день начат и сразу на тротуаре появляются покупатели (?customers=N, по умолчанию 6).
+if (debug.has('customers')) {
+  if (game.day.phase === 'closed') game.startWorkDay();
+  const count = Number(params.get('customers') ?? 6);
+  for (let i = 0; i < count; i += 1) game.customers.spawn(game, game.hall);
+}
+const computerScreen = new ComputerScreen(document.getElementById('computer-screen'), view.canvas);
+const newGameButton = document.getElementById('new-game-button');
+// Новая игра после поражения: загрузка сохранений — этап 13.
+newGameButton.addEventListener('click', () => window.location.reload());
 const switchButtons = document.getElementById('switch-buttons');
 const startPoint = START_POINTS[params.get('start')];
 if (startPoint) game.player.placeAtTile(...startPoint);
@@ -154,15 +177,18 @@ async function start() {
       } else {
         switchButtons.hidden = game.interaction.candidates.length < 2;
         // Кнопка Q видна, только когда в руках предмет (решение пользователя).
-        dropButton.hidden = !game.carrying;
+        // За кассой та же кнопка — выйти из-за кассы (пользователь 2026-12-07).
+        dropButton.hidden = !game.carrying && !game.cashier;
         // Кнопка «забрать» видна, только когда с выбранной полки можно забрать товар (или сбор идёт).
         takeButton.hidden = !(game.interaction.hintTarget?.actions?.take || game.transfer);
+        computerScreen.update(game);
+        newGameButton.hidden = !game.defeat;
         lastCam = renderScene(view.ctx, game, alpha, assets, { interactLabel: input.getInteractLabel(), dropLabel: input.getDropLabel(), takeLabel: input.getTakeLabel() });
         if (showInputDebug) {
-          drawPixelText(view.ctx, `INPUT: ${input.lastDevice}`, 4, 32);
-          drawPixelText(view.ctx, `INTERACT: ${input.getInteractLabel()}`, 4, 44);
+          drawPixelText(view.ctx, `INPUT: ${input.lastDevice}`, 4, 60);
+          drawPixelText(view.ctx, `INTERACT: ${input.getInteractLabel()}`, 4, 72);
           const last = game.lastInteractionEvent;
-          if (last) drawPixelText(view.ctx, `EVENT: ${last.type} ${last.targetId}`, 4, 56);
+          if (last) drawPixelText(view.ctx, `EVENT: ${last.type} ${last.targetId}`, 4, 84);
         }
       }
     },
@@ -173,6 +199,11 @@ async function start() {
     cancel: (handle) => cancelAnimationFrame(handle),
   });
   loop.start();
+  // Одиночная игра: при смене вкладки симуляция останавливается (docs/09).
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) loop.stop();
+    else loop.start();
+  });
 }
 
 start().catch((error) => reportError('start', error));

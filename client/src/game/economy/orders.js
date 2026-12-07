@@ -11,11 +11,10 @@ import { createBox, dropItem } from '../items/floor-items.js';
  */
 export const ORDER_DROP_POINT = { sceneId: 'hall', x: 21 * 32 + 16, y: 11 * 32 + 24 };
 
-/** Стоимость заказа в центах. */
-export function orderCostCents(productId, boxes) {
-  const product = getProduct(productId);
-  if (!product) return null;
-  return product.purchasePriceCents * BOX_CAPACITY * boxes;
+/** Стоимость заказа в центах по текущей закупочной цене (docs/04 §3: внутри дня не меняется). */
+export function orderCostCents(game, productId, boxes) {
+  if (!getProduct(productId)) return null;
+  return game.market.purchasePrice(productId) * BOX_CAPACITY * boxes;
 }
 
 /**
@@ -24,13 +23,14 @@ export function orderCostCents(productId, boxes) {
  */
 export function placeOrder(game, productId, boxes) {
   if (!Number.isInteger(boxes) || boxes <= 0) return { ok: false, reason: 'Неверное количество' };
-  const cost = orderCostCents(productId, boxes);
+  const cost = orderCostCents(game, productId, boxes);
   if (cost === null) return { ok: false, reason: 'Неизвестный товар' };
   if (game.balanceCents < cost) return { ok: false, reason: 'Недостаточно средств' };
 
-  game.balanceCents -= cost;
+  game.applyMoney('purchases', -cost);
   const scene = game.scenes.get(ORDER_DROP_POINT.sceneId);
-  const unitCostCents = getProduct(productId).purchasePriceCents;
+  // Себестоимость партии — закупочная цена в момент заказа; дальше она не меняется (docs/04 §3).
+  const unitCostCents = game.market.purchasePrice(productId);
   const created = [];
   for (let i = 0; i < boxes; i += 1) {
     const box = createBox(game.objectIds, { productId, count: BOX_CAPACITY, unitCostCents });

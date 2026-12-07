@@ -13,7 +13,8 @@ import { walkFrame } from '../game/player/walk-animation.js';
 import { drawPixelText } from './pixel-shapes.js';
 import { ATLAS_SPRITES, SPRITE_SCALE } from './sprite-catalog.js';
 import { HEAD_OFFSET, drawInteraction } from './interaction-renderer.js';
-import { drawUiKey, drawUiLabel, drawUiPanel, uiPanelSize } from './ui-container.js';
+import { drawUiKey, drawUiLabel, uiPanelSize } from './ui-container.js';
+import { drawDaySummary, drawDefeat, drawHud, drawNotifications } from './hud.js';
 import { atlasSpriteSize, drawAtlasSprite, drawCharacter, drawGoodsSprite, drawSheetRect, goodsSpriteSize } from './sprite-draw.js';
 
 const DOOR_COLOR = '#8a5a2b';
@@ -48,22 +49,35 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
   // Оборудование и персонаж сортируются по нижнему краю: кто ниже, тот ближе к зрителю.
   const drawables = scene.objects.map((object) => objectDrawable(object, ts));
   for (const item of scene.items ?? []) drawables.push(itemDrawable(item));
-  drawables.push({
-    sortY: py,
-    draw: () => drawPlayer(ctx, assets, player, px, py, cam),
-  });
+  if (scene === game.hall) {
+    // Покупатели — в торговом зале; товары на ленте и пакет — поверх кассы.
+    for (const customer of game.customers.customers) drawables.push(customerDrawable(customer, alpha));
+    for (const object of scene.objects) {
+      if (EQUIPMENT_TYPES[object.type].kind === 'checkout') drawables.push(checkoutGoodsDrawable(object, game.customers.serviceAt(object.id), ts));
+    }
+  }
+  // За кассой игрок сидит на стуле кассы (пользователь 2026-12-07): поверх текстуры, ноги скрыты стойкой.
+  const seatObject = game.cashier && scene.objects.find((o) => o.id === game.cashier.checkoutId);
+  const seat = seatObject ? cashierSeat(seatObject, ts) : null;
+  drawables.push(
+    seat
+      ? { sortY: seat.sortY, draw: () => drawSeated(ctx, assets, player, seat, cam, width) }
+      : { sortY: py, draw: () => drawPlayer(ctx, assets, player, px, py, cam) },
+  );
   drawables.sort((a, b) => a.sortY - b.sortY);
   for (const item of drawables) item.draw(ctx, assets, cam);
 
   // Название сцены и клетка игрока — под подсказками, чтобы UI-панели их перекрывали.
-  drawPixelText(ctx, SCENE_LABELS[scene.id], 6, 6);
+  // Над HUD слева снизу (верх занят балансом и днём).
+  drawPixelText(ctx, SCENE_LABELS[scene.id], 6, height - 64);
   // Клетка игрока (X — колонка, Y — ряд) для указания позиций при расстановке. ВРЕМЕННО, отладка.
   const tileX = Math.floor(player.x / ts);
   const tileY = Math.floor((player.y - player.config.footprintHeight / 2) / ts);
-  drawPixelText(ctx, `X: ${tileX}  Y: ${tileY}`, 6, 18);
+  drawPixelText(ctx, `X: ${tileX}  Y: ${tileY}`, 6, height - 52);
 
-  const footX = Math.round(px) - cam.x;
-  const footY = Math.round(py) - cam.y;
+  // Подсказки над головой — от того места, где персонаж нарисован (сидя за кассой — от стула).
+  const footX = Math.round(seat ? seat.x : px) - cam.x;
+  const footY = Math.round(seat ? seat.footY : py) - cam.y;
   // Иконка переносимого предмета над головой (docs/09 §3); подсказка E — справа от неё: [коробка] [E].
   const carrying = Boolean(game.carrying);
   if (carrying) drawCarriedIcon(ctx, assets, game.carrying, footX - (game.interaction.hintTarget ? 10 : 0), footY - HEAD_OFFSET, width);
@@ -93,10 +107,15 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
   drawInteraction(ctx, game.interaction, { footX, footY }, cam, hintLabel, hints, {
     hintOffsetX: carrying ? 11 : 0,
     frameRect: frame,
-    headStack: carrying ? CARRIED_STACK_HEIGHT : 0,
+    // За кассой над головой уже клавиши и счётчик товаров: сообщение — выше них.
+    headStack: carrying ? CARRIED_STACK_HEIGHT : game.cashier ? CASHIER_STACK_HEIGHT : 0,
   });
+  if (game.cashier) drawCashierHints(ctx, assets, game, footX, footY, ui, width);
   drawPopups(ctx, game, scene, cam, ts);
-  drawBalance(ctx, assets, game.balanceCents, width, game.balanceChanges);
+  drawHud(ctx, assets, game, width, height);
+  drawNotifications(ctx, assets, game.notifications, width, height);
+  if (game.daySummary) drawDaySummary(ctx, game.daySummary, width, height);
+  if (game.defeat) drawDefeat(ctx, game.defeat, width, height);
   return cam;
 }
 
@@ -233,31 +252,8 @@ function itemDrawable(item) {
   };
 }
 
-/** Денежный формат: $15000 или $14964.80. */
-export function formatMoney(cents) {
-  const sign = cents < 0 ? '-' : '';
-  const abs = Math.abs(cents);
-  const dollars = Math.floor(abs / 100);
-  const rest = abs % 100;
-  return sign + '$' + dollars + (rest ? '.' + String(rest).padStart(2, '0') : '');
-}
-
-/**
- * Баланс в UI-текстуре (ui-button-wide) в правом верхнем углу.
- * Панель растягивается по тексту: края текстуры сохраняются, середина повторяется.
- * ВРЕМЕННО: полноценный HUD — этап 12.
- */
-function drawBalance(ctx, assets, cents, screenWidth, changes = []) {
-  const text = formatMoney(cents);
-  const { w } = uiPanelSize(text.length * 8, SPRITE_SCALE);
-  const y = 6;
-  const { h } = drawUiPanel(ctx, assets.atlas, text, screenWidth - w - 6, y, { scale: SPRITE_SCALE });
-  // Изменение баланса под панелью: «+$8», исчезает через пару секунд.
-  changes.forEach((change, i) => {
-    const label = (change.cents >= 0 ? '+' : '') + formatMoney(change.cents);
-    drawPixelText(ctx, label, screenWidth - label.length * 8 - 10, y + h + 4 + i * 11, change.cents >= 0 ? '#9be37a' : '#ff9a9a');
-  });
-}
+/** Высота подсказок кассира над головой (клавиши и «Товар 1/3»), px. */
+const CASHIER_STACK_HEIGHT = 38;
 
 /** Высота иконки коробки над головой, px (счётчик — слева от неё в той же строке). */
 const CARRIED_STACK_HEIGHT = 22;
@@ -470,6 +466,102 @@ function drawShelfGoods(ctx, assets, object, sprite, spriteX, spriteY) {
       drawGoodsSprite(ctx, assets, slot.productId, startX + u * (goods.w + rowStyle.gap), y, rowStyle.scale);
     }
   });
+}
+
+/** Покупатель: тень и персонаж, как у игрока. */
+function customerDrawable(customer, alpha) {
+  const cx = customer.prevX + (customer.x - customer.prevX) * alpha;
+  const cy = customer.prevY + (customer.y - customer.prevY) * alpha;
+  return {
+    sortY: cy,
+    draw: (ctx, assets, cam) => drawPlayer(ctx, assets, customer, cx, cy, cam),
+  };
+}
+
+/**
+ * Геометрия кассы в пикселях текстуры (измерено по атласу): длинная лента слева, короткая справа;
+ * belt — линия, на которой стоят товары и пакет.
+ */
+const CHECKOUT_LAYOUT = {
+  longBelt: [3, 30],
+  shortBelt: [50, 62],
+  belt: 22,
+  // Стул кассира: столбцы 34–45 (центр 40), спинка — ряды 0–10. Перед стулом монитор (ряды 11–20),
+  // кассир сидит за ним: видно только то, что выше монитора (пользователь 2026-12-07).
+  seat: { x: 40, feet: 25, monitorTop: 11 },
+};
+
+/** Где рисовать сидящего кассира (мировые px): центр стула, линия ног, верх монитора (ниже — не видно). */
+function cashierSeat(object, ts) {
+  const type = EQUIPMENT_TYPES[object.type];
+  const { w, h } = atlasSpriteSize(type.sprite);
+  const bottom = (object.row + 1) * ts;
+  const left = object.col * ts + (type.cols * ts - w) / 2;
+  const top = bottom - h;
+  const { x, feet, monitorTop } = CHECKOUT_LAYOUT.seat;
+  return {
+    x: left + x * SPRITE_SCALE,
+    footY: top + feet * SPRITE_SCALE,
+    clipY: top + monitorTop * SPRITE_SCALE,
+    sortY: bottom + 0.25, // после кассы, до товаров на ленте
+  };
+}
+
+/** Сидящий кассир: кадр стойки (отдельной текстуры сидения нет), ниже верха монитора обрезан, без тени. */
+function drawSeated(ctx, assets, player, seat, cam, width) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, width, Math.round(seat.clipY) - cam.y);
+  ctx.clip();
+  drawCharacter(ctx, assets, player.skin, 'down', walkFrame(0, false), Math.round(seat.x) - cam.x, Math.round(seat.footY) - cam.y);
+  ctx.restore();
+}
+/** Масштаб товаров на ленте. ВРЕМЕННО (размер пакета и товаров на кассе не задан). */
+const BELT_GOODS_SCALE = 0.75;
+
+/**
+ * Обслуживание на кассе (пользователь 2026-12-07): товары покупателя лежат на длинной ленте и при
+ * сканировании исчезают; пакет появляется на короткой ленте, когда покупатель выложил первый товар; после оплаты исчезает.
+ */
+function checkoutGoodsDrawable(object, customer, ts) {
+  const type = EQUIPMENT_TYPES[object.type];
+  const bottom = (object.row + 1) * ts;
+  return {
+    sortY: bottom + 0.5,
+    draw: (ctx, assets, cam) => {
+      if (!customer) return;
+      const { w, h } = atlasSpriteSize(type.sprite);
+      const dx = object.col * ts + (type.cols * ts - w) / 2 - cam.x;
+      const dy = bottom - h - cam.y;
+      const beltY = dy + CHECKOUT_LAYOUT.belt * SPRITE_SCALE;
+      const items = customer.basket.slice(customer.scanned);
+      if (items.length > 0) {
+        const [from, to] = CHECKOUT_LAYOUT.longBelt.map((v) => dx + v * SPRITE_SCALE);
+        const widths = items.map((it) => goodsSpriteSize(it.productId, BELT_GOODS_SCALE).w);
+        const step = Math.min(Math.max(...widths) + 1, (to - from - widths[widths.length - 1]) / Math.max(1, items.length - 1));
+        items.forEach((it, i) => {
+          const size = goodsSpriteSize(it.productId, BELT_GOODS_SCALE);
+          drawGoodsSprite(ctx, assets, it.productId, Math.round(from + i * step), Math.round(beltY - size.h), BELT_GOODS_SCALE);
+        });
+      }
+      // Пакет — на короткой ленте, как только покупатель выложил товар (пользователь 2026-12-07).
+      if (customer.basket.length > 0) {
+        const bag = atlasSpriteSize('bag');
+        const [from, to] = CHECKOUT_LAYOUT.shortBelt.map((v) => dx + v * SPRITE_SCALE);
+        drawAtlasSprite(ctx, assets, 'bag', Math.round((from + to - bag.w) / 2), Math.round(beltY - bag.h));
+      }
+    },
+  };
+}
+
+/** За кассой: над головой E — сканировать (если есть покупатель) и Q — выйти; сколько отсканировано. */
+function drawCashierHints(ctx, assets, game, footX, footY, ui, width) {
+  const headY = footY - HEAD_OFFSET;
+  const customer = game.customers.serviceAt(game.cashier.checkoutId);
+  const keys = customer ? [ui.interactLabel ?? 'E', ui.dropLabel ?? 'Q'] : [ui.dropLabel ?? 'Q'];
+  keys.forEach((label, i) => drawUiKey(ctx, assets.atlas, label, footX - ((keys.length - 1) * 20) / 2 + i * 20, headY));
+  const text = customer ? `Товар ${customer.scanned + 1}/${customer.basket.length}` : 'Нет покупателя';
+  drawUiLabel(ctx, assets.atlas, text, footX, headY - 20, width);
 }
 
 function drawPlayer(ctx, assets, player, px, py, cam) {

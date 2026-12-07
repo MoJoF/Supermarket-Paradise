@@ -12,7 +12,7 @@
 - **Каждый шаг записывается:**
   - в `process/`: `04_WORK_LOG` (новое сверху), `00_STATUS`, `02` — вопросы, `05_TEXTURES` — графика;
   - решения пользователя — в нужный документ `docs/` и в `docs/CHANGELOG.md` (новое сверху), с пометкой «решение пользователя 2026-12-07».
-- **Коммитить только по просьбе.** Git не инициализирован.
+- **Коммитить только по просьбе.** Git есть; пользователь коммитит сам.
 - Пользователь проверяет игру сам по ссылкам с GET-параметрами. В отчёте всегда давать ссылку для проверки и честно писать, что не проверено.
 - Позиции пользователь задаёт в клетках `X` (столбец) и `Y` (ряд). Координаты игрока выводятся под названием сцены.
 - Предложения пользователь обычно принимает словами «давай то, что ты порекомендовал». Значит, вариант с пометкой «(Рекомендую)» должен быть действительно лучшим.
@@ -33,9 +33,8 @@
 
 ## 3. Следующий шаг
 
-Вопрос N6 закрыт: удержание правой кнопки мыши = «забрать» (реализовано). Исправлена потеря товара при сборе R (слоты без партий). Остальные вопросы — `02_BLOCKERS_AND_QUESTIONS.md` (N7–N10, A1–A4, C).
-
-Далее — предложить план **этапа 7** (экономика и игровой день): docs/04, часы 08:00–22:00, открытие, розница ≤ 200% закупки, ежедневный пересчёт закупки, зарплаты, аренда (размера нет — B3), конец дня. Не начинать без одобрения.
+Этапы 7 и 8 сделаны (см. 04_WORK_LOG). Следующий — этап 9, персонал: план и одобрение.
+Покупатели — `game/customers/customers.js` (`CustomerSystem`: состояния outside → entering → shopping/to-shelf/browsing → to-checkout/queued/at-register → leaving → exiting → gone; `scan(game, checkoutId)`; очереди `queues`). Кассир-NPC этапа 9 должен вызывать тот же `scan`. Маршрут — `scene.customerRoutes` в `scenes.js`; места у кассы — `cashierSpot` / `customerSpot` в каталоге. Уведомления — `game.notifications.push(text, type)`.
 
 ## 4. Карта кода (важное для продолжения)
 
@@ -60,7 +59,10 @@
   - `interaction-renderer.js` — `drawInteraction(ctx, interaction, foot, cam, labelOrLabels, hints, {hintOffsetX, frameRect, headStack})`.
 - `client/src/main.js` — подключение ввода; видимость экранных кнопок Q и R; отладочные параметры.
 - `index.html`, `client/styles/main.css` — экранная кнопка `#take-button`.
-- `service-worker.js` — кэш **v19**. При добавлении модуля — внести его в PRECACHE и поднять версию.
+- `service-worker.js` — кэш **v21**. При добавлении модуля — внести его в PRECACHE и поднять версию.
+
+- Экономика: `game.ledger` (баланс, статьи), `game.market`, `game.discounts`, `game.progression`, `game.day` (`economy/day-cycle.js`), `game.applyMoney(category, cents)` — единственный способ менять деньги.
+- `rendering/hud.js` — HUD, итоги, поражение; `ui/computer-screen.js` — экран компьютера (DOM поверх холста).
 
 ## 5. Отладочные ссылки (сервер: `npm start` → http://localhost:8080)
 
@@ -72,8 +74,10 @@
   - `order` — заказ на тротуар;
   - `boxes` — пустые коробки;
   - `targets` — демо-цели;
-  - `input` — устройство ввода.
-- `?start=` — точка появления игрока: `street`, `shop`, `shelves`, `shelf`, `checkout`, `warehouse`, `rack`.
+  - `input` — устройство ввода;
+  - `open` — рабочий день начат.
+- `?time=21:58` — день начат, часы на этом времени.
+- `?start=` — точка появления игрока: `street`, `shop`, `shelves`, `shelf`, `checkout`, `warehouse`, `rack`, `computer`.
 - `?touch=1` — показать сенсорное управление на ПК. `?sprites=goods|equipment|characters` — контрольный лист текстур.
 - Примеры:
   - `?debug=stock,empty&start=shelf&touch=1` — сбор кнопкой R;
@@ -82,7 +86,7 @@
 
 ## 6. Проверка и подводные камни
 
-- Тесты: `npm test` (node:test). Сейчас 198. Новые: `tests/unit/shelf-grid.test.js`; сбор кнопкой R — в `stock.test.js`.
+- Тесты: `npm test` (node:test). Сейчас 236 (покупатели — `customers.test.js`). Новые: `tests/unit/shelf-grid.test.js`; сбор кнопкой R — в `stock.test.js`.
 - **Скриншоты** — headless Edge: `msedge --headless --disable-gpu --screenshot=<путь> --window-size=1280,720 --virtual-time-budget=4000 "<url>"`.
   - Сервер запускать `Start-Process node tools/dev-server.mjs`.
   - Останавливать через `Get-NetTCPConnection -LocalPort 8080 -State Listen | % { Stop-Process -Id $_.OwningProcess }`. Если на порту остался старый сервер, новый молча не стартует.

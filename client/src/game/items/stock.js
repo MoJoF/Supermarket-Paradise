@@ -106,6 +106,20 @@ export function stockToSlot(shelf, index, box) {
   return amount;
 }
 
+/**
+ * Списывает со слота до n единиц по FIFO (продажа покупателю, docs/04 §3).
+ * @returns {{ count: number, unitCostCents: number }[]} списанные партии
+ */
+export function removeFromSlot(shelf, index, n) {
+  const slot = shelf.slots?.[index];
+  if (!slot || !Number.isInteger(n) || n <= 0) return [];
+  sync(slot);
+  const taken = takeFifo(slot.batches, Math.min(n, slot.count));
+  sync(slot);
+  if (slot.count === 0) slot.productId = null;
+  return taken;
+}
+
 /** Забирает из слота до n единиц. Возвращает число единиц. */
 export function takeFromSlot(shelf, index, box, n) {
   if (!canTakeSlot(shelf, index, box)) return 0;

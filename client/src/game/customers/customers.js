@@ -1,0 +1,547 @@
+// Покупатели (этап 8, docs/05 §2–8, docs/04 §6–12). Чистая логика без DOM и Canvas.
+//
+// Жизнь покупателя: появляется на тротуаре → входит через первый выход → обходит нужные стеллажи
+// в случайном порядке и берёт товар (FIFO) → нет товара: уведомление, пропуск → перед кассой ещё раз
+// проверяет пропущенные товары, если их выставили (пользователь 2026-12-07) → самая короткая очередь
+// (при равенстве — случайная), очередь не меняет → игрок сканирует товары, оплата → выход через второй
+// выход мимо ворот. Ничего не нашёл — уходит без покупки, в план не засчитывается (пользователь).
+// Покупатели не телепортируются, обходят стены и оборудование; игроки и покупатели друг другу не мешают.
+// Нет пути — ждёт и периодически ищет снова (docs/05 §4).
+//
+// ВРЕМЕННО (не задано в docs): список покупок — 1–5 разных товаров по 1 шт. из всех; при скидках один
+// товар списка — случайный скидочный (пользователь: «пока не знаю»). Время у стеллажа — 1 с,
+// повторный поиск пути — раз в 1 с. Если товар не выставлен нигде, покупатель идёт к случайному стеллажу
+// его категории и там обнаруживает отсутствие.
+
+import { PLAYER_CONFIG } from '../../core/config.js';
+import { PRODUCTS, canSellOn, getProduct } from '../data/products.js';
+import { EQUIPMENT_TYPES, objectTiles } from '../world/equipment-catalog.js';
+import { TILE } from '../world/tile-map.js';
+import { removeFromSlot } from '../items/stock.js';
+import { sellItems } from '../economy/sales.js';
+import { DAY_END_MINUTES } from '../economy/day-cycle.js';
+import { facingFromVector } from '../player/walk-animation.js';
+import { findPath } from './pathfinding.js';
+import { MAX_CUSTOMERS_INSIDE, arrivalSchedule, dailyPlan } from './flow.js';
+
+/** 80% скорости игрока (пользователь 2026-12-07, как у сотрудников в docs/06). */
+export const CUSTOMER_SPEED = PLAYER_CONFIG.speed * 0.8;
+export const BROWSE_SECONDS = 1;
+export const REPATH_SECONDS = 1;
+export const LIST_MIN = 1;
+export const LIST_MAX = 5;
+
+/** Внешность: 10 персонажей из листов ходьбы (docs/05 §7: выбирается случайно). */
+export const CUSTOMER_SKINS = Object.freeze([
+  ...[0, 1, 2, 3, 4].map((index) => ({ sheet: 'male', index })),
+  ...[0, 1, 2, 3, 4].map((index) => ({ sheet: 'female', index })),
+]);
+
+const FOOT = PLAYER_CONFIG.footprintHeight;
+const key = (col, row) => `${col},${row}`;
+const toTiles = (list) => list.map(([col, row]) => ({ col, row }));
+
+/** Список покупок: 1–5 разных товаров; при скидках один из них — случайный скидочный. ВРЕМЕННО. */
+export function createShoppingList(rng, discountedIds = []) {
+  const count = LIST_MIN + Math.floor(rng() * (LIST_MAX - LIST_MIN + 1));
+  const pool = PRODUCTS.map((p) => p.id);
+  const list = [];
+  while (list.length < count && pool.length > 0) list.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+  if (discountedIds.length > 0 && !list.some((id) => discountedIds.includes(id))) {
+    list[Math.floor(rng() * list.length)] = discountedIds[Math.floor(rng() * discountedIds.length)];
+  }
+  return list;
+}
+
+/** Площадь зоны покупателей, м²: клетки пола зала без улицы и проёмов (1 клетка = 1 м², пользователь). */
+export function customerAreaM2(scene) {
+  const routes = scene.customerRoutes;
+  const openings = new Set([...(routes?.entrance ?? []), ...(routes?.exit ?? [])].map(([c, r]) => key(c, r)));
+  let area = 0;
+  for (let row = 0; row < scene.map.rows; row += 1) {
+    for (let col = 0; col < scene.map.cols; col += 1) {
+      if (scene.map.kindAt(col, row) === TILE.FLOOR && !openings.has(key(col, row))) area += 1;
+    }
+  }
+  return area;
+}
+
+/** Категорий, у которых хоть один товар выставлен на полку (docs/04 §8). */
+export function categoriesOnShelves(scene) {
+  const categories = new Set();
+  for (const object of scene.objects) {
+    for (const slot of object.slots ?? []) {
+      if (slot.count > 0) categories.add(getProduct(slot.productId)?.category);
+    }
+  }
+  categories.delete(undefined);
+  return categories.size;
+}
+
+/** Где можно стоять покупателю: 'inside' — пол зала; 'in' / 'out' — тротуар и проём входа / выхода. */
+export function customerPassable(scene, mode) {
+  const { map } = scene;
+  const routes = scene.customerRoutes;
+  const opening = new Set(toTiles(mode === 'in' ? routes.entrance : mode === 'out' ? routes.exit : []).map((t) => key(t.col, t.row)));
+  return (col, row) => {
+    if (map.isSolid(col, row)) return false;
+    const kind = map.kindAt(col, row);
+    if (mode === 'inside') return kind === TILE.FLOOR;
+    return kind === TILE.SIDEWALK || opening.has(key(col, row));
+  };
+}
+
+/** Клетки, с которых покупатель берёт товар: перед стеллажом (ниже), иначе любая соседняя. */
+export function shelfStandTiles(object) {
+  const tiles = objectTiles(object);
+  const own = new Set(tiles.map((t) => key(t.col, t.row)));
+  const bottom = Math.max(...tiles.map((t) => t.row));
+  const front = tiles.filter((t) => t.row === bottom).map((t) => ({ col: t.col, row: t.row + 1 }));
+  const around = [];
+  for (const t of tiles) {
+    for (const [dc, dr] of [[-1, 0], [1, 0], [0, -1]]) {
+      const n = { col: t.col + dc, row: t.row + dr };
+      if (!own.has(key(n.col, n.row))) around.push(n);
+    }
+  }
+  return { front, around };
+}
+
+/** Клетка кассы по смещению из каталога (cashierSpot / customerSpot). */
+export function checkoutSpot(checkout, spot) {
+  const [dc, dr] = EQUIPMENT_TYPES[checkout.type][spot];
+  return { col: checkout.col + dc, row: checkout.row + dr };
+}
+
+/**
+ * Места очереди: первое — перед кассой, дальше влево по тому же ряду; если ряд кончился —
+ * ближайшие свободные клетки (обход в ширину).
+ */
+export function queueSpots(passable, checkout, count) {
+  const front = checkoutSpot(checkout, 'customerSpot');
+  const spots = [front];
+  const used = new Set([key(front.col, front.row)]);
+  for (let col = front.col - 1; spots.length < count && passable(col, front.row); col -= 1) {
+    spots.push({ col, row: front.row });
+    used.add(key(col, front.row));
+  }
+  const frontier = [...spots];
+  while (spots.length < count && frontier.length > 0) {
+    const t = frontier.shift();
+    for (const [dc, dr] of [[-1, 0], [0, 1], [1, 0], [0, -1]]) {
+      const n = { col: t.col + dc, row: t.row + dr };
+      const k = key(n.col, n.row);
+      if (used.has(k) || !passable(n.col, n.row)) continue;
+      used.add(k);
+      spots.push(n);
+      frontier.push(n);
+      if (spots.length >= count) break;
+    }
+  }
+  return spots;
+}
+
+export class CustomerSystem {
+  /** @param {{ rng?: () => number }} [options] */
+  constructor({ rng = Math.random } = {}) {
+    this.rng = rng;
+    /** @type {object[]} */
+    this.customers = [];
+    this.nextId = 1;
+    /** План дня: сколько придёт, когда, сколько уже пришло и оплатило. */
+    this.plan = { total: 0, schedule: [], spawned: 0, served: 0, leftEmpty: 0 };
+    /** Очереди касс: id кассы → id покупателей по порядку. */
+    this.queues = new Map();
+  }
+
+  /** Покупатели в мире (снаружи по пути в магазин, внутри, по пути к выходу) — день не закончится. */
+  get activeCount() {
+    return this.customers.length;
+  }
+
+  /** Внутри магазина (лимит 100, docs/05 §2): все, кто уже пошёл ко входу и ещё не вышел. */
+  get insideCount() {
+    return this.customers.filter((c) => c.inside).length;
+  }
+
+  /** План дня — при «Начать рабочий день». */
+  startDay(game, hall) {
+    const total = dailyPlan({
+      rng: this.rng,
+      reputation: game.reputation,
+      categoriesOnShelves: categoriesOnShelves(hall),
+      areaM2: customerAreaM2(hall),
+    });
+    this.plan = { total, schedule: arrivalSchedule(total, this.rng), spawned: 0, served: 0, leftEmpty: 0 };
+  }
+
+  /** Приходы до этой минуты пропускаются (отладка ?time=). */
+  skipArrivalsBefore(minutes) {
+    while (this.plan.spawned < this.plan.schedule.length && this.plan.schedule[this.plan.spawned] < minutes) this.plan.spawned += 1;
+  }
+
+  /** Новый покупатель на тротуаре (точка появления маршрута). */
+  spawn(game, hall) {
+    const [col, row] = hall.customerRoutes.spawn;
+    const discounted = [...game.discounts.active.keys()];
+    const customer = {
+      id: `cust-${String(this.nextId).padStart(6, '0')}`,
+      skin: CUSTOMER_SKINS[Math.floor(this.rng() * CUSTOMER_SKINS.length)],
+      x: 0,
+      y: 0,
+      prevX: 0,
+      prevY: 0,
+      direction: 'up',
+      isMoving: false,
+      walkDistance: 0,
+      state: 'outside',
+      inside: false,
+      /** Список, зафиксированный при входе (docs/05 §3). */
+      list: createShoppingList(this.rng, discounted),
+      pending: [],
+      skipped: [],
+      rechecked: false,
+      basket: [],
+      scanned: 0,
+      shelfId: null,
+      shelfTries: 0,
+      checkoutId: null,
+      timer: 0,
+      path: null,
+      routeKey: '',
+    };
+    this.nextId += 1;
+    // Обход в случайном порядке (docs/05 §4).
+    customer.pending = shuffle([...customer.list], this.rng);
+    placeAt(customer, col, row);
+    this.customers.push(customer);
+    return customer;
+  }
+
+  /**
+   * @param {number} dt
+   * @param {import('../game.js').Game} game
+   * @param {object} hall  сцена торгового зала
+   */
+  update(dt, game, hall) {
+    // Приход по расписанию; после 22:00 новые не создаются (docs/04 §1).
+    if (game.day.isOpen) {
+      while (
+        this.plan.spawned < this.plan.schedule.length &&
+        this.plan.schedule[this.plan.spawned] <= game.day.minutes &&
+        game.day.minutes < DAY_END_MINUTES
+      ) {
+        this.spawn(game, hall);
+        this.plan.spawned += 1;
+      }
+    }
+    for (const c of this.customers) this.#updateCustomer(dt, c, game, hall);
+    this.customers = this.customers.filter((c) => c.state !== 'gone');
+  }
+
+  /** Покупатель у кассы, которого сейчас можно обслужить (стоит перед кассой). */
+  serviceAt(checkoutId) {
+    const id = this.queues.get(checkoutId)?.[0];
+    const c = id && this.customers.find((x) => x.id === id);
+    return c && c.state === 'at-register' ? c : null;
+  }
+
+  /** Покупатели в очереди кассы (для отрисовки и тестов). */
+  queueOf(checkoutId) {
+    return this.queues.get(checkoutId) ?? [];
+  }
+
+  /**
+   * Сканирование одного товара (E у кассы, пользователь 2026-12-07). После последнего — оплата сама.
+   * @returns {{ ok: false, reason: string } | { ok: true, done: boolean, revenueCents?: number }}
+   */
+  scan(game, checkoutId) {
+    const c = this.serviceAt(checkoutId);
+    if (!c) return { ok: false, reason: 'Нет покупателя' };
+    c.scanned += 1;
+    if (c.scanned < c.basket.length) return { ok: true, done: false };
+    const sale = sellItems(game, c.basket);
+    this.queues.get(checkoutId).shift();
+    this.plan.served += 1;
+    c.basket = [];
+    c.scanned = 0;
+    c.checkoutId = null;
+    this.#setState(c, 'leaving');
+    return { ok: true, done: true, revenueCents: sale.revenueCents };
+  }
+
+  #setState(c, state) {
+    c.state = state;
+    c.path = null;
+    c.routeKey = '';
+    c.timer = 0;
+  }
+
+  #updateCustomer(dt, c, game, hall) {
+    c.prevX = c.x;
+    c.prevY = c.y;
+    c.isMoving = false;
+    const routes = hall.customerRoutes;
+    switch (c.state) {
+      case 'outside':
+        // Внутри не больше 100: остальные ждут снаружи (docs/05 §2).
+        if (this.insideCount < MAX_CUSTOMERS_INSIDE) {
+          c.inside = true;
+          this.#setState(c, 'entering');
+        }
+        break;
+      case 'entering':
+        if (this.#walk(dt, c, hall, 'in', toTiles(routes.entrance))) this.#setState(c, 'shopping');
+        break;
+      case 'shopping':
+        this.#decide(c, game, hall);
+        break;
+      case 'to-shelf': {
+        const shelf = hall.objects.find((o) => o.id === c.shelfId);
+        if (!shelf) {
+          this.#setState(c, 'shopping'); // стеллаж убрали — выбрать заново
+          break;
+        }
+        if (this.#walk(dt, c, hall, 'inside', standGoals(shelf, customerPassable(hall, 'inside')), shelf.id)) {
+          c.direction = 'up';
+          this.#setState(c, 'browsing');
+        }
+        break;
+      }
+      case 'browsing':
+        c.timer += dt;
+        if (c.timer >= BROWSE_SECONDS) this.#takeProduct(c, game, hall);
+        break;
+      case 'to-checkout':
+        this.#joinQueue(c, hall);
+        break;
+      case 'queued':
+        this.#walkQueue(dt, c, hall);
+        break;
+      case 'at-register':
+        c.direction = 'up';
+        break;
+      case 'leaving':
+        if (this.#walk(dt, c, hall, 'inside', toTiles(routes.exit))) {
+          c.inside = false;
+          this.#setState(c, 'exiting');
+        }
+        break;
+      case 'exiting':
+        if (this.#walk(dt, c, hall, 'out', toTiles([routes.despawn]))) c.state = 'gone';
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** Следующий шаг покупок: следующий товар списка, повторная проверка, касса или уход. */
+  #decide(c, game, hall) {
+    if (c.pending.length === 0 && !c.rechecked && c.skipped.length > 0) {
+      // Перед кассой — ещё раз к пропущенным товарам, если их выставили (пользователь 2026-12-07).
+      c.rechecked = true;
+      c.pending = c.skipped.filter((id) => stockedShelves(hall, id).length > 0);
+      c.skipped = c.skipped.filter((id) => !c.pending.includes(id));
+    }
+    if (c.pending.length === 0) {
+      if (c.basket.length === 0) {
+        this.plan.leftEmpty += 1;
+        this.#setState(c, 'leaving'); // ничего не нашёл — уходит без покупки
+      } else {
+        this.#setState(c, 'to-checkout');
+      }
+      return;
+    }
+    const productId = c.pending[0];
+    const stocked = stockedShelves(hall, productId);
+    let shelf = nearest(stocked, c);
+    if (!shelf) {
+      // Товара нет на полках: покупатель идёт к стеллажу его категории и там обнаруживает отсутствие.
+      const shelves = hall.objects.filter((o) => o.slots && canSellOn(productId, o.type));
+      shelf = shelves[Math.floor(this.rng() * shelves.length)];
+    }
+    if (!shelf) {
+      this.#missing(c, game, productId);
+      return;
+    }
+    c.shelfId = shelf.id;
+    this.#setState(c, 'to-shelf');
+  }
+
+  #takeProduct(c, game, hall) {
+    const productId = c.pending[0];
+    const shelf = hall.objects.find((o) => o.id === c.shelfId);
+    const index = shelf?.slots?.findIndex((s) => s.productId === productId && s.count > 0) ?? -1;
+    if (index >= 0 && game.market.isRetailAllowed(productId)) {
+      const [batch] = removeFromSlot(shelf, index, 1);
+      c.basket.push({ productId, unitCostCents: batch.unitCostCents });
+      c.pending.shift();
+      c.shelfTries = 0;
+      this.#setState(c, 'shopping');
+      return;
+    }
+    // Пока шёл, товар закончился здесь, но есть на другом стеллаже — один раз идёт туда.
+    if (index < 0 && c.shelfTries === 0 && stockedShelves(hall, productId).length > 0) {
+      c.shelfTries = 1;
+      this.#setState(c, 'shopping');
+      return;
+    }
+    if (index >= 0) {
+      // Цена выше 200% закупочной — не покупает (docs/04 §4), без уведомления «нет товара».
+      c.pending.shift();
+      c.shelfTries = 0;
+      this.#setState(c, 'shopping');
+      return;
+    }
+    this.#missing(c, game, productId);
+  }
+
+  #missing(c, game, productId) {
+    game.notifications.push(`Нет товара: ${getProduct(productId)?.name ?? productId}`, 'warning');
+    c.pending.shift();
+    c.skipped.push(productId);
+    c.shelfTries = 0;
+    this.#setState(c, 'shopping');
+  }
+
+  /** Самая короткая очередь; при равенстве — случайная; выбранную не меняет (docs/05 §8). */
+  #joinQueue(c, hall) {
+    const checkouts = hall.objects.filter((o) => EQUIPMENT_TYPES[o.type].kind === 'checkout');
+    if (checkouts.length === 0) return; // касс нет — ждёт (docs/05 §8)
+    const shortest = Math.min(...checkouts.map((o) => this.queueOf(o.id).length));
+    const options = checkouts.filter((o) => this.queueOf(o.id).length === shortest);
+    const checkout = options[Math.floor(this.rng() * options.length)];
+    if (!this.queues.has(checkout.id)) this.queues.set(checkout.id, []);
+    this.queues.get(checkout.id).push(c.id);
+    c.checkoutId = checkout.id;
+    this.#setState(c, 'queued');
+  }
+
+  #walkQueue(dt, c, hall) {
+    const checkout = hall.objects.find((o) => o.id === c.checkoutId);
+    const queue = this.queues.get(c.checkoutId) ?? [];
+    const index = queue.indexOf(c.id);
+    if (!checkout || index < 0) {
+      // Кассу убрали: встать в другую (docs/05 §4: «ищет другую доступную кассу»).
+      if (index >= 0) queue.splice(index, 1);
+      this.#setState(c, 'to-checkout');
+      return;
+    }
+    const passable = customerPassable(hall, 'inside');
+    const spot = queueSpots(passable, checkout, index + 1)[index];
+    if (!spot) return;
+    if (this.#walk(dt, c, hall, 'inside', [spot], `${checkout.id}:${index}`)) {
+      if (index === 0) {
+        this.#setState(c, 'at-register');
+        c.direction = 'up';
+      } else {
+        // Лицом к кассе: к впереди стоящему.
+        const ahead = queueSpots(passable, checkout, index)[index - 1];
+        c.direction = facingFromVector({ x: ahead.col - spot.col, y: ahead.row - spot.row }, c.direction);
+      }
+    }
+  }
+
+  /**
+   * Шаг к одной из клеток goals. Путь ищется заново, если сменилась цель, на пути появилось препятствие
+   * или пути не было (не чаще раза в REPATH_SECONDS). @returns {boolean} дошёл
+   */
+  #walk(dt, c, hall, mode, goals, routeId = '') {
+    const ts = TILE_PX;
+    const passable = customerPassable(hall, mode);
+    const routeKey = `${mode}|${routeId}|${goals.map((g) => key(g.col, g.row)).join(';')}`;
+    if (c.routeKey !== routeKey) {
+      c.routeKey = routeKey;
+      c.path = null;
+      c.timer = 0;
+    }
+    if (c.path && c.path.length > 0 && !passable(c.path[0].col, c.path[0].row)) c.path = null;
+    if (!c.path) {
+      c.timer -= dt;
+      if (c.timer > 0) return false;
+      const here = tileOf(c);
+      const found = findPath(passable, here, goals);
+      if (!found) {
+        c.timer = REPATH_SECONDS; // нет пути: ждать и искать снова
+        return false;
+      }
+      // Сначала — в центр текущей клетки, потом по клеткам.
+      c.path = [here, ...found];
+    }
+    let budget = CUSTOMER_SPEED * dt;
+    while (budget > 0 && c.path.length > 0) {
+      const next = c.path[0];
+      const tx = (next.col + 0.5) * ts;
+      const ty = (next.row + 0.5) * ts + FOOT / 2;
+      const dx = tx - c.x;
+      const dy = ty - c.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= budget) {
+        c.x = tx;
+        c.y = ty;
+        budget -= dist;
+        c.path.shift();
+        if (dist > 0) {
+          c.isMoving = true;
+          c.walkDistance += dist;
+          c.direction = facingFromVector({ x: dx, y: dy }, c.direction);
+        }
+      } else {
+        c.x += (dx / dist) * budget;
+        c.y += (dy / dist) * budget;
+        c.isMoving = true;
+        c.walkDistance += budget;
+        c.direction = facingFromVector({ x: dx, y: dy }, c.direction);
+        budget = 0;
+      }
+    }
+    return c.path.length === 0;
+  }
+}
+
+function shuffle(list, rng) {
+  for (let i = list.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
+}
+
+/** Размер клетки, px (совпадает с GAME_CONFIG.tileSize). */
+const TILE_PX = 32;
+
+function placeAt(c, col, row) {
+  c.x = (col + 0.5) * TILE_PX;
+  c.y = (row + 0.5) * TILE_PX + FOOT / 2;
+  c.prevX = c.x;
+  c.prevY = c.y;
+}
+
+export function tileOf(c) {
+  return { col: Math.floor(c.x / TILE_PX), row: Math.floor((c.y - FOOT / 2) / TILE_PX) };
+}
+
+/** Стеллажи, где этот товар сейчас есть. */
+function stockedShelves(hall, productId) {
+  return hall.objects.filter((o) => o.slots?.some((s) => s.productId === productId && s.count > 0));
+}
+
+function nearest(objects, c) {
+  const here = tileOf(c);
+  let best = null;
+  let bestD = Infinity;
+  for (const o of objects) {
+    const d = Math.abs(o.col + 1 - here.col) + Math.abs(o.row - here.row);
+    if (d < bestD) {
+      best = o;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+function standGoals(shelf, passable) {
+  const { front, around } = shelfStandTiles(shelf);
+  const usable = front.filter((t) => passable(t.col, t.row));
+  return usable.length > 0 ? usable : around;
+}

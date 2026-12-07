@@ -58,7 +58,7 @@ test('темп переноса: по 1 через интервал, после 
 
 test('заказ: списывает деньги, коробки по 32 появляются на улице', () => {
   const game = new Game();
-  const cost = orderCostCents('bread', 2);
+  const cost = orderCostCents(game, 'bread', 2);
   assert.equal(cost, 100 * 32 * 2);
   const result = placeOrder(game, 'bread', 2);
   assert.ok(result.ok);

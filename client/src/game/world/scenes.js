@@ -117,10 +117,25 @@ const KEEP_CLEAR = {
   [SCENE_ID.HALL]: [[18, 4], [18, 5], [18, 9], [18, 10], [19, 4], [19, 5], [19, 9], [19, 10]],
 };
 
+/**
+ * Маршрут покупателей (пользователь 2026-12-07): появляются на тротуаре у нижнего края, входят через
+ * нижний проём (первый выход), выходят через верхний проём мимо антикражных ворот и уходят вверх по тротуару.
+ * Клетки — [X, Y].
+ */
+const CUSTOMER_ROUTES = {
+  [SCENE_ID.HALL]: {
+    spawn: [20, 12],
+    entrance: [[19, 9], [19, 10]],
+    exit: [[19, 4], [19, 5]],
+    despawn: [21, 0],
+  },
+};
+
 function createScene(id, rows, doors, ids) {
   const map = TileMap.fromRows(rows);
   const keepClear = new Set((KEEP_CLEAR[id] ?? []).map(([c, r]) => `${c},${r}`));
   const scene = { id, map, doors, objects: [], keepClear };
+  if (CUSTOMER_ROUTES[id]) scene.customerRoutes = CUSTOMER_ROUTES[id];
   for (const spec of INITIAL_OBJECTS[id] ?? []) {
     placeInitialObject(scene, ids, spec.type, spec.col, spec.row, { wallContact: spec.wallContact });
   }

@@ -231,10 +231,8 @@ test('смена сцены сбрасывает выбор и прерывае�
 
 // ---------- интеграция с игрой ----------
 
-test('игра: демонстрационная цель у компьютера выбирается рядом, во время удержания игрок неподвижен', () => {
+test('игра: компьютер выбирается рядом, E открывает его; персонаж стоит, пока он открыт', () => {
   const game = new Game();
-  game.targets = createDemoTargets(game.scenes);
-  assert.ok(game.targets.length >= 5);
   // Рядом со столом в кабинете (стол: клетки 4–5, ряд 3).
   game.player.placeAtTile(SCENE_ID.OFFICE, 4, 4);
   const idle = moveIntent({ x: 0, y: 0 });
@@ -242,13 +240,21 @@ test('игра: демонстрационная цель у компьютер�
   game.update(0.05, idle);
   assert.equal(game.interaction.selected?.id, desk.id);
   const events = game.update(0.05, { ...idle, interactPressed: true, interactHeld: true });
-  assert.deepEqual(events, [{ type: 'interact', targetId: desk.id }]);
+  assert.deepEqual(events, [{ type: 'interact', targetId: desk.id, computer: true }]);
+  assert.equal(game.computerOpen, true);
+  const before = { x: game.player.x, y: game.player.y };
+  game.update(0.5, moveIntent({ x: 1, y: 0 }));
+  assert.deepEqual({ x: game.player.x, y: game.player.y }, before);
+  game.closeComputer();
+  game.update(0.5, moveIntent({ x: 1, y: 0 }));
+  assert.ok(game.player.x > before.x);
 });
 
-test('игра: демо-касса держит игрока на месте, пока кнопка зажата', () => {
+test('игра: действие с удержанием держит игрока на месте, пока кнопка зажата', () => {
   const game = new Game();
-  game.targets = createDemoTargets(game.scenes);
-  game.player.placeAtTile(SCENE_ID.HALL, 14, 5); // под кассой (13–16, ряд 4)
+  // Касса с этапа 8 — настоящая цель; удержание проверяется на отдельной цели.
+  game.targets = [{ id: 'demo-hold', sceneId: SCENE_ID.HALL, rect: { x: 8 * 32, y: 7 * 32, w: 32, h: 32 }, kind: 'action', holdSeconds: 2, available: true, unavailableReason: '' }];
+  game.player.placeAtTile(SCENE_ID.HALL, 8, 8);
   const idle = moveIntent({ x: 0, y: 0 });
   game.update(0.05, idle);
   game.update(0.05, { ...idle, interactPressed: true, interactHeld: true });
