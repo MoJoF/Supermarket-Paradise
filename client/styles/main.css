@@ -217,9 +217,17 @@ body {
   cursor: pointer;
 }
 
-/* Четыре вкладки помещаются в одну строку. */
+/* Пять вкладок помещаются в одну строку. */
 #computer-screen .computer-tab {
-  font-size: 0.8em;
+  font-size: 0.62em;
+  padding: 0.8em 0.6em;
+  white-space: nowrap;
+}
+
+.computer-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
 }
 
 .computer-header {
@@ -301,7 +309,8 @@ body {
 
 .computer-body[data-panel='staff'],
 .computer-body[data-panel='order'],
-.computer-body[data-panel='prices'] {
+.computer-body[data-panel='prices'],
+.computer-body[data-panel='build'] {
   overflow-x: hidden;
   overflow-y: auto;
   gap: 0.5em;
@@ -435,6 +444,59 @@ body {
   transform: translateX(-50%);
   font-family: 'Press Start 2P', monospace;
   cursor: pointer;
+}
+
+/* Панель режима строительства (этап 11а; ВРЕМЕННО: вид до этапа 12). */
+#build-bar {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5em;
+  box-sizing: border-box;
+  padding: 0.3em 0.5em;
+  background: rgba(31, 42, 58, 0.9);
+  color: #e9f1d8;
+  font-family: 'Press Start 2P', monospace;
+  font-size: clamp(6px, 1vw, 11px);
+  pointer-events: none;
+}
+
+#build-bar[hidden] {
+  display: none;
+}
+
+#build-reason {
+  color: #ff8a80;
+}
+
+#build-bar .build-buttons {
+  display: flex;
+  gap: 0.4em;
+  pointer-events: auto;
+}
+
+#build-bar button {
+  font: inherit;
+  padding: 0.5em 0.7em;
+  border: 2px solid #5b6b4f;
+  background: #e9f1d8;
+  color: #2f3b2f;
+  cursor: pointer;
+}
+
+#build-bar button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+#build-bar button[hidden] {
+  display: none;
+}
+
+.build-scene.active {
+  outline: 3px solid #e8d44d;
 }
 
 #new-game-button[hidden] {

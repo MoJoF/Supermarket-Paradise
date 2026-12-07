@@ -6,7 +6,8 @@ import { GAME_CONFIG } from '../core/config.js';
 import { TILE } from '../game/world/tile-map.js';
 import { staffLabel } from '../game/staff/roles.js';
 import { isDetainable } from '../game/security/theft.js';
-import { EQUIPMENT_TYPES, SHELF_SLOT_CAPACITY, fillState } from '../game/world/equipment-catalog.js';
+import { EQUIPMENT_TYPES, SHELF_SLOT_CAPACITY, fillState, objectTiles } from '../game/world/equipment-catalog.js';
+import { objectAt, previewAt } from '../game/building/build-mode.js';
 import { getProduct } from '../game/data/products.js';
 import { BOX_CAPACITY } from '../game/items/stock.js';
 import { RACK_COLUMNS } from '../game/items/rack.js';
@@ -34,14 +35,18 @@ const SHADOW_OFFSET_Y = 10;
 /** @param {{ interactLabel?: string }} [ui] */
 export function renderScene(ctx, game, alpha, assets, ui = {}) {
   const { width, height, tileSize: ts } = GAME_CONFIG;
-  const scene = game.currentScene;
+  // Режим строительства: показывается выбранная сцена, камера — за курсором (этап 11а).
+  const build = game.build;
+  const scene = build ? game.scenes.get(build.sceneId) : game.currentScene;
   const { map } = scene;
   const player = game.player;
+  const playerHere = player.sceneId === scene.id;
 
   const px = player.prevX + (player.x - player.prevX) * alpha;
   const py = player.prevY + (player.y - player.prevY) * alpha;
-  // Камера следует за серединой спрайта, а не за ногами.
-  const cam = computeCamera(px, py - ts, width, height, map.cols * ts, map.rows * ts);
+  // Камера следует за серединой спрайта, а не за ногами; при строительстве — за курсором.
+  const focus = build ? { x: (build.cursor.col + 0.5) * ts, y: (build.cursor.row + 0.5) * ts } : { x: px, y: py - ts };
+  const cam = computeCamera(focus.x, focus.y, width, height, map.cols * ts, map.rows * ts);
 
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, width, height);
@@ -72,11 +77,13 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
   // За кассой игрок сидит на стуле кассы (пользователь 2026-12-07): поверх текстуры, ноги скрыты стойкой.
   const seatObject = game.cashier && scene.objects.find((o) => o.id === game.cashier.checkoutId);
   const seat = seatObject ? cashierSeat(seatObject, ts) : null;
-  drawables.push(
-    seat
-      ? { sortY: seat.sortY, draw: () => drawSeated(ctx, assets, player, seat, cam, width) }
-      : { sortY: py, draw: () => drawPlayer(ctx, assets, player, px, py, cam) },
-  );
+  if (playerHere) {
+    drawables.push(
+      seat
+        ? { sortY: seat.sortY, draw: () => drawSeated(ctx, assets, player, seat, cam, width) }
+        : { sortY: py, draw: () => drawPlayer(ctx, assets, player, px, py, cam) },
+    );
+  }
   drawables.sort((a, b) => a.sortY - b.sortY);
   for (const item of drawables) item.draw(ctx, assets, cam);
   // Над головой сотрудника — имя от игрока или должность (пользователь 2026-12-07); поверх всего в сцене.
@@ -91,6 +98,14 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
       const ty = thief.prevY + (thief.y - thief.prevY) * alpha;
       drawUiLabel(ctx, assets.atlas, '!', Math.round(tx) - cam.x, Math.round(ty) - cam.y - HEAD_OFFSET, width, THIEF_MARK_COLOR);
     }
+  }
+
+  if (build) {
+    drawBuildOverlay(ctx, assets, game, build, scene, cam, ts, width, height);
+    drawPopups(ctx, game, scene, cam, ts);
+    drawHud(ctx, assets, game, width, height);
+    drawNotifications(ctx, assets, game.notifications, width, height);
+    return cam;
   }
 
   // Название сцены и клетка игрока — под подсказками, чтобы UI-панели их перекрывали.
@@ -143,6 +158,58 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
   if (game.daySummary) drawDaySummary(ctx, game.daySummary, width, height);
   if (game.defeat) drawDefeat(ctx, game.defeat, width, height);
   return cam;
+}
+
+const BUILD_OK = '#4caf50';
+const BUILD_BAD = '#e53935';
+const BUILD_PICK = '#e8d44d';
+
+/**
+ * Режим строительства: сетка, курсор, полупрозрачный предпросмотр объекта (не меняет мир, docs/07 §9).
+ * Зелёная рамка — можно, красная — нельзя (причина — на панели режима). ВРЕМЕННО: цвета и прозрачность.
+ */
+function drawBuildOverlay(ctx, assets, game, build, scene, cam, ts, width, height) {
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+  for (let x = -cam.x % ts; x < width; x += ts) ctx.fillRect(Math.round(x), 0, 1, height);
+  for (let y = -cam.y % ts; y < height; y += ts) ctx.fillRect(0, Math.round(y), width, 1);
+
+  const preview = previewAt(game, build);
+  const { col, row } = build.cursor;
+  const ghostType = build.ghostType;
+  let tiles = [{ col, row }];
+  let color = '#ffffff';
+  if (ghostType) {
+    const held = build.held ? scene.objects.find((o) => o.id === build.held.id) : null;
+    const ghost = held ? { ...held, col, row } : { type: ghostType, col, row };
+    ctx.save();
+    ctx.globalAlpha = 0.6;
+    objectDrawable(ghost, ts).draw(ctx, assets, cam);
+    ctx.restore();
+    tiles = objectTiles(ghost);
+    color = preview.ok ? BUILD_OK : BUILD_BAD;
+  } else {
+    const object = objectAt(scene, col, row);
+    if (object) {
+      tiles = objectTiles(object);
+      color = preview.ok ? BUILD_PICK : BUILD_BAD;
+    }
+  }
+  const minCol = Math.min(...tiles.map((t) => t.col));
+  const maxCol = Math.max(...tiles.map((t) => t.col));
+  const minRow = Math.min(...tiles.map((t) => t.row));
+  const maxRow = Math.max(...tiles.map((t) => t.row));
+  const x = minCol * ts - cam.x;
+  const y = minRow * ts - cam.y;
+  const w = (maxCol - minCol + 1) * ts;
+  const h = (maxRow - minRow + 1) * ts;
+  ctx.fillStyle = color;
+  ctx.globalAlpha = 0.18;
+  ctx.fillRect(x, y, w, h);
+  ctx.globalAlpha = 1;
+  ctx.fillRect(x, y, w, 2);
+  ctx.fillRect(x, y + h - 2, w, 2);
+  ctx.fillRect(x, y, 2, h);
+  ctx.fillRect(x + w - 2, y, 2, h);
 }
 
 /**

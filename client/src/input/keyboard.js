@@ -8,7 +8,7 @@ const UP = ['KeyW', 'ArrowUp'];
 const DOWN = ['KeyS', 'ArrowDown'];
 
 /** Клавиши, которые игра забирает у браузера (стрелки иначе прокручивают страницу). */
-const GAME_KEYS = new Set([...LEFT, ...RIGHT, ...UP, ...DOWN, 'KeyE', 'KeyQ', 'KeyR']);
+const GAME_KEYS = new Set([...LEFT, ...RIGHT, ...UP, ...DOWN, 'KeyE', 'KeyQ', 'KeyR', 'KeyZ', 'KeyX']);
 
 /** Поле ввода (имя сотрудника на компьютере): туда печатают, клавиши не управляют игрой. */
 function isTyping(target) {

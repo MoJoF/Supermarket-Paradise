@@ -35,6 +35,17 @@ import { clearGoods, isDetainable, returnGoods } from './security/theft.js';
 import { INTERACT_RADIUS, distanceToRect } from './interaction/targets.js';
 import { CLEAN_SECONDS, dirtOf, placeMop, removeDirt, returnMop } from './cleaning/dirt.js';
 import { REASON_TEXT, Reputation } from './reputation/reputation.js';
+import {
+  BUILD_CATALOG,
+  BUILD_SCENES,
+  BuildMode,
+  buildCancel,
+  buildInteract,
+  buildRedo,
+  buildSell,
+  buildUndo,
+  updateCursor,
+} from './building/build-mode.js';
 
 /** Намерение игрока, в котором есть только движение (для тестов и простых вызовов). */
 export const moveIntent = (move) => ({
@@ -49,6 +60,9 @@ export const moveIntent = (move) => ({
   pointClick: false,
   dropPressed: false,
   dropHeld: false,
+  undoPressed: false,
+  redoPressed: false,
+  buildTile: null,
 });
 
 /** Сколько секунд видно «+$8» у баланса (пользователь: «пару секунд»). */
@@ -110,6 +124,8 @@ export class Game {
     this.processedCommands = new Map();
     /** Компьютер в кабинете открыт (полноэкранный интерфейс, docs/09 §8). */
     this.computerOpen = false;
+    /** Режим строительства (этап 11а): вход и выход — через компьютер. @type {BuildMode | null} */
+    this.build = null;
     /** Итоги закончившегося дня, пока они на экране. @type {{ day: number, stats: object, remaining: number } | null} */
     this.daySummary = null;
     /** Поражение: денег не хватило на аренду (docs/04 §2). @type {{ day: number, reason: string, stats: object } | null} */
@@ -185,6 +201,27 @@ export class Game {
   openComputer() {
     this.computerOpen = true;
     this.transfer = null;
+  }
+
+  /**
+   * Вкладка «Строительство»: компьютер скрывается, на сцене — курсор (пользователь 2026-12-07).
+   * @param {string} sceneId  'hall' или 'warehouse'
+   * @param {string | null} typeId  что покупается; null — «Переставить / продать»
+   */
+  enterBuild(sceneId, typeId = null) {
+    if (!BUILD_SCENES.includes(sceneId)) return { ok: false, reason: 'Здесь строить нельзя' };
+    if (typeId && !BUILD_CATALOG[sceneId].includes(typeId)) return { ok: false, reason: 'Это оборудование здесь не продаётся' };
+    this.build = new BuildMode(sceneId, this.scenes.get(sceneId), typeId);
+    this.computerOpen = false;
+    this.transfer = null;
+    return { ok: true };
+  }
+
+  /** Выход из режима строительства — обратно к компьютеру; история отмены сбрасывается. */
+  exitBuild() {
+    if (!this.build) return;
+    this.build = null;
+    this.computerOpen = true;
   }
 
   /** Компьютер закрывается только кнопкой X (docs/09 §8). */
@@ -288,6 +325,7 @@ export class Game {
       this.player.update(dt, { x: 0, y: 0 }, this.scenes);
       return [];
     }
+    if (this.build) return this.#updateBuild(dt, intent);
     if (this.cashier) return this.#updateCashier(dt, intent);
     // Во время действия с удержанием и перекладывания игрок неподвижен (docs/08 §7).
     const busy = this.interaction.isHolding || this.transfer !== null;
@@ -320,6 +358,26 @@ export class Game {
     if (intent.takePressed && !this.transfer) this.#onTakePressed();
     this.#updateTransfer(dt, scene, intent, events);
     if (events.length > 0) this.lastInteractionEvent = events[events.length - 1];
+    return events;
+  }
+
+  /**
+   * Режим строительства: игрок стоит у компьютера, управляется курсор (пользователь 2026-12-07).
+   * E / клик — купить и поставить, взять или поставить объект; R — продать пустой; Q — отменить перенос или выйти;
+   * Z / X (LB / RB, кнопки на экране) — отменить и повторить.
+   */
+  #updateBuild(dt, intent) {
+    const build = this.build;
+    this.player.update(dt, { x: 0, y: 0 }, this.scenes);
+    updateCursor(dt, this, build, intent);
+    const events = [];
+    if (intent.undoPressed) buildUndo(this, build);
+    else if (intent.redoPressed) buildRedo(this, build);
+    else if (intent.interactPressed) {
+      const result = buildInteract(this, build);
+      events.push({ type: result.ok ? 'build' : 'build-refused', reason: result.reason });
+    } else if (intent.takePressed) buildSell(this, build);
+    else if (intent.dropPressed && !buildCancel(build)) this.exitBuild();
     return events;
   }
 

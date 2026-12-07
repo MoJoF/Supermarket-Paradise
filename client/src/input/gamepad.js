@@ -9,6 +9,8 @@ export const GAMEPAD_BUTTON = Object.freeze({
   INTERACT: 3, // Xbox — Y, PlayStation — △ (ADR-036)
   DROP: 1, // Xbox — B, PlayStation — ○ (решение пользователя 2026-12-07)
   TAKE: 2, // Xbox — X, PlayStation — □: забрать товар с полки (решение пользователя 2026-12-07)
+  UNDO: 4, // LB / L1: отменить в режиме строительства (этап 11а)
+  REDO: 5, // RB / R1: повторить
   DPAD_UP: 12,
   DPAD_DOWN: 13,
   DPAD_LEFT: 14,
@@ -59,8 +61,10 @@ export function readGamepad(pad) {
   const interact = isDown(buttons[GAMEPAD_BUTTON.INTERACT]);
   const drop = isDown(buttons[GAMEPAD_BUTTON.DROP]);
   const take = isDown(buttons[GAMEPAD_BUTTON.TAKE]);
+  const undo = isDown(buttons[GAMEPAD_BUTTON.UNDO]);
+  const redo = isDown(buttons[GAMEPAD_BUTTON.REDO]);
   const active = move.x !== 0 || move.y !== 0 || buttons.some(isDown);
-  return { move, interact, drop, take, nav, active, kind: gamepadKind(pad.id) };
+  return { move, interact, drop, take, undo, redo, nav, active, kind: gamepadKind(pad.id) };
 }
 
 export class GamepadInput {

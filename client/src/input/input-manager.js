@@ -51,6 +51,10 @@ export class InputManager {
     this.#padDropWasDown = false;
     this.#padSwitchWasDir = '0,0';
     this.navLatched = { x: 0, y: 0 };
+    this.undoLatched = false;
+    this.redoLatched = false;
+    this.padUndoWasDown = false;
+    this.padRedoWasDown = false;
     this.lastDevice = 'keyboard';
     this.gamepadKind = 'generic';
     this.move = { x: 0, y: 0 };
@@ -117,6 +121,16 @@ export class InputManager {
     this.dropHeld = this.keyboard.pressed.has('KeyQ') || padDrop || Boolean(this.touch?.isDropHeld?.());
     this.interactHeld = this.keyboard.pressed.has('KeyE') || padDown || Boolean(this.touch?.isInteractHeld());
 
+    // Отменить / повторить в режиме строительства: Z / X, LB / RB (этап 11а).
+    if (this.keyboard.consumePress('KeyZ')) this.undoLatched = true;
+    if (this.keyboard.consumePress('KeyX')) this.redoLatched = true;
+    const padUndo = Boolean(pad?.undo);
+    const padRedo = Boolean(pad?.redo);
+    if (padUndo && !this.padUndoWasDown) this.undoLatched = true;
+    if (padRedo && !this.padRedoWasDown) this.redoLatched = true;
+    this.padUndoWasDown = padUndo;
+    this.padRedoWasDown = padRedo;
+
     // Переключение цели: колесо мыши, стрелки на экране — по кругу; крестовина (по фронту) — по сетке стеллажа.
     const padNav = pad?.nav ?? { x: 0, y: 0 };
     const navKey = `${padNav.x},${padNav.y}`;
@@ -142,6 +156,20 @@ export class InputManager {
     const nav = this.navLatched;
     this.navLatched = { x: 0, y: 0 };
     return nav;
+  }
+
+  /** true один раз на нажатие «отменить» (Z / LB). */
+  consumeUndo() {
+    const was = this.undoLatched;
+    this.undoLatched = false;
+    return was;
+  }
+
+  /** true один раз на нажатие «повторить» (X / RB). */
+  consumeRedo() {
+    const was = this.redoLatched;
+    this.redoLatched = false;
+    return was;
   }
 
   /** true один раз на каждое нажатие кнопки «забрать». */

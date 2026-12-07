@@ -21,6 +21,7 @@ import { PointerInput } from './input/pointer.js';
 import { renderSpriteSheet } from './rendering/sprite-sheet-view.js';
 import { PIXEL_FONT, drawPixelText } from './rendering/pixel-shapes.js';
 import { ComputerScreen } from './ui/computer-screen.js';
+import { BuildBar } from './ui/build-bar.js';
 import { DAY_END_MINUTES, DAY_START_MINUTES } from './game/economy/day-cycle.js';
 
 installGlobalErrorHandlers(window);
@@ -145,9 +146,15 @@ if (debug.has('mop')) {
   const mop = office.items.find((it) => it.kind === 'mop');
   game.carrying = takeItem(office, mop.id);
 }
+// ?debug=build — сразу режим строительства в зале (?buy=shelf-small — покупка; ?build=warehouse — склад). Этап 11а.
+if (debug.has('build')) {
+  game.player.placeAtTile('office', 4, 4);
+  game.enterBuild(params.get('build') ?? 'hall', params.get('buy'));
+}
 // ?debug=expose — игра доступна из консоли как window.game (проверки в браузере).
 if (debug.has('expose')) window.game = game;
 const computerScreen = new ComputerScreen(document.getElementById('computer-screen'), view.canvas);
+const buildBar = new BuildBar(document.getElementById('build-bar'), view.canvas);
 const newGameButton = document.getElementById('new-game-button');
 // Новая игра после поражения: загрузка сохранений — этап 13.
 newGameButton.addEventListener('click', () => window.location.reload());
@@ -171,7 +178,13 @@ async function start() {
       input.poll();
       // Мышь/касание по полке стеллажа: какую полку указали — по последней отрисованной камере.
       const point = pointer.consume();
-      const pointId = point && lastCam ? pickShelfTargetAt(game, point.x, point.y, lastCam) : null;
+      // Режим строительства: мышь и касание двигают курсор по клеткам, клик мыши — как E (этап 11а).
+      const building = Boolean(game.build);
+      const buildTile = building && point && lastCam
+        ? { col: Math.floor((point.x + lastCam.x) / GAME_CONFIG.tileSize), row: Math.floor((point.y + lastCam.y) / GAME_CONFIG.tileSize) }
+        : null;
+      const buildClick = Boolean(buildTile && point.click);
+      const pointId = !building && point && lastCam ? pickShelfTargetAt(game, point.x, point.y, lastCam) : null;
       const pointClick = Boolean(point?.click && pointId);
       if (pointClick) pointer.startHolding();
       // Правая кнопка мыши по полке — «забрать», как R (решение пользователя 2026-12-07).
@@ -180,16 +193,19 @@ async function start() {
       // Нажатия и переключения «защёлкнуты» менеджером и снимаются здесь, один раз на шаг.
       game.update(dt, {
         move: input.getMoveVector(),
-        interactPressed: input.consumeInteract(),
+        interactPressed: input.consumeInteract() || buildClick,
         interactHeld: input.isInteractHeld() || pointer.isHeld(),
         switchDir: input.consumeSwitch(),
         nav: input.consumeNav(),
         pointId,
         pointClick,
-        takePressed: input.consumeTake() || pointTake,
+        takePressed: input.consumeTake() || pointTake || buildBar.consume('sell'),
         takeHeld: input.isTakeHeld() || pointer.isTakeHeld(),
-        dropPressed: input.consumeDrop(),
+        dropPressed: input.consumeDrop() || buildBar.consume('done'),
         dropHeld: input.isDropHeld(),
+        undoPressed: input.consumeUndo() || buildBar.consume('undo'),
+        redoPressed: input.consumeRedo() || buildBar.consume('redo'),
+        buildTile,
       });
     },
     render: (alpha) => {
@@ -204,6 +220,7 @@ async function start() {
         // Кнопка «забрать» видна, только когда с выбранной полки можно забрать товар (или сбор идёт).
         takeButton.hidden = !(game.interaction.hintTarget?.actions?.take || game.transfer);
         computerScreen.update(game);
+        buildBar.update(game);
         newGameButton.hidden = !game.defeat;
         lastCam = renderScene(view.ctx, game, alpha, assets, { interactLabel: input.getInteractLabel(), dropLabel: input.getDropLabel(), takeLabel: input.getTakeLabel() });
         if (showInputDebug) {

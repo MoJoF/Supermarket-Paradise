@@ -51,7 +51,7 @@ export const EQUIPMENT_TYPES = Object.freeze({
   // Касса: длинная лента слева (X +0…+1), касса с монитором (X +2), короткая лента (X +3); вид спереди — снизу.
   // cashierSpot — клетка кассира: за кассой, у стула (сидит на стуле — пользователь 2026-12-07), customerSpot —
   // первый в очереди (перед кассой); смещения от опорной клетки. Очередь тянется влево от customerSpot (пользователь 2026-12-07: «стоят перед кассой»).
-  checkout: { sprite: 'checkout', cols: 4, rows: 1, kind: 'checkout', cost: 3000, cashierSpot: [2, -1], customerSpot: [2, 1] },
+  checkout: { sprite: 'checkout', cols: 4, rows: 1, kind: 'checkout', cost: 3000, zones: ['hall'], cashierSpot: [2, -1], customerSpot: [2, 1] },
   'storage-unit': { sprite: 'storage-unit', cols: 2, rows: 1, kind: 'storage', cost: 1000 },
   'coffee-machine': { sprite: 'coffee-machine', cols: 2, rows: 1, kind: 'coffee', cost: 10000 },
   // Холодильники: 500–1000 по размеру текстуры — маленький 500, большие 1000 (пользователь).

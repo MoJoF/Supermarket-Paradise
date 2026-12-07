@@ -37,6 +37,7 @@
         <button type="button" class="computer-tab" role="tab" aria-selected="false" data-tab="staff">Персонал</button>
         <button type="button" class="computer-tab" role="tab" aria-selected="false" data-tab="order">Заказ</button>
         <button type="button" class="computer-tab" role="tab" aria-selected="false" data-tab="prices">Цены</button>
+        <button type="button" class="computer-tab" role="tab" aria-selected="false" data-tab="build">Строительство</button>
       </div>
       <button id="computer-close" type="button" aria-label="Закрыть компьютер">X</button>
     </div>
@@ -52,6 +53,18 @@
     <div class="computer-body" data-panel="staff" hidden></div>
     <div class="computer-body" data-panel="order" hidden></div>
     <div class="computer-body" data-panel="prices" hidden></div>
+    <div class="computer-body" data-panel="build" hidden></div>
+  </div>
+
+  <!-- Режим строительства (этап 11а): что выбрано, причина отказа, кнопки для мыши и касания. -->
+  <div id="build-bar" hidden>
+    <div class="build-info"><span id="build-text"></span> <span id="build-reason" role="status"></span></div>
+    <div class="build-buttons">
+      <button type="button" data-build="undo">Отменить</button>
+      <button type="button" data-build="redo">Повторить</button>
+      <button type="button" data-build="sell">Продать</button>
+      <button type="button" data-build="done">Готово</button>
+    </div>
   </div>
 
   <!-- Поражение: новая игра (загрузка сохранений — этап 13). -->

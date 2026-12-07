@@ -321,6 +321,13 @@ export class StaffSystem {
     return true;
   }
 
+  /** Кассу переставили или продали (этап 11): кассир встаёт и выбирает задачу заново. */
+  releaseCheckout(checkoutId) {
+    for (const m of this.members) {
+      if (m.seatedAt === checkoutId || (m.task?.type === 'checkout' && m.task.checkoutId === checkoutId)) this.#release(m);
+    }
+  }
+
   #release(m) {
     m.task = null;
     m.seatedAt = null;

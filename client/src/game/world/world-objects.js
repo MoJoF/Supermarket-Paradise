@@ -112,6 +112,17 @@ export function canPlace(scene, typeId, col, row, { ignoreId, wallContact = fals
     }
   }
 
+  // Касса: клетки кассира (за кассой) и покупателя (перед ней) должны быть свободным полом (этап 11).
+  if (type.cashierSpot) {
+    for (const spot of [type.cashierSpot, type.customerSpot]) {
+      const c = col + spot[0];
+      const r = row + spot[1];
+      if (map.kindAt(c, r) !== TILE.FLOOR || (map.isBlocked(c, r) && !ownTiles.has(`${c},${r}`))) {
+        return { ok: false, reason: 'Нужно место для кассира и покупателя' };
+      }
+    }
+  }
+
   if (type.passable) return { ok: true };
 
   // Проходы должны сохраняться (docs/07 §9, §12): новое оборудование не должно разрезать помещение.
@@ -146,6 +157,8 @@ export function placeObject(scene, ids, typeId, col, row, options = {}) {
   const check = canPlace(scene, typeId, col, row, options);
   if (!check.ok) return check;
   const object = { id: ids.create(), type: typeId, col, row };
+  // Позиция у стены, указанная пользователем: туда объект можно вернуть и после перемещения (этап 11).
+  if (options.wallContact) object.wallContactAt = { col, row };
   const slots = newSlots(EQUIPMENT_TYPES[typeId]);
   if (slots) object.slots = slots;
   // Складской стеллаж: 12 мест для коробок, 4 ряда по 3 (docs/07 §8).
@@ -171,11 +184,45 @@ export function moveObject(scene, id, col, row) {
   const object = findObject(scene, id);
   if (!object) return { ok: false, reason: 'Объект больше недоступен' };
   if (EQUIPMENT_TYPES[object.type].fixed) return { ok: false, reason: 'Этот объект нельзя перемещать' };
-  const check = canPlace(scene, object.type, col, row, { ignoreId: id });
+  const check = canPlace(scene, object.type, col, row, { ignoreId: id, wallContact: isWallContactSpot(object, col, row) });
   if (!check.ok) return check;
   release(scene, object);
   object.col = col;
   object.row = row;
+  occupy(scene, object);
+  return { ok: true, object };
+}
+
+/** Начальная позиция у стены, указанная пользователем. */
+function isWallContactSpot(object, col, row) {
+  return Boolean(object.wallContactAt) && object.wallContactAt.col === col && object.wallContactAt.row === row;
+}
+
+/** На стеллаже нет товара, на складском — коробок (продать можно только пустой, пользователь 2026-12-07). */
+export function isObjectEmpty(object) {
+  if (object.slots?.some((s) => s.count > 0)) return false;
+  if (object.cells?.some((c) => c)) return false;
+  return true;
+}
+
+/** Убирает объект без денег (отмена покупки, этап 11). @returns {object | null} убранный объект */
+export function removeObject(scene, id) {
+  const object = findObject(scene, id);
+  if (!object) return null;
+  release(scene, object);
+  scene.objects.splice(scene.objects.indexOf(object), 1);
+  return object;
+}
+
+/**
+ * Возвращает убранный объект с тем же ID и содержимым (отмена продажи, повтор покупки).
+ * @returns {{ ok: true, object: object } | { ok: false, reason: string }}
+ */
+export function restoreObject(scene, object) {
+  if (findObject(scene, object.id)) return { ok: false, reason: 'Объект уже стоит' };
+  const check = canPlace(scene, object.type, object.col, object.row, { wallContact: isWallContactSpot(object, object.col, object.row) });
+  if (!check.ok) return check;
+  scene.objects.push(object);
   occupy(scene, object);
   return { ok: true, object };
 }
