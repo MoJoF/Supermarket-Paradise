@@ -44,6 +44,8 @@ export function appendBatches(batches, added) {
 
 /** Синхронизирует count и productId контейнера (коробки или слота) с его партиями. */
 function sync(container) {
+  // Товар без партий — ошибка данных: пересчёт по партиям молча обнулил бы его (товар пропал бы).
+  if (!container.batches && container.count > 0) throw new Error(`Товар без партий: ${container.productId} × ${container.count}`);
   container.batches ??= [];
   container.count = totalCount(container.batches);
 }

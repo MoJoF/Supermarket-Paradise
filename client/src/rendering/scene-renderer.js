@@ -323,12 +323,15 @@ const SHELF_ROWS = [
   { scale: 0.4, lift: 2, max: 5, gap: 1 },
 ];
 
-/** Сколько упаковок показать: пусто — 0, заполнен — max, не полностью — пропорционально, от 1 до max−1. */
+/**
+ * Сколько упаковок показать: пусто — 0, заполнен — max ряда (3 / 4 / 5),
+ * не полностью — одинаково во всех рядах: 1–8 шт. — 1 упаковка, 9–15 — 2 (решение пользователя 2026-12-07).
+ */
 export function visibleUnits(count, max) {
   const state = fillState(count);
   if (state === 'empty') return 0;
   if (state === 'full') return max;
-  return Math.min(max - 1, Math.max(1, Math.ceil((count / SHELF_SLOT_CAPACITY) * max)));
+  return count <= SHELF_SLOT_CAPACITY / 2 ? 1 : 2;
 }
 
 /**

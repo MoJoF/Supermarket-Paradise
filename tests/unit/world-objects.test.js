@@ -216,6 +216,7 @@ test('слот стеллажа: вместимость 16, один товар 
   assert.equal(shelf.slots[0].count, 16);
   assert.equal(addToSlot(shelf, 0, 'bread', 1), 0);
   assert.equal(addToSlot(shelf, 1, 'rice', 3), 3);
+  assert.deepEqual(shelf.slots[0].batches, [{ count: 16, unitCostCents: 100 }]); // партии для FIFO
   assert.equal(addToSlot(shelf, 1, 'sugar', 3), 0); // в слоте уже другой товар
   assert.throws(() => addToSlot(shelf, 9, 'bread', 1));
 });
@@ -260,12 +261,18 @@ test('антикражные ворота: уже стоят, купить не�
   assert.equal(EQUIPMENT_TYPES['veg-rack-scales'].cost, 1200);
 });
 
-test('сколько упаковок видно на полке: 0 — ничего, 16 — максимум ряда, иначе пропорционально без максимума', async () => {
+test('сколько упаковок видно на полке: 0 — ничего, 16 — максимум ряда, не полностью — одинаково во всех рядах', async () => {
   const { visibleUnits } = await import('../../client/src/rendering/scene-renderer.js');
   assert.equal(visibleUnits(0, 3), 0);
   assert.equal(visibleUnits(16, 3), 3);
+  assert.equal(visibleUnits(16, 4), 4);
   assert.equal(visibleUnits(16, 5), 5);
-  assert.equal(visibleUnits(8, 4), 2);
-  assert.equal(visibleUnits(1, 5), 1);
-  assert.equal(visibleUnits(15, 5), 4); // не полностью — никогда не выглядит заполненным
+  // Не полностью — одинаково во всех рядах (решение пользователя 2026-12-07): 1–8 — 1, 9–15 — 2.
+  for (const max of [3, 4, 5]) {
+    assert.equal(visibleUnits(1, max), 1);
+    assert.equal(visibleUnits(4, max), 1); // баг: 4 соли внизу выглядели как 2
+    assert.equal(visibleUnits(8, max), 1);
+    assert.equal(visibleUnits(9, max), 2);
+    assert.equal(visibleUnits(15, max), 2);
+  }
 });

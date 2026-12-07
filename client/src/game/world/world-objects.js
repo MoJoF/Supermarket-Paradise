@@ -7,6 +7,7 @@
 import { TILE } from './tile-map.js';
 import { EQUIPMENT_TYPES, SHELF_SLOT_CAPACITY, objectTiles, sellPrice } from './equipment-catalog.js';
 import { createCells } from '../items/rack.js';
+import { getProduct } from '../data/products.js';
 
 /** Постоянные ID объектов: уникальны и не переиспользуются. Счётчик сохраняется вместе с миром. */
 export class ObjectIdGenerator {
@@ -123,7 +124,7 @@ export function canPlace(scene, typeId, col, row, { ignoreId, wallContact = fals
 
 function newSlots(type) {
   if (!type.slotCount) return undefined;
-  return Array.from({ length: type.slotCount }, () => ({ productId: null, count: 0 }));
+  return Array.from({ length: type.slotCount }, () => ({ productId: null, count: 0, batches: [] }));
 }
 
 function occupy(scene, object) {
@@ -195,8 +196,12 @@ export function sellObject(scene, id) {
   return { ok: true, refund, object };
 }
 
-/** Количество товара в слоте не выходит за 0..16; возвращает фактически принятое количество. */
-export function addToSlot(object, slotIndex, productId, amount) {
+/**
+ * Количество товара в слоте не выходит за 0..16; возвращает фактически принятое количество.
+ * Товар добавляется партией (FIFO, себестоимость партии; по умолчанию — текущая закупочная цена товара):
+ * без партий перенос в коробку (stock.js) потерял бы товар.
+ */
+export function addToSlot(object, slotIndex, productId, amount, unitCostCents = getProduct(productId).purchasePriceCents) {
   const slot = object.slots?.[slotIndex];
   if (!slot) throw new Error('Нет такого слота');
   if (slot.productId !== null && slot.productId !== productId && slot.count > 0) return 0;
@@ -204,6 +209,10 @@ export function addToSlot(object, slotIndex, productId, amount) {
   if (accepted > 0) {
     slot.productId = productId;
     slot.count += accepted;
+    slot.batches ??= [];
+    const last = slot.batches[slot.batches.length - 1];
+    if (last && last.unitCostCents === unitCostCents) last.count += accepted;
+    else slot.batches.push({ count: accepted, unitCostCents });
   }
   return accepted;
 }

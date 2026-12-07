@@ -13,6 +13,7 @@ import {
 } from '../../client/src/game/items/stock.js';
 import { ORDER_DROP_POINT, orderCostCents, placeOrder } from '../../client/src/game/economy/orders.js';
 import { CATEGORIES, PRODUCTS, canSellOn } from '../../client/src/game/data/products.js';
+import { addToSlot } from '../../client/src/game/world/world-objects.js';
 
 const DT = 0.05;
 const idle = moveIntent({ x: 0, y: 0 });
@@ -152,6 +153,19 @@ test('пустая коробка: удержание R забирает из в
   assert.ok(afterTwo >= 8 && afterTwo <= 9, `за 2 с: ${afterTwo}`);
   run(game, takeHold, 0.5);
   assert.ok(game.carrying.count - afterTwo >= 3, 'после 2 с по 2');
+  assert.equal(game.carrying.productId, 'rice');
+  assert.equal(game.carrying.count + shelf.slots[2].count, 16);
+});
+
+test('товар, положенный через addToSlot (как ?debug=stock), R переносит в коробку без потерь', () => {
+  // Регрессия: слот без партий при сборе обнулялся, а коробка оставалась 0/32 — товар пропадал.
+  const { game, shelf } = atShelf();
+  assert.equal(addToSlot(shelf, 2, 'rice', 16), 16);
+  assert.deepEqual(shelf.slots[2].batches, [{ count: 16, unitCostCents: 150 }]); // закупочная цена риса
+  game.update(DT, idle);
+  game.update(DT, take);
+  run(game, takeHold, 1);
+  assert.ok(game.carrying.count > 0, 'товар попал в коробку');
   assert.equal(game.carrying.productId, 'rice');
   assert.equal(game.carrying.count + shelf.slots[2].count, 16);
 });

@@ -10,6 +10,7 @@ import { WheelSwitchInput } from './input/wheel.js';
 import { PRODUCTS } from './game/data/products.js';
 import { createBox, dropItem } from './game/items/floor-items.js';
 import { placeOrder } from './game/economy/orders.js';
+import { addToSlot } from './game/world/world-objects.js';
 import { createDemoTargets } from './game/interaction/demo-targets.js';
 import { TouchControls, TouchInteractButton, TouchJoystick, TouchSwitchButtons } from './input/touch-joystick.js';
 import { loadAssets } from './rendering/assets.js';
@@ -84,7 +85,8 @@ if (debug.has('stock')) {
   let p = 0;
   for (const shelf of shelves) {
     shelf.slots.forEach((slot, i) => {
-      Object.assign(slot, { productId: PRODUCTS[p % PRODUCTS.length].id, count: counts[i] });
+      // Через addToSlot: товар кладётся партией, иначе кнопка «забрать» теряла бы его.
+      if (counts[i] > 0) addToSlot(shelf, i, PRODUCTS[p % PRODUCTS.length].id, counts[i]);
       p += 1;
     });
   }
@@ -127,6 +129,9 @@ async function start() {
       const pointId = point && lastCam ? pickShelfTargetAt(game, point.x, point.y, lastCam) : null;
       const pointClick = Boolean(point?.click && pointId);
       if (pointClick) pointer.startHolding();
+      // Правая кнопка мыши по полке — «забрать», как R (решение пользователя 2026-12-07).
+      const pointTake = Boolean(point?.take && pointId);
+      if (pointTake) pointer.startTakeHolding();
       // Нажатия и переключения «защёлкнуты» менеджером и снимаются здесь, один раз на шаг.
       game.update(dt, {
         move: input.getMoveVector(),
@@ -136,8 +141,8 @@ async function start() {
         nav: input.consumeNav(),
         pointId,
         pointClick,
-        takePressed: input.consumeTake(),
-        takeHeld: input.isTakeHeld(),
+        takePressed: input.consumeTake() || pointTake,
+        takeHeld: input.isTakeHeld() || pointer.isTakeHeld(),
         dropPressed: input.consumeDrop(),
         dropHeld: input.isDropHeld(),
       });
