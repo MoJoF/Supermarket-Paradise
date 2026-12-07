@@ -35,3 +35,21 @@ test('нулевое окно не даёт отрицательных или Na
   assert.equal(r.scale, 0);
   assert.equal(r.cssWidth, 0);
 });
+
+test('масштаб Windows 125%: целый масштаб считается в физических пикселях', () => {
+  // Окно 1534×690 CSS px при devicePixelRatio 1.25 = 1918×862 физических px → масштаб 2.
+  const r = computeCanvasScale(1534, 690, W, H, 1.25);
+  assert.equal(r.scale, 2);
+  assert.equal(r.cssWidth, 1024);
+  assert.equal(r.cssHeight, 576);
+});
+
+test('devicePixelRatio 2: 1280×720 CSS px дают масштаб 4', () => {
+  const r = computeCanvasScale(1280, 720, W, H, 2);
+  assert.equal(r.scale, 4);
+  assert.equal(r.cssWidth, 1280);
+});
+
+test('некорректный devicePixelRatio считается равным 1', () => {
+  assert.equal(computeCanvasScale(1920, 1080, W, H, 0).scale, 3);
+});

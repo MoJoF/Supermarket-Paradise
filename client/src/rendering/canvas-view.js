@@ -22,6 +22,7 @@ export class CanvasView {
     this.#disableSmoothing();
 
     window.addEventListener('resize', () => this.resize());
+    this.#watchPixelRatio();
     this.resize();
   }
 
@@ -31,11 +32,22 @@ export class CanvasView {
       window.innerHeight,
       this.width,
       this.height,
+      window.devicePixelRatio || 1,
     );
     this.canvas.style.width = `${cssWidth}px`;
     this.canvas.style.height = `${cssHeight}px`;
     // Смена размеров может сбросить состояние контекста.
     this.#disableSmoothing();
+  }
+
+  /** Перенос окна на монитор с другим масштабом меняет devicePixelRatio, а resize бывает не всегда. */
+  #watchPixelRatio() {
+    if (typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    query.addEventListener('change', () => {
+      this.resize();
+      this.#watchPixelRatio();
+    }, { once: true });
   }
 
   #disableSmoothing() {
