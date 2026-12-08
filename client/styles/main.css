@@ -383,6 +383,50 @@ body {
   width: auto;
 }
 
+/* Вкладка «Заказ»: слева меню категорий, справа — товары выбранной (НГ-4а). */
+.order-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.5em;
+  width: 100%;
+}
+
+.order-categories {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+  flex: 0 0 auto;
+  min-width: 9em;
+  padding-right: 1.2em;
+  border-right: 3px solid #5b6b4f;
+}
+
+.order-category {
+  padding: 0.6em 0.8em;
+  border: 3px solid #5b6b4f;
+  background: #2b3a4f;
+  color: #9fb0c4;
+  font: inherit;
+  text-align: left;
+}
+
+.order-category.active {
+  background: #e9f1d8;
+  color: #2f3b2f;
+}
+
+.order-category:focus-visible {
+  outline: 3px solid #e8d44d;
+}
+
+.order-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1em;
+  min-width: 0;
+}
+
 .order-qty {
   white-space: nowrap;
 }
@@ -1020,13 +1064,23 @@ body {
   color: #f5a623;
 }
 
-.order-missing-row td:first-child {
+.order-row.order-missing-row td:first-child {
   color: #f5a623;
 }
 
-/* В поле заказа не больше двух цифр (до 99 коробок) — узкое, чтобы столбец «Есть» помещался. */
+/* «− число +» — второй строкой под товаром (пользователь 2026-12-08), как кнопки сотрудника. */
+.panel-table .order-row td {
+  padding-bottom: 0.1em;
+}
+
+.panel-table .order-qty-row td {
+  padding-top: 0;
+  padding-bottom: 0.8em;
+}
+
+/* В поле заказа не больше двух цифр (до 99 коробок). Поле — на своей строке под товаром: ширина хватает на «99». */
 .order-qty input[type='number'] {
-  width: 3em;
+  width: 4em;
 }
 
 /* Шкала прогресса уровня во вкладке «Развитие». */

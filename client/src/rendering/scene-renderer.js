@@ -23,6 +23,7 @@ import { discountedPrice } from '../game/economy/discounts.js';
 import { alarmFlashAlpha } from './alarm-flash.js';
 import { drawWallDecor, groundDecorDrawables, sceneDecor } from './decor.js';
 import { atlasSpriteSize, drawAtlasSprite, drawCharacter, drawGoodsSprite, drawSheetRect, goodsSpriteSize } from './sprite-draw.js';
+import { drawSnow } from './snow.js';
 
 
 // Подпись сцены для отладки (?debug=coords).
@@ -121,6 +122,8 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
   const visible = drawables.filter((d) => isRowVisible(d.sortY, cam.y, height));
   visible.sort((a, b) => a.sortY - b.sortY);
   for (const item of visible) item.draw(ctx, assets, cam);
+  // Снегопад над улицей (НГ-3а): поверх людей и коробок на улице, под никнеймами, подсказками и HUD.
+  if (ui.snow) drawSnow(ctx, ui.time ?? 0, cam, width, height, ts, (col, row) => OUTDOOR.has(map.kindAt(col, row)));
   // Никнеймы над другими игроками; свой не показывается (docs/09). Над ними — облачко чата на 3 с (этап 14в).
   for (const other of others) {
     const top = drawPlayerName(ctx, assets, other, alpha, cam, width);

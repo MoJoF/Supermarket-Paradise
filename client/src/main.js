@@ -877,6 +877,8 @@ async function start() {
     render: (alpha) => {
       const frameStart = perfProbe ? performance.now() : 0;
       input.poll(); // кадры чаще шагов симуляции: короткие нажатия не теряются
+      // Меню паузы (с настройками, достижениями, мультиплеером) или компьютер — музыка тише и «за стеной» (НГ-2а).
+      music.setMuffled(pauseMenu.isOpen || game.computerOpen);
       // Средний FPS ниже 30 за 5 с — предупреждение, не чаще раза в минуту (S12а-6, ВРЕМЕННО).
       const lowFps = fpsMonitor.frame(performance.now(), loop.fpsLimit);
       if (lowFps !== null && !spriteSheetGroup) game.notifications.push(`Низкая производительность: ${lowFps} FPS`, 'warning');
@@ -901,6 +903,9 @@ async function start() {
           // Тени под персонажами и декор (этап 15в): только отображение, симуляцию не меняют (docs/10 §3).
           shadows: settings.graphics.shadows,
           decor: settings.graphics.decor,
+          // Снегопад над улицей (НГ-3а) — только с включёнными «Эффектами»; время — для движения снежинок.
+          snow: settings.graphics.effects,
+          time: performance.now() / 1000,
           // Сенсорное управление: репутация и уровень — в верхнем ряду HUD (этап 15г).
           touch: isTouchUi(),
           // ?debug=coords — подпись сцены и клетки игрока (этап 15г; раньше была видна всегда).

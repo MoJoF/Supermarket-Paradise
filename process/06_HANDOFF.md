@@ -51,6 +51,8 @@
 
 ## 2г. Этап 17 (2026-12-08)
 
+**Новогоднее обновление (вне этапа 17, сделано):** зимний lofi и приглушение (`LofiMusic.setMuffled`), снег над улицей (`rendering/snow.js`, только с «Эффектами»), меню категорий в «Заказе» (`orderCategories()` из `CATEGORIES`; новые товары — в `products.js` с категорией, новая категория появится в меню сама). Решения НГ — в `02`. Пользователь собирается загрузить новые текстуры и добавлять товары.
+
 Ответы S17 и S17а — в `02`. Части: 17а (сделана) → 17б экран загрузки и стартовая страница (сделана) → 17в сообщения об ошибках → 17г браузеры и финальное тестирование → 17д Docker и Kamatera. Перед каждой — план в `03` и одобрение.
 - Сборка: `tools/build.mjs` — только файлы PRECACHE; версия по содержимому; новый модуль без записи в PRECACHE — сборка остановится. `client/src/core/build-info.js` (`BUILD.release`, `BUILD.version`) — версия в правом нижнем углу главного меню (17б).
 - Экран загрузки (17б): разметка в `index.html`; `core/loading-boot.js` — обычный скрипт (ошибка загрузки кода, 30 с), `core/loading-screen.js` — прогресс, `loading.finish()` после `mainMenu.show()` в `start()`. В 17в — общие тексты ошибок (ERROR_HANDLING); «Не удалось загрузить игру» уже есть.
@@ -89,7 +91,7 @@
 - `tools/balance/` — 16г: `npm run balance` (автоигра 30 дней, стратегии cautious / greedy / growth / idle / no-clean, `--days`, `--runs`), сводка — `process/16g_balance/summary.md` (повтор после решений S16г-4а/5а — `process/16g_balance_2/`, `--out`). Отчёт — `process/16G_BALANCE_REPORT.md`. Предел шагов на день — `MAX_DAY_STEPS`: зависший день отмечается `stuck`.
 - `tools/check/chaos.mjs` — 16д: `npm run check:chaos [--seeds 100 --days 5 --from 1]`, итог — `process/16d_chaos/chaos.json` (проблема — с последними 30 действиями). Крайние случаи — `tests/unit/edge-cases.test.js`, `edge-multiplayer.test.js`; старые сохранения — `tests/fixtures/saves/` (`make-save.mjs`). Отчёт — `process/16D_EDGE_REPORT.md`.
 - `tools/check/` — 16в: `npm run check:devices [screens] [pad] [perf]` (headless Edge: три экрана с сенсором, подменённый геймпад, FPS ×4; нужны `npm start` и `npm run server`). Отчёт — `process/16V_DEVICES_REPORT.md`.
-- `service-worker.js` — кэш **v70** (в разработке; в сборке — хеш). Новый модуль — в PRECACHE и поднять версию (тест `pwa` проверяет).
+- `service-worker.js` — кэш **v71** (в разработке; в сборке — хеш). Новый модуль — в PRECACHE и поднять версию (тест `pwa` проверяет).
 
 ## 4. Отладочные ссылки (`npm start` → http://localhost:8080)
 
@@ -101,7 +103,7 @@
 
 ## 5. Проверка и подводные камни
 
-- Тесты: `npm test` — **488/488**. Мультиплеер в Edge: свой сервер на другом порту (`node server/index.mjs --port 8091`) и `?debug=expose&server=ws://127.0.0.1:8091` — так не мешает серверу пользователя на 8081; бот-Host — Node-скрипт с ws (hello с `v: PROTOCOL_VERSION`). Edge удобно водить по CDP (`--remote-debugging-port`, `Input.dispatchKeyEvent` / `Input.insertText` для Enter и чата). Текст в python-скриптах правок: `\u…` внутри строк превращается в настоящие символы — регулярные выражения с ними писать node-скриптом. В тестах строительства баланс поднят до $15000 (старт $1500 мал для серии покупок).
+- Тесты: `npm test` — **498/498**. Мультиплеер в Edge: свой сервер на другом порту (`node server/index.mjs --port 8091`) и `?debug=expose&server=ws://127.0.0.1:8091` — так не мешает серверу пользователя на 8081; бот-Host — Node-скрипт с ws (hello с `v: PROTOCOL_VERSION`). Edge удобно водить по CDP (`--remote-debugging-port`, `Input.dispatchKeyEvent` / `Input.insertText` для Enter и чата). Текст в python-скриптах правок: `\u…` внутри строк превращается в настоящие символы — регулярные выражения с ними писать node-скриптом. В тестах строительства баланс поднят до $15000 (старт $1500 мал для серии покупок).
 - Скриншоты со сценарием: `node tools/cdp-take.mjs "<url>" <папка> wait:1500 "js:game.player.placeAtTile('hall',4,4)" down:ArrowUp up:ArrowUp shot:имя` (для `js:` нужен `debug=expose`). Простой снимок: `msedge --headless --disable-gpu --screenshot=<путь> --window-size=1280,720 --virtual-time-budget=4000 "<url>"`.
 - Сервер: `Start-Process node tools/dev-server.mjs` — слушает все интерфейсы (в сети: http://192.168.100.35:8080; геймпад и SW там не работают — нужен localhost / https). Остановка — только `Get-NetTCPConnection -LocalPort 8080 -State Listen | % { Stop-Process -Id $_.OwningProcess }`. Убивать все `node.exe` пользователь запретил. Если порт занят старым сервером, новый молча не стартует.
 - Многострочные правки и правки с `$` — python-скриптом (файл в scratchpad). `Set-Content -Encoding utf8` в PowerShell 5.1 добавляет BOM — не использовать.

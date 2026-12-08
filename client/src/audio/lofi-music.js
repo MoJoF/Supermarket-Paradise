@@ -1,7 +1,10 @@
 // Фоновая музыка в стиле lofi (просьба пользователя 2026-12-07). Готовых треков в проекте нет,
-// поэтому музыка собирается на лету через Web Audio: джазовые аккорды электропиано, бас, мягкие
-// барабаны со свингом, редкая мелодия, треск винила, всё — через тёплый фильтр.
-// ВРЕМЕННО: до этапа 15 (графика и звук) — темп, аккорды, громкость подобраны на слух.
+// поэтому музыка собирается на лету через Web Audio: аккорды электропиано, бас, мягкие барабаны со свингом,
+// мелодия, треск винила; аккорды и бас — через тёплый фильтр.
+// Зимний lofi (новогоднее обновление, решение пользователя НГ-1а 2026-12-08): светлые мажорные аккорды,
+// бубенцы вместо хэта, мелодия челестой (чаще, плавными шагами), темп быстрее, винил тише. Своя гармония
+// и мелодия, без известных песен. ВРЕМЕННО: темп, аккорды, громкости подобраны на слух.
+// Приглушение (НГ-2а): setMuffled — тише и «за стеной», пока открыты меню паузы или компьютер.
 //
 // Ноты одного такта — чистая функция barEvents() (проверяется тестами); LofiMusic только проигрывает их.
 // Контекст звука общий с эффектами (audio-context.js, этап 15а); разрешение звука — там же.
@@ -9,33 +12,38 @@
 import { AudioHub } from './audio-context.js';
 
 /** Темп, ударов в минуту. ВРЕМЕННО. */
-export const TEMPO_BPM = 74;
+export const TEMPO_BPM = 80;
 /** Свинг: доля восьмой, на которую сдвигается вторая шестнадцатая пары (0.5 — ровно). ВРЕМЕННО. */
-export const SWING = 0.62;
+export const SWING = 0.6;
 /** Громкость музыки при 100% в настройках. ВРЕМЕННО. */
 export const MUSIC_LEVEL = 0.32;
+/** Приглушение (НГ-2а): доля громкости и срез верхов фильтром, Гц; постоянная времени перехода, с (~0,3 с до цели). ВРЕМЕННО. */
+export const MUFFLE_LEVEL = 0.4;
+export const MUFFLE_CUTOFF_HZ = 700;
+export const OPEN_CUTOFF_HZ = 20000;
+export const MUFFLE_TIME_CONSTANT = 0.1;
 
 /**
  * Две последовательности аккордов по 4 такта, по очереди: бас (MIDI) и голоса аккорда (MIDI).
- * Dm9 – G13 – Cmaj9 – Am9, затем Fmaj7 – Em7 – Dm7 – G7sus.
+ * Cmaj9 – Am9 – Dm9 – G13, затем Fmaj9 – Em7 – A7 – G11 (светлый мажор, зимний lofi).
  */
 export const PROGRESSIONS = Object.freeze([
   [
-    { bass: 38, chord: [53, 57, 60, 64] },
-    { bass: 43, chord: [53, 59, 64, 69] },
     { bass: 36, chord: [52, 55, 59, 62] },
     { bass: 45, chord: [55, 59, 60, 64] },
+    { bass: 38, chord: [53, 57, 60, 64] },
+    { bass: 43, chord: [53, 59, 64, 69] },
   ],
   [
-    { bass: 41, chord: [52, 57, 60, 64] },
-    { bass: 40, chord: [50, 55, 59, 62] },
-    { bass: 38, chord: [53, 57, 60, 62] },
+    { bass: 41, chord: [57, 60, 64, 67] },
+    { bass: 40, chord: [55, 59, 62, 64] },
+    { bass: 45, chord: [55, 61, 64, 67] },
     { bass: 43, chord: [53, 57, 60, 65] },
   ],
 ]);
 
-/** Ноты мелодии: до-мажорная пентатоника во второй октаве. */
-const MELODY_NOTES = [72, 74, 76, 79, 81, 84];
+/** Ноты челесты: до-мажорная пентатоника, две октавы над аккордами. Мелодия ходит по ним шагами. */
+export const CELESTA_NOTES = Object.freeze([72, 74, 76, 79, 81, 84, 86, 88]);
 
 export function midiToFrequency(midi) {
   return 440 * 2 ** ((midi - 69) / 12);
@@ -61,7 +69,7 @@ export function stepBeat(step) {
 
 /**
  * Ноты такта number. Событие: { type, beat (от начала такта), midi?, velocity, length? (в ударах) }.
- * type: chord | bass | melody | kick | snare | hat.
+ * type: chord | bass | celesta | kick | snare | bell.
  */
 export function barEvents(number) {
   const rng = seededRandom(number * 7919 + 17);
@@ -82,18 +90,26 @@ export function barEvents(number) {
   // Малый: 2 и 4.
   events.push({ type: 'snare', beat: 1, velocity: 0.8 });
   events.push({ type: 'snare', beat: 3, velocity: 0.8 });
-  // Хэт: восьмые со свингом, разная сила.
+  // Бубенцы вместо хэта: восьмые со свингом, на 2 и 4 — сильнее (встряхнуть), иногда шестнадцатая.
   for (let step = 0; step < 16; step += 2) {
-    events.push({ type: 'hat', beat: stepBeat(step), velocity: 0.35 + rng() * 0.3 });
-    if (rng() < 0.15) events.push({ type: 'hat', beat: stepBeat(step + 1), velocity: 0.2 });
+    const accent = step === 4 || step === 12;
+    events.push({ type: 'bell', beat: stepBeat(step), velocity: accent ? 0.8 : 0.3 + rng() * 0.25 });
+    if (rng() < 0.2) events.push({ type: 'bell', beat: stepBeat(step + 1), velocity: 0.2 });
   }
-  // Мелодия — редко: не в каждом такте, 1–3 ноты.
-  if (number % 8 >= 4 && rng() < 0.7) {
-    const count = 1 + Math.floor(rng() * 3);
-    for (let i = 0; i < count; i += 1) {
-      const step = Math.floor(rng() * 8) * 2;
-      events.push({ type: 'melody', beat: stepBeat(step), midi: MELODY_NOTES[Math.floor(rng() * MELODY_NOTES.length)], velocity: 0.5, length: 1 });
+  // Челеста: в большинстве тактов 2–4 ноты по пентатонике плавными шагами (не дальше двух ступеней).
+  if (rng() < 0.8) {
+    const count = 2 + Math.floor(rng() * 3);
+    let index = 2 + Math.floor(rng() * 4);
+    let step = Math.floor(rng() * 3) * 2;
+    for (let i = 0; i < count && step < 16; i += 1) {
+      events.push({ type: 'celesta', beat: stepBeat(step), midi: CELESTA_NOTES[index], velocity: 0.55 + rng() * 0.2, length: 1 });
+      index = Math.max(0, Math.min(CELESTA_NOTES.length - 1, index + Math.floor(rng() * 5) - 2));
+      step += 2 + Math.floor(rng() * 3) * 2;
     }
+  }
+  // Конец каждой четвёртой фразы — «искры»: аккорд вверх на октаву выше, шестнадцатыми.
+  if (number % 4 === 3) {
+    chord.forEach((midi, i) => events.push({ type: 'celesta', beat: stepBeat(12 + i), midi: midi + 24, velocity: 0.3, length: 0.5, sparkle: true }));
   }
   return events;
 }
@@ -112,6 +128,8 @@ export class LofiMusic {
     this.bar = 0;
     this.nextBarTime = 0;
     this.timer = null;
+    /** Приглушена (меню паузы, компьютер — НГ-2а). */
+    this.muffled = false;
     this.hub = hub ?? new AudioHub({ createContext });
     this.hub.add(this);
   }
@@ -127,6 +145,25 @@ export class LofiMusic {
   /** Действие игрока: браузер разрешает звук (см. AudioHub.unlock). */
   unlock() {
     this.hub.unlock();
+  }
+
+  /**
+   * Приглушить (меню паузы или компьютер открыты) или вернуть: громкость MUFFLE_LEVEL и срез верхов,
+   * плавно. Вызывается каждый кадр — меняется только при смене состояния.
+   */
+  setMuffled(on) {
+    if (on === this.muffled) return;
+    this.muffled = on;
+    this.#applyMuffle();
+  }
+
+  #applyMuffle() {
+    if (!this.duck) return;
+    const now = this.ctx.currentTime;
+    this.duck.gain.cancelScheduledValues(now);
+    this.duck.gain.setTargetAtTime(this.muffled ? MUFFLE_LEVEL : 1, now, MUFFLE_TIME_CONSTANT);
+    this.muffle.frequency.cancelScheduledValues(now);
+    this.muffle.frequency.setTargetAtTime(this.muffled ? MUFFLE_CUTOFF_HZ : OPEN_CUTOFF_HZ, now, MUFFLE_TIME_CONSTANT);
   }
 
   /** Вкладка браузера скрыта — тишина; вернулась — играет дальше. */
@@ -155,6 +192,17 @@ export class LofiMusic {
     const ctx = this.ctx;
     this.master = ctx.createGain();
     this.master.gain.value = 0;
+    // Приглушение (НГ-2а): громкость и фильтр после общей громкости, перед динамиками.
+    this.duck = ctx.createGain();
+    this.duck.gain.value = this.muffled ? MUFFLE_LEVEL : 1;
+    this.muffle = ctx.createBiquadFilter();
+    this.muffle.type = 'lowpass';
+    this.muffle.frequency.value = this.muffled ? MUFFLE_CUTOFF_HZ : OPEN_CUTOFF_HZ;
+    this.muffle.Q.value = 0.5;
+    this.master.connect(this.duck).connect(this.muffle);
+    // Челеста и бубенцы — мимо тёплого фильтра: звенят.
+    this.bright = ctx.createGain();
+    this.bright.connect(this.master);
     // Тёплый звук: срезать верх, как у старой записи.
     this.tone = ctx.createBiquadFilter();
     this.tone.type = 'lowpass';
@@ -188,8 +236,8 @@ export class LofiMusic {
   /** Подключить музыку к динамикам или отключить полностью. */
   #connect(on) {
     if (on === this.connected) return;
-    if (on) this.master.connect(this.ctx.destination);
-    else this.master.disconnect();
+    if (on) this.muffle.connect(this.ctx.destination);
+    else this.muffle.disconnect();
     this.connected = on;
   }
 
@@ -231,8 +279,8 @@ export class LofiMusic {
       case 'bass':
         this.#bass(event.midi, time, length, event.velocity * 0.32);
         break;
-      case 'melody':
-        this.#keys(event.midi, time, length, event.velocity * 0.12);
+      case 'celesta':
+        this.#celesta(event.midi, time, event.velocity * 0.1);
         break;
       case 'kick':
         this.#kick(time, event.velocity * 0.6);
@@ -240,8 +288,8 @@ export class LofiMusic {
       case 'snare':
         this.#snare(time, event.velocity * 0.22);
         break;
-      case 'hat':
-        this.#hat(time, event.velocity * 0.07);
+      case 'bell':
+        this.#bell(time, event.velocity * 0.05);
         break;
       default:
         break;
@@ -272,6 +320,44 @@ export class LofiMusic {
     }
   }
 
+  /** Челеста: чистый тон и тихий звонкий обертон, мгновенная атака, долгое затухание. */
+  #celesta(midi, time, level) {
+    const ctx = this.ctx;
+    const freq = midiToFrequency(midi);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, time);
+    gain.gain.linearRampToValueAtTime(level, time + 0.004);
+    gain.gain.setTargetAtTime(0, time + 0.004, 0.45);
+    gain.connect(this.bright);
+    for (const [mult, amount] of [[1, 1], [4, 0.12], [6.8, 0.04]]) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = freq * mult;
+      const g = ctx.createGain();
+      g.gain.value = amount;
+      osc.connect(g).connect(gain);
+      osc.start(time);
+      osc.stop(time + 2.5);
+    }
+  }
+
+  /** Бубенцы: высокий узкий шум и два негармоничных звона, быстро гаснут. */
+  #bell(time, level) {
+    this.#noiseHit(time, level, 'bandpass', 8000, 0.09, this.bright, 4);
+    const ctx = this.ctx;
+    for (const freq of [5300, 7900]) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = freq * (0.98 + Math.random() * 0.04);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(level * 0.5, time);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.12);
+      osc.connect(gain).connect(this.bright);
+      osc.start(time);
+      osc.stop(time + 0.15);
+    }
+  }
+
   #bass(midi, time, length, level) {
     const ctx = this.ctx;
     const osc = ctx.createOscillator();
@@ -299,27 +385,24 @@ export class LofiMusic {
     osc.stop(time + 0.4);
   }
 
-  #noiseHit(time, level, filterType, frequency, decay) {
+  #noiseHit(time, level, filterType, frequency, decay, output = this.tone, q = 1) {
     const ctx = this.ctx;
     const source = ctx.createBufferSource();
     source.buffer = this.noise;
     const filter = ctx.createBiquadFilter();
     filter.type = filterType;
     filter.frequency.value = frequency;
+    filter.Q.value = q;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(level, time);
     gain.gain.exponentialRampToValueAtTime(0.001, time + decay);
-    source.connect(filter).connect(gain).connect(this.tone);
+    source.connect(filter).connect(gain).connect(output);
     source.start(time, Math.random() * 1.5);
     source.stop(time + decay + 0.05);
   }
 
   #snare(time, level) {
     this.#noiseHit(time, level, 'bandpass', 1800, 0.18);
-  }
-
-  #hat(time, level) {
-    this.#noiseHit(time, level, 'highpass', 7000, 0.05);
   }
 
   /** Треск винила: тихое шипение и редкие щелчки, по кругу. */
@@ -330,8 +413,8 @@ export class LofiMusic {
     const data = buffer.getChannelData(0);
     const rng = seededRandom(42);
     for (let i = 0; i < data.length; i += 1) {
-      data[i] = (rng() * 2 - 1) * 0.012;
-      if (rng() < 0.00025) data[i] += (rng() * 2 - 1) * 0.5;
+      data[i] = (rng() * 2 - 1) * 0.006;
+      if (rng() < 0.00012) data[i] += (rng() * 2 - 1) * 0.35;
     }
     const source = ctx.createBufferSource();
     source.buffer = buffer;
