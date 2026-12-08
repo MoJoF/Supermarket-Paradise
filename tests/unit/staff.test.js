@@ -259,6 +259,22 @@ test('продавец: полку, с которой игрок сам забр
   assert.equal(shelf.slots[2].productId, 'bread');
 });
 
+test('продавец берёт коробку только со склада: с улицы не берёт, её несёт грузчик (баг пользователя 2026-12-08)', () => {
+  const game = openGame();
+  const shelf = game.hall.objects.find((o) => o.type === 'shelf-small');
+  addToSlot(shelf, 0, 'bread', 4); // меньше половины — пора пополнять
+  placeOrder(game, 'bread', 1); // коробка на улице
+  const seller = game.staff.hire(game, 'seller').member;
+  step(game, 30);
+  assert.equal(seller.task, null); // на складе хлеба нет — ждёт
+  assert.equal(seller.sceneId, 'office');
+  assert.equal(shelf.slots[0].count, 4);
+  game.staff.hire(game, 'loader'); // грузчик относит коробку на склад, продавец берёт её оттуда
+  step(game, 120);
+  assert.equal(shelf.slots[0].count, 16);
+  assert.ok(game.hall.items.every((it) => it.kind !== 'box'));
+});
+
 test('продавец: остаток коробки возвращает на склад; слот без ассортимента не трогает', () => {
   const game = openGame();
   const shelf = game.hall.objects.find((o) => o.type === 'shelf-small');
@@ -285,4 +301,17 @@ test('имя сотрудника: задаёт игрок, до 12 символ
   assert.equal(staffLabel(m), 'Вася');
   game.staff.rename(m.id, '   ');
   assert.equal(staffLabel(m), 'Грузчик');
+});
+
+test('продавец пополняет слот, где не хватает хотя бы одного товара (пользователь 2026-12-08)', () => {
+  const game = openGame();
+  const shelf = game.hall.objects.find((o) => o.type === 'shelf-small');
+  addToSlot(shelf, 0, 'bread', 15); // не хватает одного
+  racks(game)[0].cells[0] = createBox(game.objectIds, { productId: 'bread', count: 32, unitCostCents: 100 });
+  game.staff.hire(game, 'seller');
+  step(game, 90);
+  assert.equal(shelf.slots[0].count, 16);
+  const bread = racks(game).flatMap((r) => r.cells).filter((b) => b?.productId === 'bread');
+  assert.equal(bread.length, 1);
+  assert.equal(bread[0].count, 31); // остаток вернулся на склад
 });

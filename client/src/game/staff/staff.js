@@ -67,8 +67,11 @@ export const STOCK_SECONDS = 1;
 export const SCAN_SECONDS = 1;
 /** Выбросить коробку в мусорку, с. ВРЕМЕННО. */
 export const TRASH_SECONDS = 0.5;
-/** Продавец пополняет слот, когда в нём осталось не больше половины. ВРЕМЕННО. */
-export const RESTOCK_AT = SHELF_SLOT_CAPACITY / 2;
+/**
+ * Продавец пополняет слот, в котором не хватает хотя бы одного товара (меньше 16 из 16), если товар есть
+ * на складе (решение пользователя 2026-12-08; раньше — при половине и меньше).
+ */
+export const RESTOCK_AT = SHELF_SLOT_CAPACITY - 1;
 
 /** Места ожидания в кабинете (сотрудник без задачи). ВРЕМЕННО: нижние ряды кабинета. */
 export const OFFICE_WAIT_TILES = Object.freeze([
@@ -573,7 +576,10 @@ export class StaffSystem {
     return null;
   }
 
-  /** Коробка с товаром: сначала на складском стеллаже, потом на полу склада, в зале и на улице. */
+  /**
+   * Коробка с товаром только на складе: сначала на складском стеллаже, потом на полу склада.
+   * С улицы коробки носит грузчик, не продавец (пользователь 2026-12-08, баг: продавец шёл за коробкой на улицу).
+   */
   #findBox(game, productId) {
     const taken = this.#reservedBoxIds();
     const warehouse = game.scenes.get(SCENE_ID.WAREHOUSE);
@@ -582,11 +588,8 @@ export class StaffSystem {
       const index = rack.cells.findIndex((b) => b && b.productId === productId && b.count > 0 && !taken.has(b.id));
       if (index >= 0) return { kind: 'cell', sceneId: SCENE_ID.WAREHOUSE, rackId: rack.id, index, boxId: rack.cells[index].id };
     }
-    for (const sceneId of [SCENE_ID.WAREHOUSE, SCENE_ID.HALL, SCENE_ID.OFFICE]) {
-      const item = (game.scenes.get(sceneId).items ?? []).find((it) => it.kind === 'box' && it.productId === productId && it.count > 0 && !taken.has(it.id));
-      if (item) return { kind: 'floor', sceneId, boxId: item.id };
-    }
-    return null;
+    const item = (warehouse.items ?? []).find((it) => it.kind === 'box' && it.productId === productId && it.count > 0 && !taken.has(it.id));
+    return item ? { kind: 'floor', sceneId: SCENE_ID.WAREHOUSE, boxId: item.id } : null;
   }
 
   #seller(dt, m, game) {

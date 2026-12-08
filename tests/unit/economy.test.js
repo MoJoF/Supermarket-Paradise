@@ -330,3 +330,18 @@ test('несколько порогов за раз — все очки; выр�
   assert.equal(game.progression.level, 1);
   assert.equal(game.progression.points, 1);
 });
+
+test('заказ: в магазине не больше 500 коробок; корзина — вся или ничего (S16а-1, пользователь 2026-12-08)', async () => {
+  const { MAX_BOXES, BOX_LIMIT_REASON, boxesInWorld, placeCartOrder, placeOrder } = await import('../../client/src/game/economy/orders.js');
+  const game = new Game();
+  game.ledger.balanceCents = 1_000_000_00;
+  const start = boxesInWorld(game);
+  for (let left = MAX_BOXES - start; left > 0; left -= Math.min(99, left)) assert.ok(placeOrder(game, 'bread', Math.min(99, left)).ok);
+  assert.equal(boxesInWorld(game), MAX_BOXES);
+  const balance = game.balanceCents;
+  assert.deepEqual(placeOrder(game, 'bread', 1), { ok: false, reason: BOX_LIMIT_REASON });
+  assert.deepEqual(placeCartOrder(game, [{ productId: 'rice', boxes: 1 }]), { ok: false, reason: BOX_LIMIT_REASON });
+  assert.equal(game.balanceCents, balance); // деньги не списаны
+  game.carrying = game.hall.items.pop(); // коробка в руках тоже считается
+  assert.equal(boxesInWorld(game), MAX_BOXES);
+});

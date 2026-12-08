@@ -99,15 +99,15 @@ test('поток: площадь зала без улицы и проёмов �
   assert.equal(customerAreaM2(game.hall), 162);
 });
 
-test('поток: план — округление вниз от базы 30–50 с отклонением и множителями', () => {
-  // rng 0 → база 30, отклонение −10% → 27; × 1 × 1.05 × S(100)=1.05 → 29.77 → 29.
-  assert.equal(dailyPlan({ rng: () => 0, reputation: 100, categoriesOnShelves: 1, areaM2: 100 }), 29);
-  // Нет товара на полках — без бонуса; репутация 10 → ×0.3: 27 × 0.3 × 1.05 = 8.5 → 8.
-  assert.equal(dailyPlan({ rng: () => 0, reputation: 10, categoriesOnShelves: 0, areaM2: 100 }), 8);
+test('поток: план — округление вниз от базы 30–50 с отклонением и множителями (×2 чаще, ×2 больше — пользователь 2026-12-08)', () => {
+  // rng 0 → база 30, отклонение −10% → 27; × 1 × 1.05 × 4 × S(100)=1.05 → 119.07 → 119.
+  assert.equal(dailyPlan({ rng: () => 0, reputation: 100, categoriesOnShelves: 1, areaM2: 100 }), 119);
+  // Нет товара на полках — без бонуса; репутация 10 → ×0.3: 27 × 0.3 × 4 × 1.05 = 34.02 → 34.
+  assert.equal(dailyPlan({ rng: () => 0, reputation: 10, categoriesOnShelves: 0, areaM2: 100 }), 34);
   const rng = seeded(5);
   for (let i = 0; i < 200; i += 1) {
     const plan = dailyPlan({ rng, reputation: 100, categoriesOnShelves: 0, areaM2: 0 });
-    assert.ok(plan >= 27 && plan <= 55, String(plan));
+    assert.ok(plan >= 108 && plan <= 220, String(plan));
   }
 });
 
@@ -121,11 +121,11 @@ test('поток: распределение 25% / 30% / остаток по о�
   assert.ok(times.every((t, i) => t >= 480 && t < DAY_END_MINUTES && (i === 0 || t >= times[i - 1])));
 });
 
-test('группы: N = 4 + расширения + каждые 5 видов товара на полках, не больше 10', () => {
-  assert.equal(groupMax(), 4);
-  assert.equal(groupMax({ expansions: 2, productsOnShelves: 4 }), 6);
-  assert.equal(groupMax({ expansions: 1, productsOnShelves: 10 }), 7);
-  assert.equal(groupMax({ expansions: 5, productsOnShelves: 22 }), 10);
+test('группы: N = (4 + расширения + каждые 5 видов товара на полках, не больше 10) × 2', () => {
+  assert.equal(groupMax(), 8);
+  assert.equal(groupMax({ expansions: 2, productsOnShelves: 4 }), 12);
+  assert.equal(groupMax({ expansions: 1, productsOnShelves: 10 }), 14);
+  assert.equal(groupMax({ expansions: 5, productsOnShelves: 22 }), 20);
   const rng = seeded(7);
   for (let i = 0; i < 100; i += 1) {
     const sizes = splitGroups(37, 6, rng);
@@ -149,7 +149,7 @@ test('группы: размер растёт с товарами на полк�
   const game = new Game();
   const before = customerGroupMax(game, game.hall);
   game.expansions += 2;
-  assert.equal(customerGroupMax(game, game.hall), Math.min(10, before + 2));
+  assert.equal(customerGroupMax(game, game.hall), Math.min(20, before + 4)); // ×2 (пользователь 2026-12-08)
 });
 
 // ---------- список ----------
@@ -352,7 +352,7 @@ test('путь перекрыт: покупатель ждёт и ищет пу�
 test('день: план покупателей считается при «Начать рабочий день»', () => {
   const game = new Game({ rng: () => 0 });
   game.startWorkDay();
-  // База 30 −10% = 27; нет товара на полках; репутация 100; площадь 162 → S = 1.0636… → 28.
-  assert.equal(game.customers.plan.total, 28);
-  assert.equal(game.customers.plan.schedule.length, 28);
+  // База 30 −10% = 27; нет товара на полках; репутация 100; ×4 (×2 чаще, ×2 больше); площадь 162 → S = 1.0636… → 114.
+  assert.equal(game.customers.plan.total, 114);
+  assert.equal(game.customers.plan.schedule.length, 114);
 });

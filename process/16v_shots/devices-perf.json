@@ -1,0 +1,158 @@
+{
+  "date": "2026-12-08T15:45:08.538Z",
+  "results": [
+    {
+      "part": "perf",
+      "name": "Ошибок страницы нет",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "perf": [
+    {
+      "screen": "phone-small",
+      "preset": "low",
+      "scenario": "crowd",
+      "fps": 27,
+      "frameAvg": 8.35,
+      "drawAvg": 6.99,
+      "drawMax": 21.5,
+      "simAvg": 1.06,
+      "inside": 100,
+      "jsPerFrame30": 9.06
+    },
+    {
+      "screen": "phone-small",
+      "preset": "low",
+      "scenario": "max",
+      "fps": 19,
+      "frameAvg": 11.32,
+      "drawAvg": 10.06,
+      "drawMax": 12.7,
+      "simAvg": 2.36,
+      "inside": 88,
+      "jsPerFrame30": 12.89
+    },
+    {
+      "screen": "phone-small",
+      "preset": "high",
+      "scenario": "crowd",
+      "fps": 20,
+      "frameAvg": 10.57,
+      "drawAvg": 8.69,
+      "drawMax": 20,
+      "simAvg": 1.2,
+      "inside": 100,
+      "jsPerFrame30": 11.37
+    },
+    {
+      "screen": "phone-small",
+      "preset": "high",
+      "scenario": "max",
+      "fps": 18,
+      "frameAvg": 12.48,
+      "drawAvg": 10.88,
+      "drawMax": 14.2,
+      "simAvg": 2.74,
+      "inside": 96,
+      "jsPerFrame30": 14.31
+    },
+    {
+      "screen": "phone-large",
+      "preset": "low",
+      "scenario": "crowd",
+      "fps": 28,
+      "frameAvg": 8.01,
+      "drawAvg": 6.66,
+      "drawMax": 9.3,
+      "simAvg": 1.18,
+      "inside": 100,
+      "jsPerFrame30": 8.8
+    },
+    {
+      "screen": "phone-large",
+      "preset": "low",
+      "scenario": "max",
+      "fps": 19,
+      "frameAvg": 11.24,
+      "drawAvg": 9.88,
+      "drawMax": 12.5,
+      "simAvg": 2.74,
+      "inside": 97,
+      "jsPerFrame30": 13.07
+    },
+    {
+      "screen": "phone-large",
+      "preset": "high",
+      "scenario": "crowd",
+      "fps": 25,
+      "frameAvg": 8.89,
+      "drawAvg": 7.19,
+      "drawMax": 12,
+      "simAvg": 1.06,
+      "inside": 100,
+      "jsPerFrame30": 9.6
+    },
+    {
+      "screen": "phone-large",
+      "preset": "high",
+      "scenario": "max",
+      "fps": 18,
+      "frameAvg": 12.6,
+      "drawAvg": 10.99,
+      "drawMax": 14.9,
+      "simAvg": 2.41,
+      "inside": 89,
+      "jsPerFrame30": 14.21
+    },
+    {
+      "screen": "tablet",
+      "preset": "low",
+      "scenario": "crowd",
+      "fps": 28,
+      "frameAvg": 7.74,
+      "drawAvg": 6.45,
+      "drawMax": 8.9,
+      "simAvg": 1.15,
+      "inside": 100,
+      "jsPerFrame30": 8.51
+    },
+    {
+      "screen": "tablet",
+      "preset": "low",
+      "scenario": "max",
+      "fps": 19,
+      "frameAvg": 11.57,
+      "drawAvg": 10.17,
+      "drawMax": 15.7,
+      "simAvg": 2.58,
+      "inside": 94,
+      "jsPerFrame30": 13.29
+    },
+    {
+      "screen": "tablet",
+      "preset": "high",
+      "scenario": "crowd",
+      "fps": 25,
+      "frameAvg": 9.31,
+      "drawAvg": 7.56,
+      "drawMax": 11.6,
+      "simAvg": 1.11,
+      "inside": 100,
+      "jsPerFrame30": 10.05
+    },
+    {
+      "screen": "tablet",
+      "preset": "high",
+      "scenario": "max",
+      "fps": 17,
+      "frameAvg": 12.84,
+      "drawAvg": 11.18,
+      "drawMax": 16.5,
+      "simAvg": 2.56,
+      "inside": 100,
+      "jsPerFrame30": 14.55
+    }
+  ],
+  "sizes": []
+}

@@ -245,7 +245,12 @@ export class NetClient {
   }
 
   /** Ждать сообщения одного из типов (ответ на запрос). */
-  #wait(types, ms = 10000) {
+  /**
+   * Ждать сообщение одного из типов (ms — потом «Сервер не отвечает»). then(m) вызывается сразу при получении,
+   * в том же обработчике: так следующий ждущий регистрируется до следующего сообщения (16б: join.pending и
+   * join.accepted, пришедшие вместе, не теряют второе).
+   */
+  #wait(types, ms = 10000, then = null) {
     return new Promise((resolve) => {
       const waiter = { types, resolve };
       const timer = setTimeout(() => {
@@ -254,6 +259,7 @@ export class NetClient {
       }, ms);
       waiter.resolve = (m) => {
         clearTimeout(timer);
+        then?.(m);
         resolve(m);
       };
       this.waiters.push(waiter);
@@ -330,7 +336,11 @@ export class NetClient {
     const connected = await this.connect(nickname);
     if (!connected.ok) return connected;
     this.#send({ type: 'room.join', code, password: password || undefined });
-    const first = await this.#wait(['join.pending', 'join.accepted', 'join.rejected', 'error']);
+    // Решения Host ждём без ограничения (игрок может отменить ожидание); ждущий — сразу при join.pending.
+    let decision = null;
+    const first = await this.#wait(['join.pending', 'join.accepted', 'join.rejected', 'error'], 10000, (m) => {
+      if (m.type === 'join.pending') decision = this.#wait(['join.accepted', 'join.rejected', 'closed'], 24 * 3600 * 1000);
+    });
     // Прежний игрок восстановленной комнаты входит сразу, без решения Host (14г, S14г-4).
     if (first.type === 'join.accepted') {
       this.role = 'guest';
@@ -344,8 +354,7 @@ export class NetClient {
     }
     this.status = 'pending';
     this.code = first.code;
-    // Решения Host ждём без ограничения: игрок может отменить ожидание.
-    const reply = await this.#wait(['join.accepted', 'join.rejected', 'closed'], 24 * 3600 * 1000);
+    const reply = await decision;
     if (reply.type !== 'join.accepted') {
       this.disconnect();
       return { ok: false, reason: reply.reason ?? 'Вход не удался' };
@@ -915,7 +924,8 @@ export class NetClient {
     const shownX = p.x;
     const shownY = p.y;
     Object.assign(p, { sceneId: server.sceneId, x: server.x, y: server.y });
-    for (const step of this.pending) p.update(step.dt, step.move, game.scenes);
+    // Первые inputOwed шагов сервер уже сделал продолжением прежнего движения (этап 16б): их не повторять.
+    for (const step of this.pending.slice(own.inputOwed ?? 0)) p.update(step.dt, step.move, game.scenes);
     // Рисуется от прежней позиции: поправка не дёргает персонажа, если сцена та же.
     if (Math.hypot(p.x - shownX, p.y - shownY) < SNAP_DISTANCE) {
       p.prevX = shownX;

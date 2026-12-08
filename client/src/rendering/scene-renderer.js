@@ -17,7 +17,7 @@ import { walkFrame } from '../game/player/walk-animation.js';
 import { drawPixelText } from './pixel-shapes.js';
 import { ATLAS_SPRITES, EXTRA_SPRITES, SPRITE_SCALE } from './sprite-catalog.js';
 import { HEAD_OFFSET, drawInteraction } from './interaction-renderer.js';
-import { UI_TEXT_COLOR, UI_WARNING_COLOR, drawUiBox, drawUiKey, drawUiLabel, uiPanelSize } from './ui-container.js';
+import { UI_TEXT_COLOR, UI_WARNING_COLOR, drawUiBox, drawUiKey, drawUiLabel, drawUiTextBlock, uiPanelSize } from './ui-container.js';
 import { drawDaySummary, drawDefeat, drawHud, formatMoney } from './hud.js';
 import { discountedPrice } from '../game/economy/discounts.js';
 import { alarmFlashAlpha } from './alarm-flash.js';
@@ -161,10 +161,10 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
   // Отладка (?debug=coords, этап 15г): название сцены и клетка игрока (X — колонка, Y — ряд) для указания
   // позиций при расстановке. Под подсказками, чтобы UI-панели их перекрывали; над HUD слева снизу.
   if (ui.debugCoords) {
-    drawPixelText(ctx, SCENE_LABELS[scene.id], 6, height - 64);
     const tileX = Math.floor(player.x / ts);
     const tileY = Math.floor((player.y - player.config.footprintHeight / 2) / ts);
-    drawPixelText(ctx, `X: ${tileX}  Y: ${tileY}`, 6, height - 52);
+    // В панели UI-контейнера, цветом отладки (пользователь 2026-12-08).
+    drawUiTextBlock(ctx, assets.atlas, [SCENE_LABELS[scene.id], `X: ${tileX}  Y: ${tileY}`], 4, height - 70);
   }
 
   // Подсказки над головой — от того места, где персонаж нарисован (сидя за кассой — от стула).

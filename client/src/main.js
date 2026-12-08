@@ -19,7 +19,7 @@ import { CanvasView } from './rendering/canvas-view.js';
 import { pickShelfTargetAt, renderScene } from './rendering/scene-renderer.js';
 import { PointerInput } from './input/pointer.js';
 import { renderSpriteSheet } from './rendering/sprite-sheet-view.js';
-import { PIXEL_FONT, drawPixelText } from './rendering/pixel-shapes.js';
+import { PIXEL_FONT } from './rendering/pixel-shapes.js';
 import { ComputerScreen } from './ui/computer-screen.js';
 import { BuildBar } from './ui/build-bar.js';
 import { EXPANSION_COST_CENTS, buyExpansion } from './game/building/expansion.js';
@@ -28,8 +28,8 @@ import { defaultSettings, loadSettings, saveProfile } from './settings/settings-
 import { FpsMonitor } from './settings/fps-monitor.js';
 import { PerfProbe, heapMegabytes } from './core/perf-probe.js';
 import { browserDevice, detectPreset } from './settings/graphics-presets.js';
-import { drawNotifications, levelPanelBox } from './rendering/hud.js';
-import { uiPanelSize } from './rendering/ui-container.js';
+import { drawNotifications, hudClockLeft, levelPanelBox } from './rendering/hud.js';
+import { UI_DEBUG_COLOR, drawUiPanel, drawUiTextBlock, uiPanelSize } from './rendering/ui-container.js';
 import { EXTRA_SHEET_SIZE, EXTRA_SPRITES, SHEET_FILES } from './rendering/sprite-catalog.js';
 import { PauseMenu } from './ui/pause-menu.js';
 import { AchievementsScreen } from './ui/achievements-screen.js';
@@ -357,6 +357,8 @@ if (debug.has('expose')) {
   window.music = music;
   window.sfx = sfx;
   window.net = net;
+  // Проверка геймпада и подписей кнопок в Edge (этап 16в, tools/check/devices.mjs).
+  window.input = input;
 }
 const computerScreen = new ComputerScreen(document.getElementById('computer-screen'), view.canvas);
 const buildBar = new BuildBar(document.getElementById('build-bar'), view.canvas);
@@ -578,7 +580,7 @@ restartButton.addEventListener('click', () => {
 
 /** Место индикатора в пикселях мира: слева от часов (ширины панелей часов и статуса — как в hud.js). */
 function indicatorBox() {
-  const clockLeft = GAME_CONFIG.width - 6 - uiPanelSize(6 * 8).w - 4 - uiPanelSize(5 * 8).w;
+  const clockLeft = hudClockLeft(GAME_CONFIG.width);
   const panelH = uiPanelSize(5 * 8).h;
   return { x: clockLeft - 4 - INDICATOR_SIZE.w, y: 6 + Math.round((panelH - INDICATOR_SIZE.h) / 2), ...INDICATOR_SIZE };
 }
@@ -639,19 +641,20 @@ function drawOverlay(assets) {
     // Слева от часов в верхней полосе HUD: не перекрывается меню и настройками.
     // Ширины панелей часов (5 знаков) и статуса (6 знаков) — как в hud.js.
     const text = `${fpsMonitor.current} FPS`;
-    let right = GAME_CONFIG.width - 6 - uiPanelSize(6 * 8).w - 4 - uiPanelSize(5 * 8).w - 6;
+    let right = hudClockLeft(GAME_CONFIG.width) - 4;
     if (net.active) right = indicatorBox().x - 4;
-    // y = 9: над верхней рамкой экрана настроек (панель начинается на 6% высоты).
-    let y = 9;
+    // В панели UI-контейнера, цветом отладки (пользователь 2026-12-08); на одной линии с часами.
+    const panel = uiPanelSize(text.length * 8);
+    let y = 6;
     if (game.computerOpen) {
       // Компьютер занимает весь холст: FPS — в его заголовке, вплотную слева от кнопки X.
       const canvasRect = view.canvas.getBoundingClientRect();
       const close = computerClose.getBoundingClientRect();
       const k = canvasRect.width / GAME_CONFIG.width;
       right = (close.left - canvasRect.left) / k - 4;
-      y = (close.top - canvasRect.top) / k + (close.height / k - 8) / 2;
+      y = Math.round((close.top - canvasRect.top) / k + (close.height / k - panel.h) / 2);
     }
-    drawPixelText(overlayCtx, text, right - text.length * 8, y);
+    drawUiPanel(overlayCtx, assets.atlas, text, Math.round(right - panel.w), y, { color: UI_DEBUG_COLOR });
   }
   if (net.active) {
     // Соединение (этап 14б): затемнение при переподключении, надписи, ping у часов (поверх компьютера — нет:
@@ -663,12 +666,13 @@ function drawOverlay(assets) {
       if (showConnectionDetails) drawConnectionDetails(overlayCtx, assets.atlas, net, box.x + box.w, box.y + box.h + 4);
     }
   }
-  if (debug.has('pad')) drawPadDebug();
-  if (perfProbe) drawPerf();
+  if (debug.has('pad')) drawPadDebug(assets);
+  // Поверх компьютера не рисуется: закрывал бы вкладки (FPS остаётся в заголовке).
+  if (perfProbe && !game.computerOpen) drawPerf(assets);
 }
 
 /** Счётчики ?debug=perf: слева, под верхней полосой HUD. Среднее / максимум за секунду. */
-function drawPerf() {
+function drawPerf(assets) {
   const sim = perfProbe.stats('sim');
   const draw = perfProbe.stats('draw');
   const frame = perfProbe.stats('frame');
@@ -689,10 +693,8 @@ function drawPerf() {
     `MEM ${heapMb === null ? '-' : heapMb.toFixed(0)} MB`,
     `NPC ${npc} OBJ ${objects} BOX ${boxes}`,
   ];
-  // Полупрозрачная подложка: текст читается поверх стеллажей и толпы.
-  overlayCtx.fillStyle = 'rgba(0, 0, 0, 0.6)';
-  overlayCtx.fillRect(4, 42, Math.max(...lines.map((line) => line.length)) * 8 + 4, lines.length * 10 + 2);
-  lines.forEach((line, i) => drawPixelText(overlayCtx, line, 6, 44 + i * 10));
+  // В панели UI-контейнера (пользователь 2026-12-08): читается поверх стеллажей и толпы.
+  drawUiTextBlock(overlayCtx, assets.atlas, lines, 4, 32);
 }
 
 // ?debug=pad — что браузер отдаёт игре о геймпадах (поиск причины «геймпад не реагирует»).
@@ -702,7 +704,7 @@ const padEvents = [];
 window.addEventListener('gamepadconnected', (e) => padEvents.push(`+ ${e.gamepad.index}: ${e.gamepad.id}`));
 window.addEventListener('gamepaddisconnected', (e) => padEvents.push(`- ${e.gamepad.index}: ${e.gamepad.id}`));
 
-function drawPadDebug() {
+function drawPadDebug(assets) {
   const lines = [
     `SECURE: ${window.isSecureContext ? 'да' : 'НЕТ (нужен localhost или https)'}`,
     `API: ${typeof navigator.getGamepads === 'function' ? 'есть' : 'НЕТ'}`,
@@ -724,9 +726,7 @@ function drawPadDebug() {
     lines.push(`axes ${pad.axes.map((a) => a.toFixed(2)).join(' ')}`);
     lines.push(`buttons ${pressed.join(',') || '-'}`);
   }
-  overlayCtx.fillStyle = '#000';
-  overlayCtx.fillRect(0, 60, GAME_CONFIG.width, lines.length * 11 + 4);
-  lines.forEach((line, i) => drawPixelText(overlayCtx, line, 4, 62 + i * 11, '#fff', null));
+  drawUiTextBlock(overlayCtx, assets.atlas, lines.map((line) => line.slice(0, 74)), 4, 60, { maxWidth: GAME_CONFIG.width - 8 });
 }
 
 const newGameButton = document.getElementById('new-game-button');
@@ -895,10 +895,10 @@ async function start() {
         drawOverlay(assets);
         playSoundCues();
         if (showInputDebug) {
-          drawPixelText(view.ctx, `INPUT: ${input.lastDevice}`, 4, 60);
-          drawPixelText(view.ctx, `INTERACT: ${input.getInteractLabel()}`, 4, 72);
           const last = game.lastInteractionEvent;
-          if (last) drawPixelText(view.ctx, `EVENT: ${last.type} ${last.targetId}`, 4, 84);
+          const lines = [`INPUT: ${input.lastDevice}`, `INTERACT: ${input.getInteractLabel()}`];
+          if (last) lines.push(`EVENT: ${last.type} ${last.targetId}`);
+          drawUiTextBlock(view.ctx, assets.atlas, lines, 4, 60);
         }
       }
       // Весь кадр: отрисовка мира, интерфейс поверх, кнопки, звуки (без шагов симуляции).

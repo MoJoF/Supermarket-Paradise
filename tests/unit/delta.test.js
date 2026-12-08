@@ -20,6 +20,34 @@ test('изменения: туда и обратно на простых дан�
   assert.equal(patch(5, { $v: null }), null);
 });
 
+test('изменения: списки объектов с id — по id (16б): ушли, пришли, поменялись; порядок восстанавливается', () => {
+  const before = { list: [{ id: 'a', x: 1 }, { id: 'b', x: 2 }, { id: 'c', x: 3 }] };
+  const after = { list: [{ id: 'a', x: 1 }, { id: 'c', x: 9 }, { id: 'd', x: 4 }] };
+  const d = diff(before, after);
+  assert.deepEqual(d.$o.list, { $k: [['c', { $o: { x: { $v: 9 } } }], ['d', { $v: { id: 'd', x: 4 } }]], $d: ['b'] }, 'без $ids: порядок тот же');
+  assert.deepEqual(patch(json(before), json(d)), after);
+  const reordered = { list: [{ id: 'c', x: 3 }, { id: 'a', x: 1 }] };
+  const r = diff(before, reordered);
+  assert.deepEqual(r.$o.list.$ids, ['c', 'a']);
+  assert.deepEqual(patch(json(before), json(r)), reordered);
+  // Случайные изменения: клиент всегда собирает то же, что у сервера.
+  let seed = 3;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  let server = { list: Array.from({ length: 20 }, (_, i) => ({ id: `n${i}`, v: i })) };
+  let client = json(server);
+  let next = 20;
+  for (let k = 0; k < 300; k += 1) {
+    const list = server.list.filter(() => rnd() > 0.1).map((o) => (rnd() < 0.3 ? { ...o, v: o.v + 1 } : o));
+    while (rnd() < 0.4) list.splice(Math.floor(rnd() * (list.length + 1)), 0, { id: `n${next++}`, v: 0 });
+    const nextState = { list };
+    const change = diff(server, nextState);
+    client = patch(client, change === undefined ? undefined : json(change));
+    assert.deepEqual(client, nextState);
+    server = json(nextState);
+  }
+  assert.throws(() => patch([], { $k: [], $ids: ['нет'] }));
+});
+
 test('изменения: подмена прототипа и неверные узлы отбрасываются', () => {
   const target = { a: 1 };
   patch(target, JSON.parse('{"$o":{"__proto__":{"$v":{"polluted":true}}}}'));

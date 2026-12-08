@@ -57,8 +57,10 @@
 - `client/src/game/save/` — `save-format.js` (снимок, проверка, восстановление), `save-store.js` (localStorage, копии). `ui/main-menu.js` — главное меню.
 - `client/src/audio/` — `audio-context.js` (`AudioHub`: один AudioContext, разблокировка, скрытая вкладка), `lofi-music.js` (музыка), `sound-effects.js` (рецепты эффектов и интерфейса `SOUND_RECIPES`, каналы sfx / ui), `sound-cues.js` (`captureSoundState` + `soundCues`: звуки из разницы состояния кадров; вызывается в `playSoundCues` в `main.js`). Новый звук — рецепт + правило в `soundCues` (или прямой `sfx.play`). Перемещение по меню — `onMenuMove` в `menu-navigation.js`, щелчок — общий обработчик click в `main.js`.
 - `client/src/settings/` — `settings-store.js` (настройки устройства, localStorage), `fps-monitor.js`. `ui/pause-menu.js`, `ui/settings-screen.js`, `ui/touch-layout-editor.js`, `ui/menu-navigation.js` — меню паузы (этап 12а). Уведомления и FPS рисуются в `main.js` на `#overlay-canvas`, не в `renderScene`.
-- `tools/perf/` — замеры этапа 16а: `stress.mjs` (нагрузочные сценарии, работают и в Node, и в браузере через `import('/tools/perf/stress.mjs')`), `bench-sim.mjs` (шаг симуляции, `long N` — N дней подряд). Отчёт — `process/16A_PERF_REPORT.md`.
-- `service-worker.js` — кэш **v61**. Новый модуль — в PRECACHE и поднять версию (тест `pwa` проверяет).
+- `tools/perf/` — замеры этапа 16а: `stress.mjs` (нагрузочные сценарии, работают и в Node, и в браузере через `import('/tools/perf/stress.mjs')`), `bench-sim.mjs` (шаг симуляции, `long N` — N дней подряд). Отчёт — `process/16A_PERF_REPORT.md`. Сеть (16б): `bench-net.mjs` (боты — настоящий `NetClient`; сервер отдельным процессом `net-server.mjs`; `one --players 8 --scenario max --delay 200 --loss 0.05`), `net-proxy.mjs` (задержка и потери, `dropAll()` — обрыв). Отчёт — `process/16B_NET_REPORT.md`. Протокол — версия 5; полное состояние раз в 30 с (S16б-4).
+- `tools/balance/` — 16г: `npm run balance` (автоигра 30 дней, стратегии cautious / greedy / growth / idle / no-clean, `--days`, `--runs`), сводка — `process/16g_balance/summary.md`. Отчёт — `process/16G_BALANCE_REPORT.md`.
+- `tools/check/` — 16в: `npm run check:devices [screens] [pad] [perf]` (headless Edge: три экрана с сенсором, подменённый геймпад, FPS ×4; нужны `npm start` и `npm run server`). Отчёт — `process/16V_DEVICES_REPORT.md`.
+- `service-worker.js` — кэш **v65**. Новый модуль — в PRECACHE и поднять версию (тест `pwa` проверяет).
 
 ## 4. Отладочные ссылки (`npm start` → http://localhost:8080)
 

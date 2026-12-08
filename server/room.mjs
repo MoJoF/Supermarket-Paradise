@@ -80,12 +80,14 @@ export const TICK_SECONDS = 1 / 20;
 export const MAX_CATCH_UP_STEPS = 5;
 /** Состояние уходит игрокам каждый N-й шаг: 10 раз в секунду. ВРЕМЕННО. */
 export const STATE_EVERY_TICKS = 2;
-/** Каждое N-е состояние — полное (раз в 5 с при 10 в секунду, docs/03 §9 «периодические полные снимки»). ВРЕМЕННО. */
-export const FULL_STATE_EVERY = 50;
+/** Каждое N-е состояние — полное (раз в 30 с при 10 в секунду, docs/03 §9 «периодические полные снимки»). Решение пользователя S16б-4. */
+export const FULL_STATE_EVERY = 300;
 /** Игроков в комнате (docs/01: 8, настраивается сервером). */
 export const MAX_PLAYERS = 8;
 /** Очередь ввода игрока: при переполнении старые шаги сливаются. ВРЕМЕННО. */
 export const MAX_QUEUED_INPUTS = 10;
+/** Сколько шагов без ввода (продолжение) засчитывается за опоздавший ввод. ВРЕМЕННО (этап 16б). */
+export const MAX_OWED_STEPS = 5;
 /** Шагов в окне замера перегрузки (S14г-7). */
 const OVERLOAD_WINDOW_TICKS = Math.round(OVERLOAD_WINDOW_SECONDS / (1 / 20));
 
@@ -334,6 +336,8 @@ export class Room {
       reserved: false,
       inputs: [],
       last: moveIntent({ x: 0, y: 0 }),
+      /** Шаги, сделанные продолжением без ввода: опоздавший ввод засчитывается за них (этап 16б). */
+      owed: 0,
       /** Связь потеряна; offlineAt — когда (по this.now). */
       offline: false,
       offlineAt: 0,
@@ -452,6 +456,7 @@ export class Room {
     member.wait = undefined;
     member.inputs = [];
     member.last = moveIntent({ x: 0, y: 0 });
+    member.owed = 0;
     member.send = () => {};
     this.game.setSessionOffline(sessionId, true);
     this.game.sessions.get(sessionId).ping = null;
@@ -504,6 +509,7 @@ export class Room {
     member.wait = undefined;
     member.inputs = [];
     member.last = moveIntent({ x: 0, y: 0 });
+    member.owed = 0;
     member.needFull = true;
     if (member.reserved) {
       member.reserved = false;
@@ -685,6 +691,7 @@ export class Room {
         const latest = member.inputs.at(-1);
         if (latest && !member.reserved) this.game.sessions.get(member.sessionId).inputSeq = latest.seq;
         member.inputs = [];
+        member.owed = 0;
       }
       this.tick += 1;
       if (this.tick % STATE_EVERY_TICKS === 0) this.#sendState();
@@ -693,14 +700,35 @@ export class Room {
     const intents = new Map();
     for (const member of this.members.values()) {
       if (member.reserved) continue;
-      const next = member.inputs.shift();
+      let next = member.inputs.shift();
+      // Шаг без ввода уже сделан продолжением прежнего движения: опоздавший ввод засчитывается за него
+      // (этап 16б). Иначе сервер уходил на шаг вперёд предсказания клиента — у игрока при обычной
+      // неровности таймеров были поправки ~2 раза в секунду.
+      if (next && member.owed > 0) {
+        member.owed -= 1;
+        const after = member.inputs.shift();
+        if (after) {
+          next = { seq: after.seq, intent: mergeIntent(next.intent, after.intent) };
+        } else {
+          // Его движение уже сделано: сейчас — только нажатия, без шага.
+          member.last = next.intent;
+          intents.set(member.sessionId, { ...next.intent, move: { x: 0, y: 0 } });
+          this.game.sessions.get(member.sessionId).inputSeq = next.seq;
+          continue;
+        }
+      }
       if (next) {
         member.last = next.intent;
         intents.set(member.sessionId, next.intent);
         this.game.sessions.get(member.sessionId).inputSeq = next.seq;
       } else {
         intents.set(member.sessionId, continued(member.last));
+        member.owed = Math.min(MAX_OWED_STEPS, member.owed + 1);
       }
+    }
+    // Клиенту: сколько его будущих вводов уже сделано продолжением — их не повторять при поправке.
+    for (const member of this.members.values()) {
+      if (!member.reserved) this.game.sessions.get(member.sessionId).inputOwed = member.owed;
     }
     this.game.update(TICK_SECONDS, intents);
     this.tick += 1;

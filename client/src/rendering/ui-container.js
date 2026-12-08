@@ -12,6 +12,8 @@ import { drawPixelText } from './pixel-shapes.js';
 export const UI_TEXT_COLOR = '#2f3b2f';
 /** Текст отказа («Коробка полная»…) на панели. */
 export const UI_WARNING_COLOR = '#8a2a2a';
+/** FPS и отладочная информация (пользователь 2026-12-08). */
+export const UI_DEBUG_COLOR = '#7D7390';
 
 /** Столбцы края ui-button-wide, которые не растягиваются. */
 const EDGE = 5;
@@ -100,6 +102,23 @@ export function drawUiBox(ctx, atlas, x, y, w, h) {
   part(sx + sw - e, midY, e, 1, x + w - e, y + e, e, innerH);
   // Середина.
   part(midX, midY, 1, 1, x + e, y + e, innerW, innerH);
+}
+
+/** Отступ текста от края ui-panel и шаг строк блока отладки, px. */
+const BLOCK_PAD = 6;
+const BLOCK_LINE = 10;
+
+/**
+ * Несколько строк отладки (?debug=perf / pad / input / coords) в панели ui-panel (пользователь 2026-12-08:
+ * FPS и отладочная информация — цветом UI_DEBUG_COLOR в текстуре UI-контейнера). x, y — левый верхний угол.
+ * @returns {{ x: number, y: number, w: number, h: number }}
+ */
+export function drawUiTextBlock(ctx, atlas, lines, x, y, { color = UI_DEBUG_COLOR, maxWidth = Infinity } = {}) {
+  const w = Math.min(maxWidth, Math.max(0, ...lines.map((line) => line.length * CHAR_W)) + BLOCK_PAD * 2);
+  const h = lines.length * BLOCK_LINE + BLOCK_PAD * 2 - 2;
+  drawUiBox(ctx, atlas, x, y, w, h);
+  lines.forEach((line, i) => drawPixelText(ctx, line, x + BLOCK_PAD, y + BLOCK_PAD + i * BLOCK_LINE, color, null));
+  return { x, y, w, h };
 }
 
 /** Треугольник △ построчно: в шрифте нет такого знака, а ctx.fill даёт сглаживание. */

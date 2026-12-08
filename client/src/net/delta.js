@@ -4,10 +4,30 @@
 // Узел изменения — один из:
 //   { $v: значение }                        — заменить целиком;
 //   { $o: { ключ: узел }, $x?: [ключи] }    — объект: изменённые ключи и удалённые ($x);
-//   { $a: [[индекс, узел], …] }             — массив той же длины: изменённые элементы.
+//   { $a: [[индекс, узел], …] }             — массив той же длины: изменённые элементы;
+//   { $k: [[id, узел], …], $d?: [id, …], $ids?: [id, …] }
+//                                           — массив объектов с разными строковыми id, состав или порядок
+//                                             которых изменился (покупатели пришли и ушли): изменения по id,
+//                                             $d — удалённые, новые ($v) — в конец по порядку $k; если порядок
+//                                             другой — $ids, новый порядок целиком (этап 16б: раньше такой
+//                                             массив уходил целиком — при 100 покупателях 23 КБ 10 раз в секунду).
 // Нет изменений — undefined.
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/** id элементов массива, если все элементы — объекты с разными строковыми id; иначе null. */
+function idsOf(list) {
+  const ids = [];
+  const seen = new Set();
+  for (const item of list) {
+    if (!isObject(item) || typeof item.id !== 'string' || seen.has(item.id)) return null;
+    seen.add(item.id);
+    ids.push(item.id);
+  }
+  return ids;
+}
+
+const sameList = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 
 /**
  * Разница между прошлым и новым состоянием.
@@ -17,6 +37,27 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
  */
 export function diff(before, after) {
   if (before === after) return undefined;
+  if (Array.isArray(before) && Array.isArray(after)) {
+    const beforeIds = idsOf(before);
+    const afterIds = beforeIds && after.length > 0 ? idsOf(after) : null;
+    if (beforeIds && afterIds && !sameList(beforeIds, afterIds)) {
+      const old = new Map(before.map((item) => [item.id, item]));
+      const now = new Set(afterIds);
+      const changes = [];
+      for (const item of after) {
+        const d = old.has(item.id) ? diff(old.get(item.id), item) : { $v: item };
+        if (d !== undefined) changes.push([item.id, d]);
+      }
+      const removed = beforeIds.filter((id) => !now.has(id));
+      const node = { $k: changes };
+      if (removed.length) node.$d = removed;
+      // Оставшиеся в прежнем порядке, новые — в конце: порядок восстанавливается без $ids.
+      const kept = beforeIds.filter((id) => now.has(id));
+      const added = afterIds.filter((id) => !old.has(id));
+      if (!sameList([...kept, ...added], afterIds)) node.$ids = afterIds;
+      return node;
+    }
+  }
   if (Array.isArray(before) && Array.isArray(after) && before.length === after.length) {
     const changes = [];
     for (let i = 0; i < after.length; i += 1) {
@@ -48,6 +89,18 @@ export function diff(before, after) {
 export function patch(before, node) {
   if (node === undefined) return before;
   if (Object.hasOwn(node, '$v')) return node.$v;
+  if (node.$k) {
+    if (!Array.isArray(before)) throw new Error('Изменение массива для не-массива');
+    const byId = new Map(before.map((item) => [item.id, item]));
+    for (const id of node.$d ?? []) byId.delete(id);
+    for (const [id, d] of node.$k) byId.set(id, patch(byId.get(id), d));
+    // Без $ids: Map хранит порядок вставки — прежние (без удалённых), затем новые по порядку $k.
+    const order = node.$ids ?? [...byId.keys()];
+    return order.map((id) => {
+      if (!byId.has(id)) throw new Error('Неверное изменение состояния');
+      return byId.get(id);
+    });
+  }
   if (node.$a) {
     if (!Array.isArray(before)) throw new Error('Изменение массива для не-массива');
     for (const [i, d] of node.$a) before[i] = patch(before[i], d);

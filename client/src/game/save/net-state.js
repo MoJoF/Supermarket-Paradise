@@ -17,11 +17,22 @@ export const NET_STATE_VERSION = 1;
 const SYSTEMS = ['ledger', 'market', 'discounts', 'progression', 'stats', 'achievements', 'rep', 'day', 'staff', 'customers'];
 /** Простые поля Game. */
 const FIELDS = ['daySummary', 'defeat', 'shopName', 'alarmSeconds', 'balanceChanges', 'popups', 'expansions', 'expansionsBy'];
-/** Поля систем, которые не передаются (функции, настройки сервера). */
-const SKIP = new Set(['rng', 'thiefChance', 'dirtChance']);
+/**
+ * Поля, которые не передаются: функции и настройки сервера; prevX / prevY фигурок — клиент сам задаёт,
+ * откуда рисовать плавный ход (net-client.js), а в изменениях они удваивали объём координат (этап 16б).
+ */
+const SKIP = new Set(['rng', 'thiefChance', 'dirtChance', 'prevX', 'prevY']);
+
+/**
+ * Дробные числа в сети — до сотых (этап 16б): координаты вроде 460.4799999999998 занимали в изменениях
+ * больше половины байтов. Сотая пикселя и сотая игровой минуты на экране не видны. Свой персонаж
+ * (encodeSession) передаётся точно — по нему поправляется предсказание движения.
+ */
+const roundNet = (v) => (Number.isInteger(v) || !Number.isFinite(v) ? v : Math.round(v * 100) / 100);
 
 /** Map, Set и экземпляры классов → обычные данные JSON. Функции и undefined пропускаются. */
 export function pack(value) {
+  if (typeof value === 'number') return roundNet(value);
   if (value === null || typeof value !== 'object') return typeof value === 'function' ? undefined : value;
   if (value instanceof Map) return { $m: [...value].map(([k, v]) => [k, pack(v)]) };
   if (value instanceof Set) return { $s: [...value].map(pack) };
@@ -61,6 +72,8 @@ function encodeSession(s) {
     interaction: pack(s.interaction),
     /** Последний обработанный ввод этого игрока — для поправки предсказания движения. */
     inputSeq: s.inputSeq ?? 0,
+    /** Шаги, сделанные сервером продолжением без ввода (этап 16б): клиент не повторяет столько своих шагов. */
+    inputOwed: s.inputOwed ?? 0,
     /** Связь потеряна, сервер ждёт (этап 14б). */
     offline: s.offline === true,
     /** Ping игрока, мс (сообщает его клиент); null — неизвестен. */
@@ -100,6 +113,7 @@ function applySession(game, data, own) {
   if (!own) Object.assign(session.player, data.player);
   session.serverPlayer = { ...data.player };
   session.inputSeq = data.inputSeq;
+  session.inputOwed = data.inputOwed ?? 0;
   session.offline = data.offline === true;
   session.ping = data.ping ?? null;
   session.carrying = unpack(data.carrying);

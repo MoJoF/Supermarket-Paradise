@@ -58,6 +58,16 @@ export function levelPanelBox(game, height, { touch = false } = {}) {
 const icon = (assets, id) => ({ image: assets.extra, rect: EXTRA_SPRITES[id] });
 
 /**
+ * Левый край панели часов справа сверху (статус «ОТКРЫТ»/«ЗАКРЫТ» — 6 знаков, часы — 5 знаков с иконкой):
+ * FPS и индикатор связи ставятся левее (пользователь 2026-12-08: FPS не должен налезать на часы).
+ */
+export function hudClockLeft(width) {
+  const statusW = uiPanelSize(6 * CHAR_W).w;
+  const clockW = uiPanelSize(uiContentWidth('00:00', true)).w;
+  return width - MARGIN - statusW - GAP - clockW;
+}
+
+/**
  * @param {{ touch?: boolean }} [options]  touch — сенсорное управление: репутация и уровень в верхнем ряду
  * @returns {number} нижний край HUD слева сверху (под ним — отладочные строки)
  */

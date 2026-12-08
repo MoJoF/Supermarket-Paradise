@@ -10,6 +10,10 @@
 // Группы (пользователь 2026-12-08): покупатели приходят группами по 1–N человек, план дня тот же.
 //   N = 4 + 1 за каждое купленное расширение + 1 за каждые 5 разных товаров на полках зала, не больше 10.
 //   Люди группы идут друг за другом с интервалом GROUP_GAP_MINUTES (ВРЕМЕННО, предложено Claude).
+//
+// Поток ×4 (пользователь 2026-12-08): с самого начала игры группы приходят в 2 раза чаще
+//   (ARRIVAL_RATE_FACTOR) и в 2 раза больше (GROUP_SIZE_FACTOR: наибольший размер группы ×2, до 20).
+//   План дня умножается на оба множителя; лимит 100 человек внутри не меняется.
 
 import { DAY_END_MINUTES, DAY_START_MINUTES } from '../economy/day-cycle.js';
 
@@ -25,12 +29,16 @@ export const ARRIVAL_JITTER = 0.25;
 export const GROUP_BASE_MAX = 4;
 export const GROUP_PRODUCTS_STEP = 5;
 export const GROUP_MAX_LIMIT = 10;
+/** Группы приходят в 2 раза чаще (пользователь 2026-12-08). */
+export const ARRIVAL_RATE_FACTOR = 2;
+/** Группы в 2 раза больше (пользователь 2026-12-08). */
+export const GROUP_SIZE_FACTOR = 2;
 /** Интервал между людьми одной группы, игровых минут (0,5 с). ВРЕМЕННО. */
 export const GROUP_GAP_MINUTES = 0.5;
 
-/** Наибольший размер группы: 4 + расширения + каждые 5 видов товара на полках зала, не больше 10. */
+/** Наибольший размер группы: (4 + расширения + каждые 5 видов товара на полках зала, не больше 10) × 2. */
 export function groupMax({ expansions = 0, productsOnShelves = 0 } = {}) {
-  return Math.min(GROUP_MAX_LIMIT, GROUP_BASE_MAX + expansions + Math.floor(productsOnShelves / GROUP_PRODUCTS_STEP));
+  return GROUP_SIZE_FACTOR * Math.min(GROUP_MAX_LIMIT, GROUP_BASE_MAX + expansions + Math.floor(productsOnShelves / GROUP_PRODUCTS_STEP));
 }
 
 /** Делит count человек на группы случайного размера 1..max (последняя может быть меньше). */
@@ -102,7 +110,7 @@ export function dailyPlanParts({ rng, reputation, categoriesOnShelves, areaM2, u
   const base = BASE_FLOW_MIN + Math.floor(rng() * (BASE_FLOW_MAX - BASE_FLOW_MIN + 1));
   const deviated = base * (1 + (rng() * 2 - 1) * FLOW_DEVIATION);
   const bonus = 1 + CATEGORY_BONUS * categoriesOnShelves + upgradeBonus;
-  const factor = deviated * reputationMultiplier(reputation) * bonus;
+  const factor = deviated * reputationMultiplier(reputation) * bonus * ARRIVAL_RATE_FACTOR * GROUP_SIZE_FACTOR;
   return { total: Math.max(0, Math.floor(factor * areaMultiplier(areaM2))), factor };
 }
 
