@@ -34,11 +34,16 @@ export class SaveError extends Error {}
 
 const clone = (value) => structuredClone(value);
 
-/** Коробка в руках сотрудника → на пол под ним (S13-3). */
+/** Коробка в руках сотрудника → на пол под ним (S13-3); предмет гостя — тоже. */
 function staffDrops(game) {
   const drops = [];
   for (const m of game.staff.members) {
     if (m.carrying) drops.push({ sceneId: m.sceneId, item: { ...clone(m.carrying), x: Math.round(m.x), y: Math.round(m.y) } });
+  }
+  // Предметы в руках гостей мультиплеера (этап 14а) — тоже на пол: сохраняется только игрок Host.
+  for (const s of (game.sessionList ?? []).slice(1)) {
+    const p = s.player;
+    if (s.carrying) drops.push({ sceneId: p.sceneId, item: { ...clone(s.carrying), x: Math.round(p.x), y: Math.round(p.y) } });
   }
   return drops;
 }
@@ -64,7 +69,9 @@ export function serializeGame(game) {
       dirt: clone(scene.dirt ?? []),
     };
   }
-  const p = game.player;
+  // Сохраняется игрок Host — первая сессия (в одиночной игре она единственная).
+  const host = game.sessionList?.[0] ?? game;
+  const p = host.player;
   return {
     version: SAVE_VERSION,
     objectIdsNext: game.objectIds.next,
@@ -72,7 +79,7 @@ export function serializeGame(game) {
     expansionsBy: { ...game.expansionsBy },
     scenes,
     unpaidGoods: unpaidGoods(game),
-    player: { sceneId: p.sceneId, x: p.x, y: p.y, direction: p.direction, carrying: clone(game.carrying) },
+    player: { sceneId: p.sceneId, x: p.x, y: p.y, direction: p.direction, carrying: clone(host.carrying) },
     ledger: {
       balanceCents: game.ledger.balanceCents,
       grossRevenueCents: game.ledger.grossRevenueCents,

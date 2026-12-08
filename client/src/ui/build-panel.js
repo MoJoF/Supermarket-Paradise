@@ -4,7 +4,7 @@
 
 import { EQUIPMENT_TYPES } from '../game/world/equipment-catalog.js';
 import { BUILD_CATALOG, BUILD_SCENES, BUILD_SCENE_NAMES, EQUIPMENT_NAMES } from '../game/building/build-mode.js';
-import { EXPANSION_COST_CENTS, EXPANSION_ROWS, buyExpansion } from '../game/building/expansion.js';
+import { EXPANSION_COST_CENTS, EXPANSION_ROWS } from '../game/building/expansion.js';
 import { TILE } from '../game/world/tile-map.js';
 import { formatMoney } from '../rendering/hud.js';
 
@@ -20,6 +20,7 @@ function floorSize(map) {
   return { cols: floorIn(map.rows - 2), rows };
 }
 import { escapeHtml as escape, holdRenderWhilePressed } from './html.js';
+import { sendCommand } from '../net/command-bus.js';
 
 export class BuildPanel {
   /** @param {HTMLElement} root  панель вкладки */
@@ -33,21 +34,21 @@ export class BuildPanel {
     root.addEventListener('click', (event) => this.#onClick(event));
   }
 
-  #onClick(event) {
+  async #onClick(event) {
     const button = event.target.closest('button[data-action]');
     const game = this.game;
     if (!button || !game) return;
     const { action, scene, type } = button.dataset;
     if (action === 'scene') this.sceneId = scene;
     if (action === 'expand') {
-      const result = buyExpansion(game, this.sceneId);
+      const result = await sendCommand(game, 'expansion.buy', { sceneId: this.sceneId });
       const size = floorSize(game.scenes.get(this.sceneId).map);
       this.message = result.ok
         ? `${BUILD_SCENE_NAMES[this.sceneId]} расширен: пол ${size.cols}×${size.rows}. Аренда теперь ${formatMoney(game.rentCents)} в день.`
         : result.reason;
     }
     if (action === 'buy' || action === 'edit') {
-      const result = game.enterBuild(this.sceneId, action === 'buy' ? type : null);
+      const result = await sendCommand(game, 'build.enter', { sceneId: this.sceneId, typeId: action === 'buy' ? type : null });
       this.message = result.ok ? '' : result.reason;
     }
     this.renderedKey = '';

@@ -19,6 +19,7 @@ import { DiscountPanel } from './discount-panel.js';
 import { WarehousePanel } from './warehouse-panel.js';
 import { FinancePanel } from './finance-panel.js';
 import { DevelopmentPanel } from './development-panel.js';
+import { sendCommand } from '../net/command-bus.js';
 
 export class ComputerScreen {
   /**
@@ -54,13 +55,21 @@ export class ComputerScreen {
     this.panels = [...root.querySelectorAll('[data-panel]')];
     for (const tab of this.tabs) tab.addEventListener('click', () => this.#showTab(tab.dataset.tab));
 
-    root.querySelector('#computer-close').addEventListener('click', () => this.game?.closeComputer());
-    this.button.addEventListener('click', () => {
+    root.querySelector('#computer-close').addEventListener('click', () => this.#close());
+    this.button.addEventListener('click', async () => {
       const game = this.game;
       if (!game) return;
-      const result = game.day.phase === 'closed' ? game.startWorkDay() : game.endWorkDay();
+      const result = await sendCommand(game, 'day.toggle');
       this.message = result.ok ? '' : result.reason;
     });
+  }
+
+  /** Закрыть компьютер: сразу на экране, в мультиплеере — и на сервере. */
+  #close() {
+    const game = this.game;
+    if (!game) return;
+    game.closeComputer();
+    sendCommand(game, 'computer.close');
   }
 
   /** Соседняя вкладка по кругу (LB / RB, L1 / R1). */
@@ -79,7 +88,7 @@ export class ComputerScreen {
     // Открытый выпадающий список закрывается первым (B — только он, не компьютер).
     if (back && closeMenuPicker()) return;
     if (back) {
-      this.game.closeComputer();
+      this.#close();
       return;
     }
     if (tab !== 0) {

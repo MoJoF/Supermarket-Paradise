@@ -3,13 +3,15 @@
 //   Открытие: Esc, кнопка паузы геймпада (Menu / Options), экранная кнопка «||».
 //   Мир не останавливается; персонаж стоит (game.menuOpen). Нельзя открыть во время уборки (game.menuBlockReason).
 //   Пункты: «Продолжить», «Настройки», «Достижения», «Выйти из супермаркета» (сохранить и в главное меню, этап 13).
-//   «Список игроков» — этап 14. Достижения (docs/12), как и настройки, полностью заменяют меню.
+//   «Мультиплеер» (этап 14а): комната, код, игроки, запросы на вход — заменяет меню, как настройки.
+//   Достижения (docs/12), как и настройки, полностью заменяют меню.
 //   Настройки полностью заменяют меню; Esc / X / «назад» — к паузе (docs/09 §7).
 //   Смена вкладки браузера в одиночной игре (docs/10 §5, S12а-8): при возврате открывается это меню,
 //   и мир стоит (frozen), пока игрок не нажмёт «Продолжить».
 //   Уведомления рисуются поверх меню на отдельном холсте (main.js).
 
 import { closeMenuPicker, ensureFocus, handleMenuInput } from './menu-navigation.js';
+import { isNetworked, sendCommand } from '../net/command-bus.js';
 
 /** Длительность пиксельной анимации открытия и закрытия, мс. ВРЕМЕННО (docs: «короткая»). */
 export const MENU_ANIMATION_MS = 150;
@@ -25,8 +27,9 @@ export class PauseMenu {
    * @param {(text: string) => void} parts.notify  сообщение, почему меню не открылось
    * @param {() => void} [parts.onClose]  меню закрыто
    */
-  constructor({ root, settings, touchEditor, achievements, game, notify, onClose = () => {}, onExit = () => {} }) {
+  constructor({ root, settings, touchEditor, achievements, room = null, game, notify, onClose = () => {}, onExit = () => {} }) {
     this.onExit = onExit;
+    this.room = room;
     this.achievements = achievements;
     this.onClose = onClose;
     this.root = root;
@@ -35,7 +38,7 @@ export class PauseMenu {
     this.touchEditor = touchEditor;
     this.game = game;
     this.notify = notify;
-    /** 'closed' | 'pause' | 'settings' | 'touch' | 'achievements' */
+    /** 'closed' | 'pause' | 'settings' | 'touch' | 'achievements' | 'room' */
     this.state = 'closed';
     /** Мир стоит (возврат на вкладку), пока не нажали «Продолжить». */
     this.frozen = false;
@@ -46,9 +49,11 @@ export class PauseMenu {
       if (action === 'continue') this.close();
       if (action === 'settings') this.showSettings();
       if (action === 'achievements') this.showAchievements();
+      if (action === 'room') this.showRoom();
       if (action === 'exit') this.onExit();
     });
     achievements.onBack = () => this.showPause();
+    if (room) room.onBack = () => this.showPause();
     settings.onBack = () => this.showPause();
     settings.onEditTouch = () => this.#showTouchEditor();
     touchEditor.onDone = () => this.showSettings();
@@ -68,6 +73,8 @@ export class PauseMenu {
       return false;
     }
     this.frozen = this.frozen || frozen;
+    // Мультиплеер: персонаж стоит и на сервере (docs/09 §7).
+    if (isNetworked()) sendCommand(this.game, 'menu.open');
     if (this.state === 'closed') this.showPause({ animate: true });
     return true;
   }
@@ -78,9 +85,11 @@ export class PauseMenu {
     this.touchEditor.stop();
     this.settings.hide();
     this.achievements.hide();
+    this.room?.hide();
     this.state = 'closed';
     this.frozen = false;
     this.game.closeMenu();
+    if (isNetworked()) sendCommand(this.game, 'menu.close');
     this.onClose();
     // Короткая анимация закрытия; управление возвращается сразу (docs/09 §7).
     this.panel.classList.remove('menu-opening');
@@ -103,6 +112,7 @@ export class PauseMenu {
     this.touchEditor.stop();
     this.settings.hide();
     this.achievements.hide();
+    this.room?.hide();
     this.state = 'pause';
     this.root.hidden = false;
     this.panel.classList.remove('menu-closing');
@@ -128,6 +138,12 @@ export class PauseMenu {
     this.achievements.show();
   }
 
+  showRoom() {
+    this.state = 'room';
+    this.root.hidden = true;
+    this.room.show();
+  }
+
   #showTouchEditor() {
     this.state = 'touch';
     this.settings.hide();
@@ -139,6 +155,7 @@ export class PauseMenu {
     if (this.state === 'touch') this.showSettings();
     else if (this.state === 'settings') this.settings.back();
     else if (this.state === 'achievements') this.achievements.back();
+    else if (this.state === 'room') this.room.back();
     else if (this.state === 'pause') this.close();
   }
 
@@ -172,7 +189,7 @@ export class PauseMenu {
       this.achievements.switchTab(tab);
       return;
     }
-    const root = { settings: this.settings.root, achievements: this.achievements.root }[this.state] ?? this.root;
+    const root = { settings: this.settings.root, achievements: this.achievements.root, room: this.room?.root }[this.state] ?? this.root;
     handleMenuInput(root, { nav, select });
   }
 
@@ -181,6 +198,7 @@ export class PauseMenu {
     const fontSize = `${Math.max(6, (canvasRect.height / 360) * 8)}px`;
     // Раздел «Достижения» обновляется, пока открыт: новые карточки и прогресс видны сразу.
     this.achievements.update();
+    this.room?.layout(canvasRect);
     for (const el of [this.root, this.settings.root, this.achievements.root]) {
       Object.assign(el.style, {
         left: `${canvasRect.left}px`,

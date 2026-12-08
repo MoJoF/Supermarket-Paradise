@@ -32,7 +32,7 @@ export function stockSummary(game) {
     }
     for (const item of scene.items ?? []) addBox(item, inWarehouse ? 'warehouse' : 'elsewhere');
   }
-  addBox(game.carrying, 'elsewhere');
+  for (const holder of game.sessionList ?? [game]) addBox(holder.carrying, 'elsewhere');
   for (const member of game.staff?.members ?? []) addBox(member.carrying, 'elsewhere');
   return result;
 }
@@ -80,7 +80,7 @@ export function warehouseSummary(game) {
     }
     for (const item of scene.items ?? []) (here ? inWarehouse : outside)(item);
   }
-  outside(game.carrying);
+  for (const holder of game.sessionList ?? [game]) outside(holder.carrying);
   for (const member of game.staff?.members ?? []) outside(member.carrying);
   return { products, cells, freeCells, emptyBoxes, outsideBoxes, outsideUnits };
 }

@@ -384,8 +384,11 @@ export class CustomerSystem {
       }
       case 'stealing': {
         // Игрок подошёл во время кражи — бросает кражу и убегает (docs/05 §9).
-        const player = game.player;
-        if (player.sceneId === hall.id && Math.hypot(player.x - c.x, player.y - c.y) <= SPOT_RADIUS) {
+        // Любой игрок (этап 14а).
+        const near = (game.sessionList?.map((s) => s.player) ?? [game.player]).some(
+          (player) => player.sceneId === hall.id && Math.hypot(player.x - c.x, player.y - c.y) <= SPOT_RADIUS,
+        );
+        if (near) {
           this.#setState(c, c.stolen.length > 0 ? 'fleeing' : 'leaving');
           break;
         }

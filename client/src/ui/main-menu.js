@@ -3,10 +3,16 @@
 //   «Продолжить» — загрузить сохранённый магазин (есть сохранение);
 //   «Новый магазин» — начать заново; если магазин есть — с подтверждением, старый удаляется;
 //   «Удалить магазин» — с подтверждением (вместе с достижениями и статистикой, docs/12 §8).
+//   «Присоединиться» (этап 14а) — никнейм и код комнаты; ждать, пока Host подтвердит вход.
 // Управление как в меню паузы: стрелки / крестовина — пункт, E / A — нажать, Esc / B — «Нет» в подтверждении.
 
 import { formatMoney } from '../rendering/hud.js';
 import { ensureFocus, handleMenuInput } from './menu-navigation.js';
+
+/** Длина никнейма (server/protocol.mjs). ВРЕМЕННО. */
+export const MAX_NICKNAME = 16;
+
+const escape = (text) => String(text).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 
 export class MainMenu {
   /**
@@ -14,8 +20,13 @@ export class MainMenu {
    * @param {{ summary: () => ({ day: number|null, balanceCents: number|null, defeat: boolean } | null),
    *   onContinue: () => { ok: boolean, reason?: string }, onNew: () => void, onDelete: () => void }} actions
    */
-  constructor(root, { summary, onContinue, onNew, onDelete }) {
+  constructor(root, { summary, onContinue, onNew, onDelete, onJoin = null, onCancelJoin = () => {}, nickname = () => '' }) {
     this.root = root;
+    this.onJoin = onJoin;
+    this.onCancelJoin = onCancelJoin;
+    this.nickname = nickname;
+    /** 'menu' | 'join' (ввод никнейма и кода) | 'waiting' (ждём решения Host). */
+    this.mode = 'menu';
     this.summary = summary;
     this.onContinue = onContinue;
     this.onNew = onNew;
@@ -32,6 +43,7 @@ export class MainMenu {
 
   show(message = '') {
     this.confirm = null;
+    this.mode = 'menu';
     this.message = message;
     this.root.hidden = false;
     this.render();
@@ -42,9 +54,45 @@ export class MainMenu {
     document.activeElement?.blur?.();
   }
 
+  async #join() {
+    const nickname = this.root.querySelector('[data-field="nickname"]')?.value.trim() ?? '';
+    const code = this.root.querySelector('[data-field="code"]')?.value.trim() ?? '';
+    if (!nickname || !code) {
+      this.message = 'Введите никнейм и код комнаты';
+      this.render();
+      return;
+    }
+    this.mode = 'waiting';
+    this.message = '';
+    this.render('cancel-join');
+    const result = await this.onJoin(nickname, code);
+    if (this.mode !== 'waiting') return; // игрок отменил ожидание
+    if (result.ok) this.hide();
+    else {
+      this.mode = 'join';
+      this.message = result.reason;
+      this.render();
+    }
+  }
+
   #onClick(action) {
     if (!action) return;
-    if (action === 'continue') {
+    if (action === 'join') {
+      this.mode = 'join';
+      this.message = '';
+      this.render();
+    } else if (action === 'join-go') {
+      this.#join();
+    } else if (action === 'join-back') {
+      this.mode = 'menu';
+      this.message = '';
+      this.render('join');
+    } else if (action === 'cancel-join') {
+      this.mode = 'join';
+      this.onCancelJoin();
+      this.message = 'Ожидание отменено';
+      this.render();
+    } else if (action === 'continue') {
       const result = this.onContinue();
       if (result.ok) this.hide();
       else {
@@ -86,6 +134,10 @@ export class MainMenu {
       this.#onClick('no');
       return;
     }
+    if (back && this.mode !== 'menu') {
+      this.#onClick(this.mode === 'waiting' ? 'cancel-join' : 'join-back');
+      return;
+    }
     handleMenuInput(this.root, { nav, select });
   }
 
@@ -95,7 +147,20 @@ export class MainMenu {
       ? `<p class="menu-note">Магазин: день ${save.day ?? '?'}, ${save.balanceCents === null ? '?' : formatMoney(save.balanceCents)}${save.defeat ? ' — поражение' : ''}</p>`
       : '<p class="menu-note">Сохранённого магазина нет</p>';
     let buttons;
-    if (this.confirm) {
+    if (this.mode === 'join') {
+      buttons = `
+        <label class="room-field">Никнейм
+          <input type="text" data-field="nickname" maxlength="${MAX_NICKNAME}" value="${escape(this.nickname())}" autocomplete="off">
+        </label>
+        <label class="room-field">Код комнаты
+          <input type="text" data-field="code" maxlength="6" autocomplete="off" autocapitalize="characters">
+        </label>
+        <button type="button" data-main="join-go">Войти</button>
+        <button type="button" data-main="join-back">Назад</button>`;
+    } else if (this.mode === 'waiting') {
+      buttons = `<p class="main-menu-question">Ждём, пока Host подтвердит вход…</p>
+        <button type="button" data-main="cancel-join">Отмена</button>`;
+    } else if (this.confirm) {
       const question = this.confirm === 'new'
         ? 'Начать новый магазин? Текущий будет удалён безвозвратно — вместе с достижениями и статистикой.'
         : 'Удалить магазин? Это нельзя отменить — достижения и статистика тоже удалятся.';
@@ -106,14 +171,15 @@ export class MainMenu {
       buttons = `
         ${save ? '<button type="button" data-main="continue">Продолжить</button>' : ''}
         <button type="button" data-main="new">Новый магазин</button>
-        ${save ? '<button type="button" data-main="delete">Удалить магазин</button>' : ''}`;
+        ${save ? '<button type="button" data-main="delete">Удалить магазин</button>' : ''}
+        ${this.onJoin ? '<button type="button" data-main="join">Присоединиться</button>' : ''}`;
     }
     this.root.innerHTML = `
       <div class="menu-panel pause-panel main-menu-panel">
         <p class="menu-title">Supermarket Paradise</p>
         ${about}
         ${buttons}
-        ${this.message ? `<p class="menu-note main-menu-message" role="status">${this.message}</p>` : ''}
+        ${this.message ? `<p class="menu-note main-menu-message" role="status">${escape(this.message)}</p>` : ''}
       </div>`;
     const target = focusAction && this.root.querySelector(`[data-main="${focusAction}"]`);
     if (target) target.focus({ preventScroll: true });

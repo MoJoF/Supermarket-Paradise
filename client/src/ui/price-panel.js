@@ -7,6 +7,7 @@ import { PRODUCTS } from '../game/data/products.js';
 import { MAX_RETAIL_PERCENT, markupPercent, parseDollars, parsePercent } from '../game/economy/pricing.js';
 import { formatMoney } from '../rendering/hud.js';
 import { escapeHtml, holdRenderWhilePressed, isEditing } from './html.js';
+import { sendCommand } from '../net/command-bus.js';
 
 /** Процент массовой установки, который предлагается по умолчанию (пример из docs/04 §4). */
 const DEFAULT_BULK_PERCENT = 195;
@@ -38,8 +39,11 @@ export class PricePanel {
       if (percent === null) this.message = 'Неверный процент';
       else if (this.selected.size === 0) this.message = 'Отметьте товары';
       else {
-        game.market.setRetailPercent([...this.selected], percent);
-        this.message = `Цена ${percent}% от закупочной: ${this.selected.size} тов.`;
+        const count = this.selected.size;
+        sendCommand(game, 'price.percent', { productIds: [...this.selected], percent }).then((result) => {
+          this.message = result.ok ? `Цена ${percent}% от закупочной: ${count} тов.` : result.reason;
+          this.renderedKey = '';
+        });
       }
     } else {
       this.message = '';
@@ -67,7 +71,10 @@ export class PricePanel {
       this.message = 'Неверная цена: например, 1.50';
       target.value = (game.market.retailPrice(id) / 100).toFixed(2);
     } else {
-      game.market.setRetailPrice(id, cents);
+      sendCommand(game, 'price.set', { productId: id, cents }).then((result) => {
+        if (!result.ok) this.message = result.reason;
+        this.renderedKey = '';
+      });
       this.message = '';
       target.value = (cents / 100).toFixed(2);
     }

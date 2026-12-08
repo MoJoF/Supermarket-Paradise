@@ -87,8 +87,13 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
         : { sortY: py, draw: () => drawPlayer(ctx, assets, player, px, py, cam) },
     );
   }
+  // Другие игроки мультиплеера (этап 14а) — как сотрудники: фигурка, предмет в руках, за кассой — на стуле.
+  const others = otherPlayers(game, scene, ts);
+  for (const other of others) drawables.push(staffDrawable(other.figure, other.seat, alpha, width));
   drawables.sort((a, b) => a.sortY - b.sortY);
   for (const item of drawables) item.draw(ctx, assets, cam);
+  // Никнеймы над другими игроками; свой не показывается (docs/09).
+  for (const other of others) drawPlayerName(ctx, assets, other, alpha, cam, width);
   // Над головой сотрудника — имя от игрока или должность (пользователь 2026-12-07); поверх всего в сцене.
   for (const member of game.staff.members) {
     if (member.sceneId === scene.id) drawStaffLabel(ctx, assets, member, scene, alpha, cam, ts, width);
@@ -766,6 +771,37 @@ function drawStaffLabel(ctx, assets, member, scene, alpha, cam, ts, width) {
   const lift = member.carrying ? STAFF_CARRY_LIFT : 0;
   drawUiLabel(ctx, assets.atlas, staffLabel(member), Math.round(x) - cam.x, Math.round(y) - cam.y - HEAD_OFFSET - lift, width, STAFF_LABEL_COLOR);
 }
+
+/**
+ * Другие игроки в этой сцене (этап 14а): фигурка в виде сотрудника (те же поля) и стул кассы, если он за ней.
+ * @returns {{ figure: object, seat: object | null, nickname: string }[]}
+ */
+function otherPlayers(game, scene, ts) {
+  const own = game.focusSession;
+  const result = [];
+  for (const session of game.sessionList ?? []) {
+    const p = session.player;
+    if (session === own || p.sceneId !== scene.id) continue;
+    const seatObject = session.cashier && scene.objects.find((o) => o.id === session.cashier.checkoutId);
+    const figure = {
+      x: p.x, y: p.y, prevX: p.prevX, prevY: p.prevY, skin: p.skin, direction: p.direction,
+      walkDistance: p.walkDistance, isMoving: p.isMoving, carrying: session.carrying,
+    };
+    result.push({ figure, seat: seatObject ? cashierSeat(seatObject, ts) : null, nickname: session.nickname });
+  }
+  return result;
+}
+
+/** Никнейм над другим игроком; у несущего предмет — над иконкой. Цвет ВРЕМЕННО. */
+function drawPlayerName(ctx, assets, { figure, seat, nickname }, alpha, cam, width) {
+  if (!nickname) return;
+  const x = seat ? seat.x : figure.prevX + (figure.x - figure.prevX) * alpha;
+  const y = seat ? seat.footY : figure.prevY + (figure.y - figure.prevY) * alpha;
+  const lift = figure.carrying && !seat ? STAFF_CARRY_LIFT : 0;
+  drawUiLabel(ctx, assets.atlas, nickname, Math.round(x) - cam.x, Math.round(y) - cam.y - HEAD_OFFSET - lift, width, PLAYER_NAME_COLOR);
+}
+
+const PLAYER_NAME_COLOR = '#2f855a';
 
 /** Цвет подписи сотрудника и подъём над иконкой коробки. ВРЕМЕННО. */
 const STAFF_LABEL_COLOR = '#2b6cb0';

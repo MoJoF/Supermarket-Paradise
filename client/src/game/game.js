@@ -1,10 +1,9 @@
 // Корневой объект игрового состояния. Не знает про DOM и Canvas.
 
-import { GAME_CONFIG, PLAYER_CONFIG } from '../core/config.js';
+import { GAME_CONFIG } from '../core/config.js';
 import { createScenes, SCENE_ID } from './world/scenes.js';
 import { ObjectIdGenerator } from './world/world-objects.js';
-import { Player } from './player/player.js';
-import { InteractionController } from './interaction/interaction-controller.js';
+import { PlayerSession } from './player/player-session.js';
 import {
   EMPTY_BOX_REWARD_CENTS,
   STARTING_BALANCE_CENTS,
@@ -84,6 +83,12 @@ export const DAY_START_POINT = Object.freeze({ sceneId: SCENE_ID.HALL, col: 1, r
 /** Как часто проверять условия достижений, с. */
 const ACHIEVEMENT_CHECK_SECONDS = 0.5;
 
+/** ID сессии игрока одиночной игры (и Host до открытия комнаты). */
+export const LOCAL_SESSION_ID = 'local';
+
+/** Стоящий на месте игрок без нажатий: так шагают игроки, от которых на этом шаге нет намерения. */
+const IDLE_INTENT = Object.freeze(moveIntent({ x: 0, y: 0 }));
+
 /** Стеллажи, с которыми игрок перекладывает товар. */
 const SHELF_TYPES = new Set(['shelf-small', 'wall-shelf']);
 
@@ -99,16 +104,19 @@ export class Game {
     this.scenes = createScenes(this.objectIds);
     // Одна швабра лежит в кабинете (пользователь 2026-12-07).
     placeMop(this.scenes, this.objectIds, GAME_CONFIG.tileSize);
-    this.player = new Player({
-      sceneId: SCENE_ID.OFFICE,
-      x: 0,
-      y: 0,
-      config: PLAYER_CONFIG,
-      tileSize: GAME_CONFIG.tileSize,
-    });
+    /**
+     * Игроки (этап 14а): ключ — ID сессии, порядок вставки — порядок входа. Первая сессия — Host
+     * (в одиночной игре — единственный игрок). Поля game.player, game.carrying и т. п. относятся
+     * к текущей сессии (#active): во время шага игрока — к нему, в остальное время — к focusId.
+     * @type {Map<string, PlayerSession>}
+     */
+    this.sessions = new Map();
+    /** Чья сессия «своя» для чтения game.player и т. п. (клиент — свой игрок, сервер — Host). */
+    this.focusId = LOCAL_SESSION_ID;
+    const first = new PlayerSession({ id: LOCAL_SESSION_ID });
+    this.sessions.set(first.id, first);
     // Новая игра начинается в кабинете (docs/04 §1: «Игрок находится в кабинете»).
-    this.player.placeAtTile(SCENE_ID.OFFICE, 4, 6);
-    this.interaction = new InteractionController();
+    first.player.placeAtTile(SCENE_ID.OFFICE, 4, 6);
     /** Дополнительные цели (демо `?debug=targets`). Остальные цели строятся каждый шаг. */
     this.targets = [];
     /** Деньги магазина: баланс, статьи за день, валовая выручка (docs/04: стартовый $1,500). */
@@ -133,15 +141,8 @@ export class Game {
     this.staff = new StaffSystem({ rng });
     /** Результаты выполненных команд по commandId: повтор не выполняется второй раз (docs/03). */
     this.processedCommands = new Map();
-    /** Компьютер в кабинете открыт (полноэкранный интерфейс, docs/09 §8). */
-    this.computerOpen = false;
-    /**
-     * Меню паузы открыто (docs/09 §7, этап 12а): мир идёт, персонаж стоит, действия не принимаются.
-     * Остановка мира при смене вкладки — забота клиента (main.js), не симуляции.
-     */
-    this.menuOpen = false;
-    /** Режим строительства (этап 11а): вход и выход — через компьютер. @type {BuildMode | null} */
-    this.build = null;
+    /** Результаты команд игроков (commands.js) по «игрок + commandId» — для повторов (docs/03 §10). */
+    this.commandResults = new Map();
     /** Итоги закончившегося дня, пока они на экране. @type {{ day: number, stats: object, remaining: number } | null} */
     this.daySummary = null;
     /** Поражение: денег не хватило на аренду (docs/04 §2). @type {{ day: number, reason: string, stats: object } | null} */
@@ -152,24 +153,162 @@ export class Game {
     this.alarmSeconds = 0;
     /** Уведомления справа снизу (docs/09 §10). */
     this.notifications = new Notifications();
-    /**
-     * Игрок стоит за кассой (пользователь 2026-12-07): E — сканировать товар, Q — выйти из-за кассы.
-     * @type {{ checkoutId: string } | null}
-     */
-    this.cashier = null;
-    /** Предмет в руках игрока (docs/08: только один). */
-    this.carrying = null;
-    /**
-     * Сбор товара из выбранного слота в коробку, пока зажата кнопка «забрать» (R / X / □).
-     * @type {{ shelfId: string, slot: number, timer: TransferTimer } | null}
-     */
-    this.transfer = null;
     /** Изменения баланса для всплывающего текста у баланса («+$8»). Только отображение. */
     this.balanceChanges = [];
     /** Всплывающие надписи над слотами («+16», «−1»). Только отображение. */
     this.popups = [];
-    /** Последнее событие взаимодействия (для отладки). */
-    this.lastInteractionEvent = null;
+  }
+
+  // ---------- Игроки (этап 14а) ----------
+
+  /** Сессия, к которой сейчас относятся game.player, game.carrying и т. п. */
+  get #active() {
+    return this.#stepping ?? this.sessions.get(this.focusId) ?? this.sessions.values().next().value;
+  }
+
+  /** Сессия, чей шаг сейчас выполняется (update); null — вне шага игрока. */
+  #stepping = null;
+
+  /** Сессия «своего» игрока: клиент — тот, кто играет на этом устройстве; сервер — Host. */
+  get focusSession() {
+    return this.#active;
+  }
+
+  get sessionList() {
+    return [...this.sessions.values()];
+  }
+
+  /**
+   * Новый игрок комнаты появляется в торговом зале у двери в кабинет — точке начала дня (пользователь 2026-12-08).
+   * @returns {PlayerSession}
+   */
+  addSession({ id, nickname = '', order = this.sessions.size }) {
+    if (this.sessions.has(id)) return this.sessions.get(id);
+    const session = new PlayerSession({ id, nickname, order });
+    session.player.placeAtTile(DAY_START_POINT.sceneId, DAY_START_POINT.col, DAY_START_POINT.row);
+    this.sessions.set(id, session);
+    return session;
+  }
+
+  /**
+   * Игрок ушёл (docs/03 §13): швабра сразу возвращается в кабинет, коробка остаётся на полу под ним.
+   * Host (первую сессию) удалить нельзя.
+   */
+  removeSession(id) {
+    const session = this.sessions.get(id);
+    if (!session || session === this.sessionList[0]) return false;
+    const item = session.carrying;
+    session.carrying = null;
+    if (item?.kind === 'mop') {
+      this.#withSession(session, () => {
+        this.carrying = item;
+        returnMop(this, GAME_CONFIG.tileSize);
+      });
+    } else if (item) dropItem(this.scenes.get(session.player.sceneId), item, session.player.x, session.player.y);
+    this.sessions.delete(id);
+    return true;
+  }
+
+  /** Выполнить fn так, будто game.player и т. п. — поля этой сессии. */
+  #withSession(session, fn) {
+    const previous = this.#stepping;
+    this.#stepping = session;
+    try {
+      return fn();
+    } finally {
+      this.#stepping = previous;
+    }
+  }
+
+  /** Выполнить действие от имени игрока (команды сервера, этап 14а). */
+  asSession(sessionId, fn) {
+    const session = this.sessions.get(sessionId);
+    if (!session) return { ok: false, code: 'NO_PLAYER', reason: 'Игрок не в комнате' };
+    return this.#withSession(session, fn);
+  }
+
+  /** За этой кассой стоит игрок (любой). */
+  playerAtCheckout(checkoutId) {
+    return this.sessionList.some((s) => s.cashier?.checkoutId === checkoutId);
+  }
+
+  /** Компьютером пользуется другой игрок (компьютер — один пользователь, docs/09 §8). */
+  computerTakenByOther() {
+    const me = this.#active;
+    return this.sessionList.some((s) => s !== me && (s.computerOpen || s.build));
+  }
+
+  // Поля текущего игрока (#active): персонаж, взаимодействие, руки, касса, компьютер, строительство, меню.
+  get player() {
+    return this.#active.player;
+  }
+
+  set player(value) {
+    this.#active.player = value;
+  }
+
+  get interaction() {
+    return this.#active.interaction;
+  }
+
+  set interaction(value) {
+    this.#active.interaction = value;
+  }
+
+  get carrying() {
+    return this.#active.carrying;
+  }
+
+  set carrying(value) {
+    this.#active.carrying = value;
+  }
+
+  get transfer() {
+    return this.#active.transfer;
+  }
+
+  set transfer(value) {
+    this.#active.transfer = value;
+  }
+
+  get cashier() {
+    return this.#active.cashier;
+  }
+
+  set cashier(value) {
+    this.#active.cashier = value;
+  }
+
+  get computerOpen() {
+    return this.#active.computerOpen;
+  }
+
+  set computerOpen(value) {
+    this.#active.computerOpen = value;
+  }
+
+  get build() {
+    return this.#active.build;
+  }
+
+  set build(value) {
+    this.#active.build = value;
+  }
+
+  get menuOpen() {
+    return this.#active.menuOpen;
+  }
+
+  set menuOpen(value) {
+    this.#active.menuOpen = value;
+  }
+
+  get lastInteractionEvent() {
+    return this.#active.lastInteractionEvent;
+  }
+
+  set lastInteractionEvent(value) {
+    this.#active.lastInteractionEvent = value;
   }
 
   /** Баланс в центах. Меняется только через applyMoney (журнал); запись — для отладки и тестов. */
@@ -216,9 +355,15 @@ export class Game {
 
   // ---------- Рабочий день (компьютер, вкладка «Рабочий день»; пользователь 2026-12-07) ----------
 
+  /** Компьютер — один пользователь (docs/09 §8): занятый другим игроком не открывается. */
   openComputer() {
+    if (this.computerTakenByOther()) {
+      this.interaction.showMessage('Компьютер занят');
+      return { ok: false, code: 'BUSY', reason: 'Компьютер занят' };
+    }
     this.computerOpen = true;
     this.transfer = null;
+    return { ok: true };
   }
 
   /**
@@ -315,7 +460,7 @@ export class Game {
     const rent = this.rentCents;
     if (!this.ledger.canAfford(rent)) {
       this.day.phase = 'defeat';
-      this.computerOpen = false;
+      this.#closeAllComputers();
       this.defeat = { day: this.day.day, reason: 'Не хватило денег на аренду', stats: this.ledger.dayStats() };
       return { ok: true, defeat: true };
     }
@@ -327,7 +472,7 @@ export class Game {
     // Без штрафов за день — восстановление репутации (пользователь 2026-12-07).
     this.rep.endDay();
     this.day.phase = 'summary';
-    this.computerOpen = false;
+    this.#closeAllComputers();
     this.stats.closeDay({ day: this.day.day, stats: this.ledger.dayStats(), reputation: this.reputation });
     this.#checkAchievements(0, true);
     this.daySummary = {
@@ -337,6 +482,14 @@ export class Game {
       remaining: DAY_SUMMARY_SECONDS,
     };
     return { ok: true, defeat: false };
+  }
+
+  /** Итоги дня и поражение закрывают компьютер и строительство у всех игроков. */
+  #closeAllComputers() {
+    for (const s of this.sessions.values()) {
+      s.computerOpen = false;
+      s.build = null;
+    }
   }
 
   /**
@@ -356,9 +509,11 @@ export class Game {
       const deficit = Math.ceil(pay.deficitCents / 100);
       this.notifications.push('Не хватило $' + deficit + ' на зарплаты. Уволено: ' + pay.fired, 'error');
     }
-    this.transfer = null;
-    this.cashier = null;
-    this.player.placeAtTile(DAY_START_POINT.sceneId, DAY_START_POINT.col, DAY_START_POINT.row);
+    for (const s of this.sessions.values()) {
+      s.transfer = null;
+      s.cashier = null;
+      s.player.placeAtTile(DAY_START_POINT.sceneId, DAY_START_POINT.col, DAY_START_POINT.row);
+    }
   }
 
   get currentScene() {
@@ -389,14 +544,29 @@ export class Game {
   }
 
   /**
+   * Шаг симуляции: общий мир один раз, затем каждый игрок по порядку входа — так при споре за один
+   * предмет, компьютер или кассу побеждает первый зарегистрированный запрос (docs/03 §8).
    * @param {number} dt секунды
-   * @param {{ move: {x:number,y:number}, interactPressed: boolean, interactHeld: boolean,
-   *           switchDir: number, dropPressed: boolean, dropHeld: boolean }} intent
-   * @returns {object[]} события взаимодействия
+   * @param {object | Map<string, object>} intent  намерение своего игрока (focusId) или намерения по ID сессий;
+   *   игрок без намерения на этом шаге стоит
+   * @returns {object[]} события взаимодействия своего игрока (при Map — всех игроков, с полем sessionId)
    */
   update(dt, intent) {
+    const intents = intent instanceof Map ? intent : new Map([[this.focusSession.id, intent]]);
+    if (!this.#updateWorld(dt)) return [];
+    const all = [];
+    for (const session of this.sessionList) {
+      const events = this.#withSession(session, () => this.#updateSession(dt, intents.get(session.id) ?? IDLE_INTENT));
+      if (intent instanceof Map) for (const e of events) all.push({ ...e, sessionId: session.id });
+      else if (session === this.focusSession) all.push(...events);
+    }
+    return all;
+  }
+
+  /** Общий мир за шаг. @returns {boolean} false — игра стоит (поражение) */
+  #updateWorld(dt) {
     // Поражение: игра стоит до новой игры. Итоги дня — 5 секунд, затем следующий день.
-    if (this.defeat) return [];
+    if (this.defeat) return false;
     if (this.daySummary) {
       this.daySummary.remaining -= dt;
       if (this.daySummary.remaining <= 0) this.#beginNextDay();
@@ -413,6 +583,11 @@ export class Game {
     this.customers.update(dt, this, this.hall);
     this.staff.update(dt, this);
     this.notifications.update(dt, this.computerOpen);
+    return true;
+  }
+
+  /** Шаг одного игрока: game.player и т. п. здесь — его поля. */
+  #updateSession(dt, intent) {
     if (this.computerOpen || this.menuOpen) {
       // Персонаж неподвижно стоит перед компьютером (docs/09 §8) или пока открыто меню паузы (docs/09 §7);
       // мир продолжает симуляцию.
@@ -560,13 +735,17 @@ export class Game {
       }
       if (object.type === 'computer-desk') {
         // Компьютер: управление рабочим днём (пользователь 2026-12-07).
-        targets.push({ ...base, id: object.id, rect, available: true, unavailableReason: '', computer: true });
+        const taken = this.computerTakenByOther();
+        targets.push({ ...base, id: object.id, rect, available: !taken, unavailableReason: taken ? 'Компьютер занят' : '', computer: true });
         continue;
       }
       if (object.type === 'checkout') {
         // Касса: встать за неё и обслуживать покупателей. Занятая кассиром-NPC — выше.
-        const free = !this.carrying;
-        targets.push({ ...base, id: object.id, rect, available: free, unavailableReason: free ? '' : 'Руки заняты', checkout: true });
+        // За кассой стоит другой игрок — занята (docs/03 §8).
+        const other = !this.cashier && this.playerAtCheckout(object.id);
+        const free = !this.carrying && !other;
+        const reason = other ? 'Касса занята' : 'Руки заняты';
+        targets.push({ ...base, id: object.id, rect, available: free, unavailableReason: free ? '' : reason, checkout: true });
         continue;
       }
       if (!box) continue;
@@ -720,7 +899,7 @@ export class Game {
       return;
     }
     if (object.type === 'checkout') {
-      if (!this.carrying && !this.staff.checkoutTaken(object.id)) this.#enterCheckout(scene, object, event);
+      if (!this.carrying && !this.staff.checkoutTaken(object.id) && !this.playerAtCheckout(object.id)) this.#enterCheckout(scene, object, event);
       return;
     }
     if (!this.carrying) return;

@@ -1,6 +1,6 @@
 # Передача контекста в новую сессию
 
-**Дата:** 2026-12-07, после этапа 11б (коммит `5668bb5`). Читать вместе с `00_STATUS.md` (что работает), `04_WORK_LOG.md` (хронология), `02_BLOCKERS_AND_QUESTIONS.md` (вопросы и ответы), `docs/CHANGELOG.md` (решения пользователя).
+**Дата:** 2026-12-08, после этапа 14а (до этого — 2026-12-07, после 11б). Читать вместе с `00_STATUS.md` (что работает), `04_WORK_LOG.md` (хронология), `02_BLOCKERS_AND_QUESTIONS.md` (вопросы и ответы), `docs/CHANGELOG.md` (решения пользователя).
 
 ## 1. Как работать с пользователем
 
@@ -30,7 +30,15 @@
 
 **Сделаны 12а (пауза и настройки) и 12б (скидки во вкладке компьютера; планшеты отменены). 12в (обзорная карта) отменён пользователем 2026-12-07. После 12б — правки пользователя (S12-доп в `02`): свой выпадающий список для геймпада, должности без слота, «Есть» в заказе, пауза не поверх меню, отступы таблиц, список товара над стеллажом. 12г (вкладки «Склад», «Финансы и статистика», «Развитие») сделан. Достижения (12д) сделаны — список утверждён (docs/12 §11а). Этап 12 закрыт. Этап 13 (сохранения, docs/11 §16а) сделан. Следующий шаг — этап 14 «Мультиплеер» (сначала стек сервера ADR-006 и вопросы).** Исходное описание этапа 12 — (`docs/DEVELOPMENT_PLAN.md` §14: HUD, обзорная карта, пауза, компьютер, планшеты, меню развития, персонал, уведомления, чат, достижения, настройки). Пункты большие — сначала спросить у пользователя объём, порядок и деление на части (как 11а/11б). Часть уже есть: HUD, уведомления, компьютер с вкладками «Рабочий день», «Персонал», «Заказ», «Цены», «Строительство». Отложенное «до этапа 12»: переназначение кнопок геймпада и экран настроек, вкладка «Склад» со списком коробок, иконки кнопок вместо текста.
 
+## 2а. Этап 14 (2026-12-08)
+
+Стек — Node.js + ws (ADR-006), хранение — JSON-файлы, игрок — никнейм + токен (S14 в `02`). Части: 14а готов → 14б (ping, reconnect, 30 с, повтор команд, дельты) → 14в (чат, поиск, пароль, исключение) → 14г (серверные снимки, восстановление, перезапуск). Перед каждой частью — вопросы.
+
 ## 3. Карта кода
+
+- **Мультиплеер (14а).** `game/player/player-session.js` — состояние игрока. В `Game` поля игрока (`player`, `carrying`, `cashier`, `computerOpen`, `build`, `menuOpen`, `transfer`, `interaction`) — геттеры **текущей сессии** (`#active`: во время шага игрока — он, иначе `focusId`). Код, которому нужен другой игрок, — через `game.asSession(id, fn)` или `game.sessionList`. Первая сессия — Host (её сохраняет `serializeGame`).
+- `game/commands.js` — все действия интерфейса (`executeCommand(game, sessionId, { commandId, action, payload })`); UI вызывает `sendCommand` из `net/command-bus.js`, а не методы `game`. Новое действие интерфейса — сюда.
+- `game/save/net-state.js` — состояние для сети. `net/net-client.js` — клиент (предсказание, интерполяция, уведомления). `ui/room-screen.js` — «Мультиплеер» в паузе. Сервер: `server/index.mjs` (соединения, комнаты по коду, шаг 20 Гц), `server/room.mjs`, `server/protocol.mjs`.
 
 - `client/src/game/game.js` — `Game`: `update(dt, intent)`; intent из `moveIntent()` (`interactPressed/Held`, `takePressed/Held`, `dropPressed/Held`, `switchDir`, `nav`, `pointId`, `pointClick`, `undoPressed`, `redoPressed`, `buildTile`). Деньги меняются только `applyMoney(category, cents)` (статьи — `economy/ledger.js`). Поля: `ledger`, `market`, `discounts`, `progression`, `day`, `rep` (+ геттер `reputation`), `staff`, `customers`, `notifications`, `build`, `expansions`, `expansionsBy`, `computerOpen`, `cashier`, `carrying`.
 - `game/world/` — `scenes.js` (ASCII-карты, `INITIAL_OBJECTS`, `KEEP_CLEAR`, `CUSTOMER_ROUTES`, `EXPANSION_TEMPLATES`), `tile-map.js`, `world-objects.js` (`canPlace`, `placeObject`, `moveObject`, `removeObject`, `restoreObject`), `equipment-catalog.js`.
@@ -45,7 +53,7 @@
 - `client/src/game/save/` — `save-format.js` (снимок, проверка, восстановление), `save-store.js` (localStorage, копии). `ui/main-menu.js` — главное меню.
 - `client/src/audio/lofi-music.js` — фоновая музыка lofi (Web Audio, без файлов); громкость из настроек «Музыка».
 - `client/src/settings/` — `settings-store.js` (настройки устройства, localStorage), `fps-monitor.js`. `ui/pause-menu.js`, `ui/settings-screen.js`, `ui/touch-layout-editor.js`, `ui/menu-navigation.js` — меню паузы (этап 12а). Уведомления и FPS рисуются в `main.js` на `#overlay-canvas`, не в `renderScene`.
-- `service-worker.js` — кэш **v36**. Новый модуль — в PRECACHE и поднять версию (тест `pwa` проверяет).
+- `service-worker.js` — кэш **v50**. Новый модуль — в PRECACHE и поднять версию (тест `pwa` проверяет).
 
 ## 4. Отладочные ссылки (`npm start` → http://localhost:8080)
 
@@ -57,13 +65,15 @@
 
 ## 5. Проверка и подводные камни
 
-- Тесты: `npm test` — **343/343**. В тестах строительства баланс поднят до $15000 (старт $1500 мал для серии покупок).
+- Тесты: `npm test` — **382/382**. В тестах строительства баланс поднят до $15000 (старт $1500 мал для серии покупок).
 - Скриншоты со сценарием: `node tools/cdp-take.mjs "<url>" <папка> wait:1500 "js:game.player.placeAtTile('hall',4,4)" down:ArrowUp up:ArrowUp shot:имя` (для `js:` нужен `debug=expose`). Простой снимок: `msedge --headless --disable-gpu --screenshot=<путь> --window-size=1280,720 --virtual-time-budget=4000 "<url>"`.
 - Сервер: `Start-Process node tools/dev-server.mjs` — слушает все интерфейсы (в сети: http://192.168.100.35:8080; геймпад и SW там не работают — нужен localhost / https). Остановка — только `Get-NetTCPConnection -LocalPort 8080 -State Listen | % { Stop-Process -Id $_.OwningProcess }`. Убивать все `node.exe` пользователь запретил. Если порт занят старым сервером, новый молча не стартует.
 - Многострочные правки и правки с `$` — python-скриптом (файл в scratchpad). `Set-Content -Encoding utf8` в PowerShell 5.1 добавляет BOM — не использовать.
 - В `renderScene` параметр называется `ui` — не объявлять переменную с тем же именем.
 - В атласе линия на x = 203 срезает левый контур спрайтов (см. `05_TEXTURES.md`).
 - Подсказка у полки появляется только с коробкой в руках; у кассы — когда игрок стоит за ней (сверху).
+
+- Мультиплеер вручную: `npm run server` (8081) и `npm start` (8080). Бот для проверки — скрипт в scratchpad: открывает комнату через ws, пишет код в файл, принимает всех. Гость-бот — `js:` в странице Host (WebSocket на 8081, `room.join` с `net.code`).
 
 ## 6. Не проверено и замечено
 

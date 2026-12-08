@@ -6,6 +6,7 @@ import { MAX_EFFICIENCY, MAX_STAFF_NAME_LENGTH, ROLES, ROLE_IDS, ROLES_WITHOUT_T
 import { StaffSystem } from '../game/staff/staff.js';
 import { formatMoney } from '../rendering/hud.js';
 import { escapeHtml as escape, holdRenderWhilePressed, isEditing } from './html.js';
+import { sendCommand } from '../net/command-bus.js';
 
 /** Чем занят сотрудник — для списка. */
 export function memberStatus(member) {
@@ -33,29 +34,29 @@ export class StaffPanel {
     root.addEventListener('change', (event) => this.#onChange(event));
   }
 
-  #onClick(event) {
+  async #onClick(event) {
     const button = event.target.closest('button[data-action]');
     const game = this.game;
     if (!button || !game) return;
     const { action, role, id } = button.dataset;
     let result = { ok: true };
-    if (action === 'hire') result = game.staff.hire(game, role);
-    if (action === 'raise') result = game.staff.raiseSalary(id);
-    if (action === 'fire') result = game.staff.fire(game, id);
+    if (action === 'hire') result = await sendCommand(game, 'staff.hire', { role });
+    if (action === 'raise') result = await sendCommand(game, 'staff.raise', { id });
+    if (action === 'fire') result = await sendCommand(game, 'staff.fire', { id });
     this.message = result.ok ? '' : result.reason;
     this.renderedKey = '';
   }
 
-  #onChange(event) {
+  async #onChange(event) {
     const input = event.target.closest('input[data-action="name"]');
     if (input && this.game) {
-      this.game.staff.rename(input.dataset.id, input.value);
+      await sendCommand(this.game, 'staff.rename', { id: input.dataset.id, name: input.value });
       this.renderedKey = '';
       return;
     }
     const select = event.target.closest('select[data-action="role"]');
     if (!select || !this.game) return;
-    const result = this.game.staff.changeRole(select.dataset.id, select.value);
+    const result = await sendCommand(this.game, 'staff.role', { id: select.dataset.id, role: select.value });
     this.message = result.ok ? '' : result.reason;
     if (!result.ok) {
       // Отказ виден сразу: пока список в фокусе, панель не перерисовывается — вернуть прежнюю должность

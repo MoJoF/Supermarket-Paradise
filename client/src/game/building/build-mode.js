@@ -110,7 +110,7 @@ export function objectAt(scene, col, row) {
 function checkoutBusy(game, object) {
   if (EQUIPMENT_TYPES[object.type].kind !== 'checkout') return false;
   if (game.customers.queueOf(object.id).length > 0) return true;
-  return game.cashier?.checkoutId === object.id;
+  return game.playerAtCheckout(object.id);
 }
 
 /**
@@ -393,12 +393,12 @@ export function afterLayoutChange(game, scene, object) {
     const to = nearestFreeTile(scene, here, freeFloor);
     if (to) placeAt(agent, to.col, to.row);
   }
-  if (game.player.sceneId === scene.id) {
-    const here = tileOf(game.player);
-    if (inside(here)) {
-      const to = nearestFreeTile(scene, here, freeFloor);
-      if (to) game.player.placeAtTile(scene.id, to.col, to.row);
-    }
+  for (const { player } of game.sessionList) {
+    if (player.sceneId !== scene.id) continue;
+    const here = tileOf(player);
+    if (!inside(here)) continue;
+    const to = nearestFreeTile(scene, here, freeFloor);
+    if (to) player.placeAtTile(scene.id, to.col, to.row);
   }
 
   const ts = 32;

@@ -602,7 +602,8 @@ body {
 #pause-menu,
 #main-menu,
 #settings-screen,
-#achievements-screen {
+#achievements-screen,
+#room-screen {
   position: fixed;
   z-index: 65;
   display: flex;
@@ -618,6 +619,7 @@ body {
 #main-menu[hidden],
 #settings-screen[hidden],
 #achievements-screen[hidden],
+#room-screen[hidden],
 #touch-editor[hidden],
 #pause-button[hidden] {
   display: none;
@@ -1060,4 +1062,45 @@ body {
 .main-menu-question {
   margin: 0;
   line-height: 1.6;
+}
+
+/* Мультиплеер (этап 14а): поля никнейма и кода, код комнаты, игроки, запросы на вход. */
+.room-panel,
+.main-menu-panel {
+  max-width: 34em;
+}
+
+.room-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+}
+
+.room-field input {
+  font: inherit;
+  padding: 0.4em;
+  background: #0d1219;
+  color: #e9f1d8;
+  border: 0.15em solid #e9f1d8;
+}
+
+.room-code b {
+  font-size: 1.5em;
+  letter-spacing: 0.2em;
+}
+
+.room-players {
+  margin: 0;
+  padding-left: 1.5em;
+  line-height: 1.6;
+}
+
+.room-request {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+}
+
+.room-request span {
+  flex: 1;
 }

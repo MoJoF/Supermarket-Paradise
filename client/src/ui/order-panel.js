@@ -4,11 +4,12 @@
 // У каждого товара — сколько его уже есть: в зале, на складе, в остальных коробках (пользователь 2026-12-07).
 
 import { PRODUCTS } from '../game/data/products.js';
-import { MAX_ORDER_BOXES, orderCostCents, placeCartOrder } from '../game/economy/orders.js';
+import { MAX_ORDER_BOXES, orderCostCents } from '../game/economy/orders.js';
 import { BOX_CAPACITY } from '../game/items/stock.js';
 import { stockSummary } from '../game/items/stock-summary.js';
 import { formatMoney } from '../rendering/hud.js';
 import { escapeHtml, holdRenderWhilePressed, isEditing } from './html.js';
+import { sendCommand } from '../net/command-bus.js';
 
 /** «в зале / на складе / в остальных коробках», шт. */
 function haveText(stock, productId) {
@@ -37,7 +38,7 @@ export class OrderPanel {
     else this.cart.set(productId, n);
   }
 
-  #onClick(event) {
+  async #onClick(event) {
     const button = event.target.closest('button[data-action]');
     const game = this.game;
     if (!button || !game) return;
@@ -46,7 +47,8 @@ export class OrderPanel {
     if (action === 'less') this.#setBoxes(id, (this.cart.get(id) ?? 0) - 1);
     if (action === 'clear') this.cart.clear();
     if (action === 'checkout') {
-      const result = placeCartOrder(game, [...this.cart].map(([productId, boxes]) => ({ productId, boxes })));
+      const lines = [...this.cart].map(([productId, boxes]) => ({ productId, boxes }));
+      const result = await sendCommand(game, 'order.place', { lines });
       if (result.ok) {
         this.cart.clear();
         this.message = `Заказано ${result.boxes} кор. на ${formatMoney(result.costCents)}. Коробки на улице у входа.`;

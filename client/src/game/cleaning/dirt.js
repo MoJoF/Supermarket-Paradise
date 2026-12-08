@@ -81,9 +81,12 @@ export function placeMop(scenes, ids, ts) {
  */
 export function returnMop(game, ts) {
   let mop = null;
-  if (game.carrying?.kind === 'mop') {
-    mop = game.carrying;
-    game.carrying = null;
+  // Швабра у любого игрока (этап 14а); без сессий (простые объекты в тестах) — game.carrying.
+  const holders = game.sessionList ?? [game];
+  const holder = holders.find((h) => h.carrying?.kind === 'mop');
+  if (holder) {
+    mop = holder.carrying;
+    holder.carrying = null;
   } else {
     for (const scene of game.scenes.values()) {
       const item = (scene.items ?? []).find((it) => it.kind === 'mop');

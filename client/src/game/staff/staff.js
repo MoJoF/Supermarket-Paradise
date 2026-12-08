@@ -122,6 +122,10 @@ function isStreet(scene, item) {
 
 const distance = (a, b) => Math.abs(a.col - b.col) + Math.abs(a.row - b.row);
 
+/** За кассой стоит игрок (любой; простые объекты в тестах — game.cashier). */
+const playerAt = (game, checkoutId) =>
+  game.playerAtCheckout ? game.playerAtCheckout(checkoutId) : game.cashier?.checkoutId === checkoutId;
+
 export class StaffSystem {
   constructor({ rng = Math.random } = {}) {
     this.rng = rng;
@@ -346,10 +350,14 @@ export class StaffSystem {
 
   // ---------- уборщик ----------
 
-  /** Пятно, которое игрок сейчас убирает (держит E со шваброй). */
+  /** Пятна, которые игроки сейчас убирают (держат E со шваброй). */
   #playerCleaning(game) {
-    const id = game.interaction.hold?.target.id;
-    return id?.startsWith('dirt:') ? id.slice('dirt:'.length) : null;
+    const ids = new Set();
+    for (const { interaction } of game.sessionList ?? [game]) {
+      const id = interaction.hold?.target.id;
+      if (id?.startsWith('dirt:')) ids.add(id.slice('dirt:'.length));
+    }
+    return ids;
   }
 
   /**
@@ -359,7 +367,7 @@ export class StaffSystem {
   #chooseClean(m, game) {
     const taken = new Set(this.members.filter((o) => o.task?.type === 'clean').map((o) => o.task.dirtId));
     const byPlayer = this.#playerCleaning(game);
-    const free = allDirt(game.scenes).filter(({ spot }) => !taken.has(spot.id) && spot.id !== byPlayer);
+    const free = allDirt(game.scenes).filter(({ spot }) => !taken.has(spot.id) && !byPlayer.has(spot.id));
     if (free.length === 0) return null;
     const here = tileOf(m);
     const cost = ({ scene, spot }) => (scene.id === m.sceneId ? distance(spot, here) : 1000 + distance(spot, here));
@@ -372,7 +380,7 @@ export class StaffSystem {
     const scene = game.scenes.get(task.sceneId);
     const spot = scene.dirt?.find((d) => d.id === task.dirtId);
     // Пятно убрал игрок, или игрок начал его убирать, пока уборщик шёл, — выбрать другое (docs/06 §15).
-    if (!spot || (task.step === 'walk' && this.#playerCleaning(game) === spot.id)) {
+    if (!spot || (task.step === 'walk' && this.#playerCleaning(game).has(spot.id))) {
       this.#release(m);
       return;
     }
@@ -466,7 +474,7 @@ export class StaffSystem {
   #chooseCheckout(game) {
     const hall = game.hall;
     const free = hall.objects.find(
-      (o) => EQUIPMENT_TYPES[o.type].kind === 'checkout' && game.cashier?.checkoutId !== o.id && !this.checkoutTaken(o.id),
+      (o) => EQUIPMENT_TYPES[o.type].kind === 'checkout' && !playerAt(game, o.id) && !this.checkoutTaken(o.id),
     );
     return free ? { type: 'checkout', checkoutId: free.id, step: 'walk', timer: 0, serving: false } : null;
   }
@@ -480,7 +488,7 @@ export class StaffSystem {
     }
     if (task.step === 'walk') {
       // Игрок сел за эту кассу раньше — найти другую.
-      if (game.cashier?.checkoutId === checkout.id) {
+      if (playerAt(game, checkout.id)) {
         this.#release(m);
         return;
       }

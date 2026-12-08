@@ -1,0 +1,208 @@
+// Игровой сервер мультиплеера (этап 14а, ADR-006: Node.js + ws). Запуск: npm run server [-- --port 8081].
+// Соединения, игроки (никнейм + токен, SECURITY §16), реестр комнат по коду и шаг всех комнат 20 Гц.
+
+import { createServer } from 'node:http';
+import { randomBytes, randomInt } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+import { MAX_MESSAGE_BYTES, cleanIntent, cleanNickname, parseMessage } from './protocol.mjs';
+import { MAX_CATCH_UP_STEPS, Room, TICK_SECONDS } from './room.mjs';
+
+/** Порт по умолчанию. ВРЕМЕННО. */
+export const DEFAULT_PORT = 8081;
+/** Код комнаты: 6 символов без похожих (0/O, 1/I). ВРЕМЕННО. */
+export const ROOM_CODE_LENGTH = 6;
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+/** Сколько неверных сообщений подряд терпит сервер, потом отключает (docs/03 §17). ВРЕМЕННО. */
+export const MAX_BAD_MESSAGES = 20;
+
+const newToken = () => randomBytes(24).toString('base64url');
+
+function newCode(rooms) {
+  for (;;) {
+    let code = '';
+    for (let i = 0; i < ROOM_CODE_LENGTH; i += 1) code += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
+    if (!rooms.has(code)) return code;
+  }
+}
+
+/**
+ * @param {{ port?: number, host?: string, log?: (text: string) => void }} [options]  port 0 — любой свободный (тесты)
+ * @returns {Promise<{ port: number, close: () => Promise<void>, rooms: Map<string, Room> }>}
+ */
+export function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', log = console.log } = {}) {
+  /** @type {Map<string, Room>} */
+  const rooms = new Map();
+  /** Игроки по токену: никнейм; токен знает только его владелец. */
+  const players = new Map();
+
+  const http = createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'access-control-allow-origin': '*' });
+    res.end(`Supermarket Paradise server: ${rooms.size} rooms\n`);
+  });
+  const wss = new WebSocketServer({ server: http, maxPayload: MAX_MESSAGE_BYTES });
+
+  wss.on('connection', (ws) => {
+    /** Состояние соединения: кто это и где. */
+    const conn = { token: null, nickname: null, room: null, sessionId: null, request: null, bad: 0 };
+    const send = (message) => {
+      if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(message));
+    };
+    const fail = (code, message) => {
+      send({ type: 'error', code, message });
+      conn.bad += 1;
+      if (conn.bad >= MAX_BAD_MESSAGES) {
+        log(`Отключён за неверные сообщения: ${conn.nickname ?? '?'}`);
+        ws.close(1008, 'Too many bad messages');
+      }
+    };
+
+    const leaveRoom = () => {
+      if (conn.request) {
+        conn.request.room.cancelRequest(conn.request.id);
+        conn.request = null;
+      }
+      const room = conn.room;
+      if (!room) return;
+      const closed = room.leave(conn.sessionId);
+      conn.room = null;
+      conn.sessionId = null;
+      if (closed) {
+        rooms.delete(room.code);
+        log(`Комната ${room.code} закрыта`);
+      }
+    };
+
+    ws.on('message', (data) => {
+      const parsed = parseMessage(data);
+      if (!parsed.ok) return fail(parsed.code, 'Неверное сообщение');
+      const m = parsed.message;
+      if (m.type === 'hello') {
+        const nickname = cleanNickname(m.nickname);
+        if (!nickname) return fail('BAD_NICKNAME', 'Неверный никнейм');
+        // Свой прежний токен клиент предъявляет снова; чужой или неизвестный — выдаётся новый.
+        conn.token = typeof m.token === 'string' && players.has(m.token) ? m.token : newToken();
+        conn.nickname = nickname;
+        players.set(conn.token, { nickname });
+        return send({ type: 'welcome', token: conn.token, nickname });
+      }
+      if (!conn.token) return fail('NO_HELLO', 'Сначала hello');
+
+      switch (m.type) {
+        case 'room.open': {
+          if (conn.room || conn.request) return fail('IN_ROOM', 'Уже в комнате');
+          let room;
+          try {
+            room = new Room({ code: newCode(rooms), save: m.save, host: { nickname: conn.nickname, send } });
+          } catch (error) {
+            return fail('BAD_SAVE', `Магазин не принят: ${error.message}`);
+          }
+          rooms.set(room.code, room);
+          conn.room = room;
+          conn.sessionId = room.hostId;
+          log(`Комната ${room.code} открыта (${conn.nickname})`);
+          return send({ type: 'room.opened', code: room.code, playerId: room.hostId, state: room.state() });
+        }
+        case 'room.join': {
+          if (conn.room || conn.request) return fail('IN_ROOM', 'Уже в комнате');
+          const code = typeof m.code === 'string' ? m.code.trim().toUpperCase() : '';
+          const room = rooms.get(code);
+          if (!room) return send({ type: 'join.rejected', reason: 'Комната не найдена' });
+          const result = room.requestJoin({
+            nickname: conn.nickname,
+            send,
+            onAccept: (sessionId) => {
+              conn.request = null;
+              conn.room = room;
+              conn.sessionId = sessionId;
+            },
+          });
+          if (!result.ok) return send({ type: 'join.rejected', reason: result.reason });
+          conn.request = { room, id: result.requestId };
+          return send({ type: 'join.pending', code });
+        }
+        case 'join.answer': {
+          const room = conn.room;
+          if (!room || conn.sessionId !== room.hostId) return fail('NOT_HOST', 'Только Host');
+          if (typeof m.requestId !== 'string' || typeof m.accept !== 'boolean') return fail('BAD_MESSAGE', 'Неверный ответ');
+          const result = room.answerJoin(m.requestId, m.accept);
+          if (!result.ok) send({ type: 'error', code: 'JOIN', message: result.reason });
+          return undefined;
+        }
+        case 'input': {
+          if (!conn.room) return undefined; // ввод после выхода — не ошибка, просто опоздал
+          const intent = cleanIntent(m.intent);
+          if (!intent || !Number.isInteger(m.seq)) return fail('BAD_INPUT', 'Неверный ввод');
+          conn.room.pushInput(conn.sessionId, m.seq, intent);
+          return undefined;
+        }
+        case 'command': {
+          if (!conn.room) return fail('NO_ROOM', 'Не в комнате');
+          const result = conn.room.command(conn.sessionId, { commandId: m.commandId, action: m.action, payload: m.payload });
+          if (result.code === 'BAD_COMMAND') conn.bad += 1;
+          return send({ type: 'command.result', commandId: m.commandId, result });
+        }
+        case 'room.leave':
+          leaveRoom();
+          return undefined;
+        default:
+          return fail('UNKNOWN', 'Неизвестный тип сообщения');
+      }
+    });
+
+    // Отключение = выход (ожидание 30 с и reconnect — этап 14б).
+    ws.on('close', leaveRoom);
+    ws.on('error', (error) => log(`Ошибка соединения: ${error.message}`));
+  });
+
+  // Шаг всех комнат: фиксированный 20 Гц с ограниченным catch-up (ADR-007).
+  let last = performance.now();
+  let acc = 0;
+  const timer = setInterval(() => {
+    const now = performance.now();
+    acc += (now - last) / 1000;
+    last = now;
+    let steps = 0;
+    while (acc >= TICK_SECONDS && steps < MAX_CATCH_UP_STEPS) {
+      for (const room of rooms.values()) {
+        try {
+          room.step();
+        } catch (error) {
+          // Ошибка одной комнаты не роняет остальные (docs/03 §18): комната закрывается.
+          log(`Комната ${room.code}: ошибка симуляции: ${error.stack ?? error}`);
+          room.close('Ошибка сервера');
+          rooms.delete(room.code);
+        }
+      }
+      acc -= TICK_SECONDS;
+      steps += 1;
+    }
+    if (steps === MAX_CATCH_UP_STEPS) acc = 0;
+  }, TICK_SECONDS * 1000);
+
+  return new Promise((resolve, reject) => {
+    http.once('error', reject);
+    http.listen(port, host, () => {
+      const actual = http.address().port;
+      resolve({
+        port: actual,
+        rooms,
+        close: () =>
+          new Promise((done) => {
+            clearInterval(timer);
+            for (const ws of wss.clients) ws.terminate();
+            wss.close(() => http.close(() => done()));
+          }),
+      });
+    });
+  });
+}
+
+// Запуск из командной строки.
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const index = process.argv.indexOf('--port');
+  const port = index > 0 ? Number(process.argv[index + 1]) : DEFAULT_PORT;
+  startServer({ port }).then(({ port: actual }) => {
+    console.log(`Сервер Supermarket Paradise: ws://localhost:${actual}`);
+  });
+}

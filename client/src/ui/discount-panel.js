@@ -10,6 +10,7 @@ import { PRODUCTS } from '../game/data/products.js';
 import { DISCOUNT_PERCENTS, discountedPrice } from '../game/economy/discounts.js';
 import { formatMoney } from '../rendering/hud.js';
 import { escapeHtml, holdRenderWhilePressed, isEditing } from './html.js';
+import { sendCommand } from '../net/command-bus.js';
 
 export class DiscountPanel {
   /** @param {HTMLElement} root  панель вкладки */
@@ -29,7 +30,7 @@ export class DiscountPanel {
     return this.choice.get(productId) ?? DISCOUNT_PERCENTS[0];
   }
 
-  #onClick(event) {
+  async #onClick(event) {
     const button = event.target.closest('button[data-action]');
     const game = this.game;
     if (!button || !game) return;
@@ -37,10 +38,10 @@ export class DiscountPanel {
     const name = PRODUCTS.find((p) => p.id === id)?.name ?? id;
     if (action === 'apply') {
       const percent = this.#percentOf(id);
-      const result = game.applyDiscount(id, percent);
+      const result = await sendCommand(game, 'discount.apply', { productId: id, percent });
       this.message = result.ok ? `${name}: скидка ${percent}% до конца дня` : `${name}: ${result.reason}`;
     } else if (action === 'cancel') {
-      const result = game.cancelDiscount(id);
+      const result = await sendCommand(game, 'discount.cancel', { productId: id });
       this.message = result.ok ? `${name}: скидка отменена (сегодня снова назначить нельзя)` : `${name}: ${result.reason}`;
     }
     this.renderedKey = '';

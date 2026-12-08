@@ -35,6 +35,10 @@ import { AUTOSAVE_INTERVAL_MS, deleteSave, readSave, saveSummary, writeSave } fr
 import { SettingsScreen } from './ui/settings-screen.js';
 import { TouchLayoutEditor, applyTouchLayout } from './ui/touch-layout-editor.js';
 import { LofiMusic } from './audio/lofi-music.js';
+import { NetClient, defaultServerUrl } from './net/net-client.js';
+import { sendCommand } from './net/command-bus.js';
+import { RoomScreen } from './ui/room-screen.js';
+import { restoreGame, serializeGame } from './game/save/save-format.js';
 
 installGlobalErrorHandlers(window);
 
@@ -233,10 +237,56 @@ for (const [param, sceneId] of [['expand', 'hall'], ['expandWarehouse', 'warehou
 }
 game.ledger.today.delete('expansion');
 game.balanceChanges = [];
+// ---------- Мультиплеер (этап 14а): сервер авторитетен, game в комнате — копия для рисования ----------
+const net = new NetClient({
+  game,
+  storage,
+  url: defaultServerUrl(window.location, params),
+  events: {
+    onRequest: (request) => game.notifications.push(`Просится войти: ${request.nickname} (Пауза → Мультиплеер)`, 'info'),
+    onClosed: (reason, role) => {
+      if (role === 'host') {
+        // Связь потеряна или сервер закрыл комнату: магазин Host продолжается в одиночной игре.
+        toSolo();
+        game.notifications.push(`${reason}. Игра продолжается без комнаты`, 'warning');
+      } else {
+        leaveAsGuest(reason);
+      }
+    },
+  },
+});
+
+/**
+ * Host без комнаты: копия магазина из комнаты становится одиночной игрой (через формат сохранения —
+ * покупатели не переносятся, их товар возвращается на полки, как при загрузке сохранения, S13-3).
+ */
+function toSolo() {
+  let next;
+  try {
+    next = restoreGame(serializeGame(game));
+  } catch (error) {
+    // Копия комнаты не прошла проверку целостности — последнее сохранение Host.
+    reportError('save', error);
+    next = readSave(storage).game ?? new Game();
+  }
+  replaceGame(next);
+  // Меню паузы могло остаться открытым: персонаж стоит, пока оно на экране.
+  if (pauseMenu.isOpen) game.openMenu({ force: true });
+  saveNow();
+}
+
+/** Гость вышел или комната закрылась: у гостя ничего не сохраняется (пользователь 2026-12-08). */
+function leaveAsGuest(reason) {
+  pauseMenu.close();
+  replaceGame(new Game());
+  mainMenu.show(reason);
+}
+
 // ?debug=expose — игра и музыка доступны из консоли как window.game и window.music (проверки в браузере).
 if (debug.has('expose')) {
   window.game = game;
   window.music = music;
+  window.net = net;
 }
 const computerScreen = new ComputerScreen(document.getElementById('computer-screen'), view.canvas);
 const buildBar = new BuildBar(document.getElementById('build-bar'), view.canvas);
@@ -260,12 +310,42 @@ const pauseMenu = new PauseMenu({
   settings: settingsScreen,
   touchEditor,
   achievements: new AchievementsScreen(document.getElementById('achievements-screen'), { game }),
+  room: new RoomScreen(document.getElementById('room-screen'), {
+    net,
+    game,
+    onOpen: async (nickname) => {
+      saveNow();
+      const result = await net.openRoom(nickname, serializeGame(game));
+      // Меню паузы открыто: персонаж стоит и на сервере.
+      if (result.ok) sendCommand(game, 'menu.open');
+      return result;
+    },
+    onLeave: () => {
+      if (net.isGuest) {
+        net.leave();
+        leaveAsGuest('Вы вышли из комнаты');
+        return;
+      }
+      net.leave();
+      toSolo();
+    },
+  }),
   game,
   notify: (text) => game.notifications.push(text, 'error'),
   // Нажатия, сделанные в меню (например, Y, пока мир стоял), не должны сработать в игре после закрытия.
   onClose: () => input.clearLatches(),
   // «Выйти из супермаркета»: сохранить и в главное меню (этап 13, S13-4).
   onExit: () => {
+    if (net.isGuest) {
+      net.leave();
+      leaveAsGuest('Вы вышли из комнаты');
+      return;
+    }
+    if (net.active) {
+      // Host выходит — комната закрывается (docs/03 §14; ожидание 30 с — этап 14б).
+      net.leave();
+      toSolo();
+    }
     saveNow();
     pauseMenu.close();
     mainMenu.show('Магазин сохранён');
@@ -281,7 +361,8 @@ let saveErrorShown = false;
 
 /** Сохраняет магазин; ошибка — уведомление (один раз подряд) и запись в журнал ошибок. */
 function saveNow({ rotate = false } = {}) {
-  if (devSession) return;
+  // Гость мультиплеера ничего не сохраняет; Host сохраняет присланное сервером (пользователь 2026-12-08).
+  if (devSession || net.isGuest || net.status === 'pending') return;
   lastSaveAt = performance.now();
   const result = writeSave(storage, game, { rotate });
   if (result.ok) {
@@ -304,6 +385,7 @@ function replaceGame(next) {
 
 /** Новый магазин: прежнее сохранение удаляется (с подтверждением в главном меню). */
 function startNewShop() {
+  if (net.active || net.status !== 'offline') net.leave();
   deleteSave(storage);
   replaceGame(new Game());
   saveNow();
@@ -328,6 +410,13 @@ const mainMenu = new MainMenu(document.getElementById('main-menu'), {
   },
   onNew: startNewShop,
   onDelete: () => deleteSave(storage),
+  // «Присоединиться» (этап 14а): копия магазина комнаты рисуется в чистой игре.
+  nickname: () => net.nickname,
+  onJoin: (nickname, code) => {
+    replaceGame(new Game());
+    return net.join(nickname, code);
+  },
+  onCancelJoin: () => net.disconnect(),
 });
 /** Открывает паузу; старые нажатия не должны сработать в меню или после него. */
 /** Открыт компьютер, режим строительства, итоги дня, экран поражения или меню паузы. */
@@ -523,7 +612,9 @@ async function start() {
       const pointTake = Boolean(point?.take && pointId);
       if (pointTake) pointer.startTakeHolding();
       // Нажатия и переключения «защёлкнуты» менеджером и снимаются здесь, один раз на шаг.
-      game.update(dt, {
+      // В комнате мультиплеера намерение уходит на сервер, а мир приходит от него (этап 14а).
+      const step = net.active ? (d, intent) => net.step(d, intent) : (d, intent) => game.update(d, intent);
+      step(dt, {
         move: input.getMoveVector(),
         interactPressed: input.consumeInteract() || buildClick,
         interactHeld: input.isInteractHeld() || pointer.isHeld(),
@@ -606,6 +697,11 @@ async function start() {
       return;
     }
     fpsMonitor.reset();
+    // Мультиплеер: мир на сервере не стоит — меню паузы при возврате не нужно (docs/10 §5 — одиночная игра).
+    if (net.active) {
+      loop.start();
+      return;
+    }
     // Меню паузы — только из обычной игры: поверх компьютера, строительства, итогов дня, поражения
     // и уже открытого меню оно не появляется (пользователь 2026-12-07).
     if (!spriteSheetGroup && !anyMenuOpen()) openPause({ frozen: true });
