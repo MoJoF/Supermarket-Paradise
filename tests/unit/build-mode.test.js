@@ -230,6 +230,16 @@ test('нельзя перекрыть проход и загородить вы�
   assert.equal(previewAt(checkoutBuild, checkoutBuild.build).reason, 'Нужно место для кассира и покупателя');
 });
 
+test('стеллаж нельзя поставить на клетку покупателя или кассира у стоящей кассы (автоигра 16г: очередь вставала навсегда)', () => {
+  const game = building();
+  const checkout = game.hall.objects.find((o) => o.type === 'checkout');
+  // Клетка покупателя — перед кассой (+2, +1), кассира — за кассой (+2, −1); стеллаж 2×1 опорной клеткой на неё.
+  at(game, checkout.col + 2, checkout.row + 1);
+  assert.equal(previewAt(game, game.build).reason, 'Нужно место для кассира и покупателя');
+  at(game, checkout.col + 1, checkout.row + 1); // правой клеткой на место покупателя
+  assert.equal(previewAt(game, game.build).reason, 'Нужно место для кассира и покупателя');
+});
+
 test('касса с очередью — занята: двигать и продавать нельзя', () => {
   const game = building(null);
   const checkout = game.hall.objects.find((o) => o.type === 'checkout');

@@ -6,7 +6,7 @@
 //   - штрафы: очередь −4, грязь −3, высокие цены −3;
 //   - при равной силе — приоритет: очередь → грязь → цены;
 //   - когда причина считается проблемой («мягко»):
-//       очередь   — в момент проверки кто-то ждёт у кассы дольше 15 игровых минут;
+//       очередь   — в момент проверки кто-то ждёт у кассы дольше 60 игровых минут (S16г-5а, было 15);
 //       грязь     — в момент проверки в зале 3 пятна и больше;
 //       цены      — за час кто-то не купил товар из-за цены выше 200% закупочной;
 //     исправленное до проверки не считается (пятна убраны, покупатель из очереди оплатил);
@@ -16,7 +16,9 @@
 //   - покупатель не нашёл товар — уведомление сразу, товар попадает в список отсутствующих (missing);
 //   - товар выставили на полку зала — он сразу убирается из списка (снова кончится и на него пожалуются — вернётся);
 //   - в конце рабочего дня −1 за каждый товар списка; такой штраф тоже отменяет восстановление за день;
-//   - после закрытия дня список очищается.
+//   - после закрытия дня список очищается;
+//   - только товары, у которых есть место на полке зала (слот с этим товаром или закреплённый за ним, S16г-4а):
+//     товар, который магазин не продаёт, в список не попадает; место убрали за день — товар уходит из списка.
 //   Список виден в компьютере, во вкладке «Заказ».
 // Кражи репутацию не снижают (docs/05 §9). Поломки оборудования — когда появится оборудование (этап 11).
 
@@ -45,7 +47,7 @@ export const REASON_TEXT = Object.freeze({
 });
 
 /** Очередь — проблема, если кто-то ждёт у кассы дольше этого (игровые минуты). */
-export const QUEUE_WAIT_MINUTES = 15;
+export const QUEUE_WAIT_MINUTES = 60;
 /** Грязь — проблема, если в зале столько пятен и больше. */
 export const DIRT_SPOTS = 3;
 
@@ -77,6 +79,11 @@ export function strongestReason(reasons) {
 /** Товар лежит хотя бы на одной полке зала. */
 export function onHallShelves(hall, productId) {
   return hall.objects.some((o) => o.slots?.some((s) => s.productId === productId && s.count > 0));
+}
+
+/** У товара есть место на полке зала: слот с ним или закреплённый за ним (S16г-4а). */
+export function hasHallSlot(hall, productId) {
+  return hall.objects.some((o) => o.slots?.some((s) => s.productId === productId || s.assignedProductId === productId));
 }
 
 /** Покупатели, которые ждут у кассы дольше порога. */
@@ -138,7 +145,10 @@ export class Reputation {
     for (const c of this.changes) c.remaining -= dt;
     this.changes = this.changes.filter((c) => c.remaining > 0);
     // Выставленный на полку зала товар больше не отсутствует.
-    for (const productId of this.missing) if (onHallShelves(game.hall, productId)) this.missing.delete(productId);
+    // Места на полке зала у товара больше нет — магазин его не продаёт, штрафа нет (S16г-4а).
+    for (const productId of this.missing) {
+      if (onHallShelves(game.hall, productId) || !hasHallSlot(game.hall, productId)) this.missing.delete(productId);
+    }
     if (!game.day.isOpen || this.checkedHour === null) return null;
     const hour = Math.floor(game.day.minutes / 60);
     if (hour <= this.checkedHour) return null;

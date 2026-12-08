@@ -35,6 +35,8 @@ import { seededRng } from '../perf/stress.mjs';
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const DT = 1 / GAME_CONFIG.simulationHz;
 const IDLE = { move: { x: 0, y: 0 } };
+/** Предел шагов на день (рабочий день ≈ 17 тыс. шагов): больше — день «застрял», прогон идёт дальше. */
+const MAX_DAY_STEPS = 100_000;
 
 const byPrice = [...PRODUCTS].sort((a, b) => a.purchasePriceCents - b.purchasePriceCents).map((p) => p.id);
 
@@ -299,7 +301,7 @@ export function playRun(strategyId, seed, days) {
     const balanceStart = game.balanceCents;
     bot.morning();
     let guard = 0;
-    while (guard < 2_000_000) {
+    while (guard < MAX_DAY_STEPS) {
       game.update(DT, IDLE);
       bot.tick(DT);
       guard += 1;
@@ -322,7 +324,7 @@ export function playRun(strategyId, seed, days) {
       staff: game.staff.members.length,
       shelves: bot.hallShelves().length,
       expansions: game.expansionsBy.hall,
-      stuck: guard >= 2_000_000 || !end.ok,
+      stuck: guard >= MAX_DAY_STEPS || !end.ok,
       defeat: Boolean(game.defeat),
       rep,
       thieves: game.customers.customers.filter((c) => c.thief).length,

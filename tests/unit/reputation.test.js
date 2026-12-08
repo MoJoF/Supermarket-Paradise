@@ -13,6 +13,7 @@ import {
 import { addDirt, dirtOf } from '../../client/src/game/cleaning/dirt.js';
 import { addToSlot } from '../../client/src/game/world/world-objects.js';
 import { summaryLines } from '../../client/src/rendering/hud.js';
+import { getProduct } from '../../client/src/game/data/products.js';
 
 const idle = moveIntent({ x: 0, y: 0 });
 
@@ -124,6 +125,10 @@ function closeDay(game) {
 test('нет товара (2026-12-08): уведомление сразу, репутация — только в конце дня, −1 за каждый товар', () => {
   const game = openGame();
   const notes = recordNotes(game);
+  // Места на полке зала закреплены за товарами, но пусты (S16г-4а: штраф только за товары с местом).
+  const shelf = game.hall.objects.find((o) => o.type === 'shelf-small');
+  shelf.slots[0].assignedProductId = 'corn-flakes';
+  shelf.slots[1].assignedProductId = 'chocolate-flakes';
   const c = game.customers.spawn(game, game.hall);
   c.list = ['corn-flakes', 'chocolate-flakes', 'corn-flakes'];
   c.pending = [...c.list];
@@ -147,6 +152,7 @@ test('нет товара: выставили на полку до закрыт�
   game.rep.noteMissing('corn-flakes');
   game.rep.noteMissing('rice');
   const shelf = game.hall.objects.find((o) => o.type === 'shelf-small');
+  shelf.slots[1].assignedProductId = 'corn-flakes';
   addToSlot(shelf, 0, 'rice', 5);
   step(game, 0.1);
   assert.deepEqual([...game.rep.missing], ['corn-flakes']);
@@ -166,6 +172,24 @@ test('нет товара: товар есть на полке — не попа
   assert.equal(game.rep.missing.size, 0);
 });
 
+test('нет товара (S16г-4а): товар без места на полке зала не штрафуется; место убрали — товар уходит из списка', () => {
+  const game = openGame();
+  const notes = recordNotes(game);
+  const shelf = game.hall.objects.find((o) => o.type === 'shelf-small');
+  shelf.slots[0].assignedProductId = 'rice';
+  const c = game.customers.spawn(game, game.hall);
+  c.list = ['corn-flakes', 'rice'];
+  c.pending = [...c.list];
+  assert.ok(stepUntil(game, 120, () => c.state === 'leaving'), 'ушёл без покупок');
+  assert.ok(notes.includes('Нет товара: ' + getProduct('corn-flakes').name), 'уведомление остаётся');
+  assert.deepEqual([...game.rep.missing], ['rice']);
+  shelf.slots[0].assignedProductId = null;
+  step(game, 0.1);
+  assert.equal(game.rep.missing.size, 0);
+  closeDay(game);
+  assert.equal(game.reputation, 100);
+});
+
 test('высокие цены: покупатель не купил из-за цены выше 200% — −3 в этом часу', () => {
   const game = openGame();
   const shelf = game.hall.objects.find((o) => o.type === 'shelf-small');
@@ -181,7 +205,7 @@ test('высокие цены: покупатель не купил из-за ц
   assert.equal(game.reputation, 97);
 });
 
-test('очередь: ждёт у кассы дольше 15 минут в момент проверки — −4; оплатил до проверки — не считается', () => {
+test('очередь: ждёт у кассы дольше 60 минут (S16г-5а) в момент проверки — −4; оплатил до проверки — не считается', () => {
   const game = openGame();
   const shelf = game.hall.objects.find((o) => o.type === 'shelf-small');
   addToSlot(shelf, 0, 'bread', 5);
@@ -190,7 +214,7 @@ test('очередь: ждёт у кассы дольше 15 минут в мо�
   c.pending = ['bread'];
   assert.ok(stepUntil(game, 120, () => c.state === 'at-register'));
   assert.ok(c.queuedAt !== null);
-  // Ждёт 16 минут, затем час: −4.
+  // Ждёт 61 минуту, затем час: −4.
   game.day.minutes = c.queuedAt + QUEUE_WAIT_MINUTES + 1;
   game.rep.checkedHour = Math.floor(game.day.minutes / 60) - 1;
   step(game, 0.1);

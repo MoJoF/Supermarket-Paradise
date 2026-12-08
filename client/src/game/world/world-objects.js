@@ -125,6 +125,16 @@ export function canPlace(scene, typeId, col, row, { ignoreId, wallContact = fals
 
   if (type.passable) return { ok: true };
 
+  // Клетки кассира и покупателя у стоящих касс тоже нельзя занимать: иначе очередь не дойдёт до кассы
+  // и день не закончится (найдено автоигрой 16г, 2026-12-08).
+  for (const o of scene.objects) {
+    const spots = o.id !== ignoreId && EQUIPMENT_TYPES[o.type].cashierSpot ? [EQUIPMENT_TYPES[o.type].cashierSpot, EQUIPMENT_TYPES[o.type].customerSpot] : [];
+    for (const spot of spots) {
+      const key = `${o.col + spot[0]},${o.row + spot[1]}`;
+      if (tiles.some((t) => `${t.col},${t.row}` === key)) return { ok: false, reason: 'Нужно место для кассира и покупателя' };
+    }
+  }
+
   // Проходы должны сохраняться (docs/07 §9, §12): новое оборудование не должно разрезать помещение.
   const before = countRegions(scene.map);
   const after = countRegions(scene.map, tileKeys(tiles), ownTiles);
