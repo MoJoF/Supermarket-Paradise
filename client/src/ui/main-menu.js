@@ -25,11 +25,13 @@ export class MainMenu {
    * @param {{ summary: () => ({ day: number|null, balanceCents: number|null, defeat: boolean } | null),
    *   onContinue: () => { ok: boolean, reason?: string }, onNew: () => void, onDelete: () => void }} actions
    */
-  constructor(root, { summary, onContinue, onNew, onDelete, onJoin = null, onCancelJoin = () => {}, nickname = () => '', resumable = () => null, onResume = null, onFind = null, updateReady = () => false, onUpdate = () => {} }) {
+  constructor(root, { summary, onContinue, onNew, onDelete, onJoin = null, onCancelJoin = () => {}, nickname = () => '', resumable = () => null, onResume = null, onFind = null, updateReady = () => false, onUpdate = () => {}, version = '' }) {
     this.root = root;
     /** Новая версия игры скачана (этап 17а, S17а-1а): над кнопками — «Доступна новая версия» и «Обновить». */
     this.updateReady = updateReady;
     this.onUpdate = onUpdate;
+    /** Версия игры в правом нижнем углу (этап 17б, S17б-3а): 8 знаков версии сборки, при разработке — «dev». */
+    this.version = version;
     this.onFind = onFind;
     /** Причина исключения для окна «Вас исключили» (режим 'kicked'). */
     this.kickReason = '';
@@ -258,7 +260,8 @@ export class MainMenu {
         ${about}
         ${buttons}
         ${this.message ? `<p class="menu-note main-menu-message" role="status">${escape(this.message)}</p>` : ''}
-      </div>`;
+      </div>
+      ${this.version ? `<p class="main-menu-version">Версия ${escape(this.version)}</p>` : ''}`;
     const target = focusAction && this.root.querySelector(`[data-main="${focusAction}"]`);
     if (target) target.focus({ preventScroll: true });
     else ensureFocus(this.root);

@@ -8,7 +8,7 @@
 // Версию кэша в сборке ставит tools/build.mjs (хеш содержимого); в исходниках — вручную при изменении списка.
 // Сохранения (localStorage) этот файл не затрагивает.
 
-const CACHE_NAME = 'supermarket-paradise-v69';
+const CACHE_NAME = 'supermarket-paradise-v70';
 const RELEASE = false;
 
 const PRECACHE = [
@@ -27,6 +27,8 @@ const PRECACHE = [
   './client/assets/sprites/extra.png',
   './client/src/main.js',
   './client/src/core/build-info.js',
+  './client/src/core/loading-boot.js',
+  './client/src/core/loading-screen.js',
   './client/src/core/config.js',
   './client/src/core/error-reporter.js',
   './client/src/core/game-loop.js',

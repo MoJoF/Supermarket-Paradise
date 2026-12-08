@@ -15,9 +15,10 @@ function loadImage(url) {
 
 /**
  * Загружает все листы. Ошибка одного файла не отменяет остальные.
+ * @param {{ onProgress?: () => void }} [options]  onProgress — после каждого листа, загруженного или нет (экран загрузки, этап 17б)
  * @returns {Promise<Record<string, HTMLImageElement | undefined>>}
  */
-export async function loadAssets() {
+export async function loadAssets({ onProgress = () => {} } = {}) {
   const entries = await Promise.all(
     Object.entries(SHEET_FILES).map(async ([key, url]) => {
       try {
@@ -25,6 +26,8 @@ export async function loadAssets() {
       } catch (error) {
         reportError('assets', error);
         return [key, undefined];
+      } finally {
+        onProgress();
       }
     }),
   );

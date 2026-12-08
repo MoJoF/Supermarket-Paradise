@@ -1321,3 +1321,91 @@ body {
   cursor: pointer;
   touch-action: manipulation;
 }
+
+/* ---------- Экран загрузки (этап 17б, S17б-1а, 2а) ---------- */
+/* Виден сразу, до загрузки кода; вид — как главное меню. Размер шрифта — как у меню: 1em = 8 пикселей мира
+   при холсте 640×360, вписанном в окно. */
+#loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25em;
+  background: #0d1219;
+  color: #e9f1d8;
+  font-family: 'Press Start 2P', monospace;
+  font-size: max(6px, calc(min(100vh, 56.25vw) / 45));
+  text-align: center;
+}
+
+#loading-screen[hidden],
+#loading-error[hidden] {
+  display: none;
+}
+
+.loading-title {
+  margin: 0;
+  font-size: 2em;
+  color: #f5d76e;
+}
+
+.loading-bar {
+  box-sizing: border-box;
+  width: 24em;
+  max-width: 80vw;
+  height: 1.5em;
+  padding: 0.25em;
+  background: #1f2a3a;
+  border: 0.25em solid #5b6b4f;
+}
+
+.loading-fill {
+  width: 0;
+  height: 100%;
+  background: #f5d76e;
+}
+
+.loading-step {
+  margin: 0;
+  font-size: 0.75em;
+  color: #aab6c8;
+}
+
+#loading-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1em;
+  max-width: 34em;
+  line-height: 1.6;
+}
+
+#loading-error p {
+  margin: 0;
+}
+
+#loading-error button {
+  padding: 0.9em 1.5em;
+  font: inherit;
+  color: inherit;
+  background: #2b3a4f;
+  border: 0.25em solid #5b6b4f;
+  cursor: pointer;
+}
+
+#loading-error button:focus {
+  outline: 0.25em solid #f5d76e;
+}
+
+/* Версия игры в главном меню (этап 17б, S17б-3а): правый нижний угол. */
+.main-menu-version {
+  position: absolute;
+  right: 1em;
+  bottom: 1em;
+  margin: 0;
+  font-size: 0.75em;
+  color: #6c7a8c;
+}

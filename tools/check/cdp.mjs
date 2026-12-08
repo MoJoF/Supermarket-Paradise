@@ -49,8 +49,11 @@ export async function launchBrowser({ port = 9381, browser = process.env.EDGE ||
   const pending = new Map();
   /** Ошибки страницы: исключения и console.error. */
   const errors = [];
+  /** Подписки на события протокола: метод → обработчики. */
+  const handlers = new Map();
   ws.on('message', (data) => {
     const m = JSON.parse(data.toString());
+    if (m.method) for (const fn of handlers.get(m.method) ?? []) fn(m.params);
     if (m.id && pending.has(m.id)) {
       pending.get(m.id)(m);
       pending.delete(m.id);
@@ -75,6 +78,12 @@ export async function launchBrowser({ port = 9381, browser = process.env.EDGE ||
   const api = {
     call,
     errors,
+    /** Подписка на событие протокола (например, Fetch.requestPaused). @returns {() => void} отписка */
+    on(method, fn) {
+      if (!handlers.has(method)) handlers.set(method, new Set());
+      handlers.get(method).add(fn);
+      return () => handlers.get(method).delete(fn);
+    },
     /** Открывает адрес и ждёт загрузки. */
     async go(url, waitMs = 1500) {
       await call('Page.navigate', { url });

@@ -4,6 +4,9 @@
 //   3. Новая версия (в сборке изменён файл и версия кэша) — в главном меню «Доступна новая версия»;
 //      «Обновить» — страница перезагружена, кэш только новой версии, надписи больше нет.
 // Снимок меню с предложением — process/17a_shots/update-offer.png.
+// Этап 17б (перед шагом 1, в чистом профиле): код не загрузился — «Не удалось загрузить игру» и «Повторить»;
+// загрузка остановлена на листе текстур — полоса и шаг «Текстуры»; конец загрузки — экран скрыт, в главном
+// меню версия сборки. Снимки — process/17b_shots/ (loading-error.png, loading.png, main-menu.png).
 // Инструмент разработки: не входит в игру.
 
 import { spawn } from 'node:child_process';
@@ -19,6 +22,8 @@ const PORT = 8093;
 const URL_ = `http://localhost:${PORT}/`;
 /** Снимок главного меню с предложением обновиться. */
 const SHOTS = join(ROOT, 'process/17a_shots');
+/** Снимки экрана загрузки и главного меню (этап 17б). */
+const SHOTS_17B = join(ROOT, 'process/17b_shots');
 
 const results = [];
 function check(name, ok, detail = '') {
@@ -48,6 +53,33 @@ try {
   const first = build({ outDir: out });
   server = await startServer(out);
   browser = await launchBrowser({ port: 9383 });
+  mkdirSync(SHOTS_17B, { recursive: true });
+
+  // 0а. Код игры не загрузился (запрос main.js оборван).
+  await browser.call('Fetch.enable', { patterns: [{ urlPattern: '*client/src/main.js*' }] });
+  let off = browser.on('Fetch.requestPaused', (p) => browser.call('Fetch.failRequest', { requestId: p.requestId, errorReason: 'Failed' }));
+  await browser.go(URL_, 500);
+  const failedShown = await browser.waitFor("!document.getElementById('loading-error').hidden && document.querySelector('[data-loading=\"retry\"]')", 5000);
+  check('код не загрузился: «Не удалось загрузить игру» и «Повторить»', failedShown);
+  if (failedShown) await browser.shot(join(SHOTS_17B, 'loading-error.png'));
+  off();
+  await browser.call('Fetch.disable');
+
+  // 0б. Загрузка остановлена на листе текстур atlas.png.
+  const paused = [];
+  await browser.call('Fetch.enable', { patterns: [{ urlPattern: '*client/assets/sprites/atlas.png*' }] });
+  off = browser.on('Fetch.requestPaused', (p) => paused.push(p.requestId));
+  await browser.go(URL_, 300);
+  const midway = await browser.waitFor("!document.getElementById('loading-screen').hidden && document.querySelector('.loading-step').textContent.startsWith('Текстуры')", 8000);
+  const width = parseFloat(await browser.js("document.querySelector('.loading-fill').style.width")) || 0;
+  check('загрузка: экран загрузки, шаг «Текстуры», полоса не пустая и не полная', midway && width > 0 && width < 100, `${await browser.js("document.querySelector('.loading-step').textContent")}, ${width}%`);
+  if (midway) await browser.shot(join(SHOTS_17B, 'loading.png'));
+  off();
+  for (const requestId of paused) await browser.call('Fetch.continueRequest', { requestId });
+  await browser.call('Fetch.disable');
+  const loaded = await browser.waitFor(`document.getElementById('loading-screen').hidden && document.querySelector('.main-menu-version')?.textContent === 'Версия ${first.version}'`, 8000);
+  check('конец загрузки: экран скрыт, в главном меню версия сборки', loaded, `«${await browser.js("document.querySelector('.main-menu-version')?.textContent ?? ''")}»`);
+  if (loaded) await browser.shot(join(SHOTS_17B, 'main-menu.png'));
 
   // 1. Первое посещение.
   await browser.go(URL_, 2000);

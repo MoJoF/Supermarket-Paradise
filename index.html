@@ -15,6 +15,18 @@
   <link rel="stylesheet" href="client/styles/main.css">
 </head>
 <body>
+  <!-- Экран загрузки (этап 17б): виден сразу, до загрузки кода; прогресс ведёт loading-screen.js,
+       ошибку загрузки — loading-boot.js. -->
+  <div id="loading-screen">
+    <p class="loading-title">Supermarket Paradise</p>
+    <div class="loading-bar" role="progressbar" aria-label="Загрузка" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="loading-fill"></div></div>
+    <p class="loading-step" role="status">Код игры</p>
+    <div id="loading-error" hidden>
+      <p>Не удалось загрузить игру. Проверьте подключение к интернету</p>
+      <button type="button" data-loading="retry">Повторить</button>
+    </div>
+  </div>
+
   <canvas id="game-canvas"></canvas>
 
   <!-- Сенсорное управление: показывается на устройствах с тачскрином (см. main.css). -->
@@ -121,6 +133,7 @@
     <p class="rotate-hint">Игра работает в горизонтальной ориентации</p>
   </div>
 
+  <script src="client/src/core/loading-boot.js"></script>
   <script type="module" src="client/src/main.js"></script>
 </body>
 </html>

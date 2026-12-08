@@ -3,6 +3,7 @@ import { GameLoop } from './core/game-loop.js';
 import { installGlobalErrorHandlers, reportError } from './core/error-reporter.js';
 import { applyUpdate, registerServiceWorker } from './core/service-worker-register.js';
 import { BUILD } from './core/build-info.js';
+import { LoadingScreen } from './core/loading-screen.js';
 import { Game } from './game/game.js';
 import { GamepadInput } from './input/gamepad.js';
 import { InputManager, PAD_KINDS } from './input/input-manager.js';
@@ -52,6 +53,9 @@ import { INDICATOR_SIZE, RESTART_BUTTON_Y, drawConnectionDetails, drawConnection
 import { restoreGame, serializeGame } from './game/save/save-format.js';
 
 installGlobalErrorHandlers(window);
+
+// Экран загрузки (этап 17б): код уже загружен, дальше — шрифт и листы текстур.
+const loading = new LoadingScreen(document.getElementById('loading-screen'), { sheets: Object.keys(SHEET_FILES).length });
 
 // В сборке (dist) отладка выключена: работают только ?pad= и ?server= (решение пользователя S17а-2а 2026-12-08).
 const RELEASE_PARAMS = new Set(['pad', 'server']);
@@ -502,6 +506,7 @@ const mainMenu = new MainMenu(document.getElementById('main-menu'), {
   onFind: () => roomBrowser.open(),
   // Новая версия скачана (сборка, S17а-1а): «Обновить» включает её и перезагружает страницу.
   updateReady: () => updateReady,
+  version: BUILD.version,
   onUpdate: () => {
     saveNow();
     applyUpdate();
@@ -759,8 +764,10 @@ const showInputDebug = debug.has('input');
 async function start() {
   // Шрифт и текстуры нужно дождаться до первой отрисовки.
   const [assets] = await Promise.all([
-    loadAssets(),
-    document.fonts.load(PIXEL_FONT, 'ТОРГОВЫЙ ЗАЛ').catch((error) => reportError('font', error)),
+    loadAssets({ onProgress: () => loading.sheetLoaded() }),
+    document.fonts.load(PIXEL_FONT, 'ТОРГОВЫЙ ЗАЛ')
+      .catch((error) => reportError('font', error))
+      .finally(() => loading.fontLoaded()),
   ]);
 
   loop = new GameLoop({
@@ -924,6 +931,7 @@ async function start() {
   });
   // Главное меню при запуске (этап 13): «Продолжить» / «Новый магазин» / «Удалить магазин».
   if (!devSession) mainMenu.show();
+  loading.finish();
   loop.start();
   // Закрытие или перезагрузка вкладки — сохранить (S13-2).
   window.addEventListener('pagehide', () => {
@@ -951,7 +959,10 @@ async function start() {
   });
 }
 
-start().catch((error) => reportError('start', error));
+start().catch((error) => {
+  reportError('start', error);
+  loading.fail();
+});
 registerServiceWorker({
   onUpdateReady: () => {
     updateReady = true;
