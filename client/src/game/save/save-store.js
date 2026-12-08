@@ -10,13 +10,43 @@
 // Запись: { format, savedAt, day, balanceCents, checksum, data }. Контрольная сумма ловит обрезанную или
 // испорченную запись. Загрузка: основное → резервные по порядку; первое целое и проверенное — загружается
 // (docs/11 §15: «последний доступный целый источник»).
+//
+// Полученные достижения хранятся ещё и отдельно (achievements): откат на резервную копию их не забирает
+// (docs/11, docs/12; решение пользователя S16д-8а 2026-12-08). Удаляются вместе с магазином (docs/12 §8).
 
 import { SAVE_VERSION, SaveError, restoreGame, serializeGame } from './save-format.js';
+import { CARDS } from '../achievements/achievements.js';
 
 export const SAVE_KEYS = Object.freeze({
   main: 'supermarket-paradise.save.main',
   backups: ['supermarket-paradise.save.backup.1', 'supermarket-paradise.save.backup.2', 'supermarket-paradise.save.backup.3'],
+  achievements: 'supermarket-paradise.save.achievements',
 });
+
+const CARD_IDS = new Set(CARDS.map((c) => c.id));
+
+/**
+ * Полученные достижения из отдельной записи. Повреждённая или пустая запись — пустой список
+ * (достижения из самого сохранения при этом остаются).
+ * @returns {string[]}
+ */
+export function readEarned(storage) {
+  const text = storage?.getItem(SAVE_KEYS.achievements);
+  if (!text) return [];
+  try {
+    const record = JSON.parse(text);
+    if (!Array.isArray(record?.earned) || checksum(JSON.stringify(record.earned)) !== record.checksum) return [];
+    return record.earned.filter((id) => CARD_IDS.has(id));
+  } catch {
+    return []; // испорченная запись — как отсутствующая
+  }
+}
+
+/** Записывает полученные достижения: прежние из отдельной записи + магазина (только добавляются). */
+function writeEarned(storage, game) {
+  const earned = [...new Set([...readEarned(storage), ...game.achievements.earned])].sort();
+  storage.setItem(SAVE_KEYS.achievements, JSON.stringify({ checksum: checksum(JSON.stringify(earned)), earned }));
+}
 
 /** Интервал автосохранения, мс (S13-2). */
 export const AUTOSAVE_INTERVAL_MS = 30_000;
@@ -81,6 +111,7 @@ export function writeSave(storage, game, { rotate = false, now } = {}) {
       }
       storage.setItem(keys[0], record);
     }
+    writeEarned(storage, game);
     return { ok: true };
   } catch (error) {
     return { ok: false, reason: error?.name === 'QuotaExceededError' ? 'Не хватает места в браузере' : String(error?.message ?? error) };
@@ -102,6 +133,7 @@ export function readSave(storage) {
     any = true;
     try {
       const game = restoreGame(parseRecord(text));
+      for (const id of readEarned(storage)) game.achievements.earned.add(id);
       return i === 0 ? { game, source: 'main', problems } : { game, source: 'backup', backupIndex: i, problems };
     } catch (error) {
       problems.push(`${i === 0 ? 'Основное сохранение' : `Резервная копия ${i}`}: ${error.message}`);
@@ -131,5 +163,5 @@ export function hasSave(storage) {
 /** Удаляет магазин целиком: основное и резервные (docs/12 §8: вместе с достижениями и статистикой). */
 export function deleteSave(storage) {
   if (!storage) return;
-  for (const key of [SAVE_KEYS.main, ...SAVE_KEYS.backups]) storage.removeItem(key);
+  for (const key of [SAVE_KEYS.main, ...SAVE_KEYS.backups, SAVE_KEYS.achievements]) storage.removeItem(key);
 }

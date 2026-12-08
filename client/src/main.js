@@ -1,7 +1,8 @@
 import { GAME_CONFIG } from './core/config.js';
 import { GameLoop } from './core/game-loop.js';
 import { installGlobalErrorHandlers, reportError } from './core/error-reporter.js';
-import { registerServiceWorker } from './core/service-worker-register.js';
+import { applyUpdate, registerServiceWorker } from './core/service-worker-register.js';
+import { BUILD } from './core/build-info.js';
 import { Game } from './game/game.js';
 import { GamepadInput } from './input/gamepad.js';
 import { InputManager, PAD_KINDS } from './input/input-manager.js';
@@ -52,7 +53,12 @@ import { restoreGame, serializeGame } from './game/save/save-format.js';
 
 installGlobalErrorHandlers(window);
 
-const params = new URLSearchParams(window.location.search);
+// В сборке (dist) отладка выключена: работают только ?pad= и ?server= (решение пользователя S17а-2а 2026-12-08).
+const RELEASE_PARAMS = new Set(['pad', 'server']);
+const urlParams = new URLSearchParams(window.location.search);
+const params = BUILD.release ? new URLSearchParams([...urlParams].filter(([key]) => RELEASE_PARAMS.has(key))) : urlParams;
+/** Новая версия игры скачана и ждёт «Обновить» в главном меню (только в сборке). */
+let updateReady = false;
 // ?debug=a,b — несколько отладочных режимов через запятую.
 const debug = new Set((params.get('debug') ?? '').split(',').filter(Boolean));
 
@@ -494,6 +500,12 @@ const mainMenu = new MainMenu(document.getElementById('main-menu'), {
   },
   // «Найти комнату» (этап 14в): экран списка поверх главного меню.
   onFind: () => roomBrowser.open(),
+  // Новая версия скачана (сборка, S17а-1а): «Обновить» включает её и перезагружает страницу.
+  updateReady: () => updateReady,
+  onUpdate: () => {
+    saveNow();
+    applyUpdate();
+  },
   onCancelJoin: () => net.disconnect(),
   // «Вернуться в комнату» (этап 14б): пока сервер ждёт; состояние комнаты придёт от сервера.
   resumable: () => net.resumeInfo(),
@@ -940,4 +952,9 @@ async function start() {
 }
 
 start().catch((error) => reportError('start', error));
-registerServiceWorker();
+registerServiceWorker({
+  onUpdateReady: () => {
+    updateReady = true;
+    if (mainMenu.isOpen) mainMenu.render();
+  },
+});

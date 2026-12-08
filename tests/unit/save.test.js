@@ -126,3 +126,23 @@ test('хранилище: основное повреждено — загруж
   assert.equal(hasSave(storage), false);
   assert.equal(readSave(storage).empty, true);
 });
+
+// docs/11, docs/12 (S16д-8а): полученные достижения не откатываются вместе с резервной копией;
+// удаляются вместе с магазином (docs/12 §8).
+test('достижения: откат на резервную копию их сохраняет; удаление магазина удаляет и их', () => {
+  const storage = memoryStorage();
+  const game = new Game({ rng: () => 0.3 });
+  writeSave(storage, game, { rotate: true }); // копия без достижений
+  game.achievements.earned.add('first-day:1');
+  writeSave(storage, game);
+  storage.setItem(SAVE_KEYS.main, '{испорчено');
+  const loaded = readSave(storage);
+  assert.equal(loaded.source, 'backup');
+  assert.ok(loaded.game.achievements.earned.has('first-day:1'), 'достижение осталось после отката');
+  // Повреждённая отдельная запись — не мешает загрузке.
+  storage.setItem(SAVE_KEYS.achievements, '{испорчено');
+  assert.ok(readSave(storage).game);
+  deleteSave(storage);
+  assert.equal(storage.getItem(SAVE_KEYS.achievements), null);
+  assert.equal(hasSave(storage), false);
+});

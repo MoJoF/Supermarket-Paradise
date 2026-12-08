@@ -107,9 +107,9 @@ test('два игрока берут коробку из одной ячейки
   if (reachable) assert.equal(holders, 1, 'первый игрок взял коробку');
 });
 
-// Сейчас гость выкладывает на стеллаж, который Host держит в переносе (товар переезжает вместе со стеллажом).
-// docs/14 §4.5: «взаимодействие с оборудованием во время его перемещения недоступно» — ждёт решения S16д-5.
-test('стеллаж в переносе у Host: гость не может выложить на него товар (docs/14 §4.5)', { todo: 'S16д-5' }, () => {
+// Стеллаж, который Host держит в переносе, — недоступная цель для гостя.
+// docs/14 §4.5: «взаимодействие с оборудованием во время его перемещения недоступно» (S16д-5а).
+test('стеллаж в переносе у Host: гость не может выложить на него товар (docs/14 §4.5)', () => {
   const { game, host, guest } = twoPlayers();
   const shelf = atShelf(game, host, guest);
   host.player.placeAtTile(SCENE_ID.OFFICE, 2, 6);
@@ -126,4 +126,52 @@ test('стеллаж в переносе у Host: гость не может в�
   for (let i = 0; i < 20; i += 1) both(game, idle);
   assert.equal(onShelf(shelf, 'bread'), 0, 'на стеллаж в переносе не выложено');
   assert.equal(guest.carrying.count, 10);
+});
+
+// docs/14 §4.4 (S16д-6а): задерживают одновременно — задерживает ближайший, даже если он позже по порядку входа.
+test('два игрока задерживают одного вора: задерживает ближайший (гость ближе Host)', () => {
+  const { game, host, guest } = twoPlayers();
+  game.startWorkDay();
+  game.customers.plan.schedule = [];
+  const shelf = game.hall.objects.find((o) => o.type === 'shelf-small');
+  addToSlot(shelf, 0, 'bread', 8);
+  const thief = game.customers.spawn(game, game.hall, { thief: true });
+  thief.quota = 2;
+  for (let t = 0; t < 60 && thief.state !== 'fleeing'; t += DT) both(game, idle);
+  assert.equal(thief.state, 'fleeing');
+  // Оба в радиусе задержания, гость ближе.
+  host.player.x = thief.x + 20;
+  host.player.y = thief.y;
+  host.player.sceneId = SCENE_ID.HALL;
+  guest.player.x = thief.x + 6;
+  guest.player.y = thief.y;
+  guest.player.sceneId = SCENE_ID.HALL;
+  const events = both(game, press);
+  const detains = events.filter((e) => e.type === 'detain');
+  assert.equal(detains.length, 1, 'задержан один раз');
+  assert.equal(detains[0].sessionId, 'p2', 'задержал ближайший — гость');
+  assert.equal(isDetainable(thief), false);
+});
+
+// docs/14 §8.3 (S16д-4а): переносимая коробка при закрытии магазина остаётся на полу под игроком.
+test('конец дня: коробка в руках у каждого игрока падает на пол под ним', () => {
+  const { game, host, guest } = twoPlayers();
+  game.startWorkDay();
+  game.customers.plan.schedule = [];
+  host.player.placeAtTile(SCENE_ID.HALL, 6, 6);
+  guest.player.placeAtTile(SCENE_ID.WAREHOUSE, 3, 4);
+  const a = createBox(game.objectIds, { productId: 'bread', count: 5, unitCostCents: 100 });
+  const b = createBox(game.objectIds, { productId: 'salt', count: 7, unitCostCents: 50 });
+  host.carrying = a;
+  guest.carrying = b;
+  const hostAt = { x: host.player.x, y: host.player.y };
+  game.day.minutes = 22 * 60;
+  assert.equal(game.endWorkDay().ok, true);
+  assert.equal(host.carrying, null);
+  assert.equal(guest.carrying, null);
+  const onFloorA = game.hall.items.find((i) => i.id === a.id);
+  const onFloorB = game.scenes.get(SCENE_ID.WAREHOUSE).items.find((i) => i.id === b.id);
+  assert.ok(onFloorA && onFloorB, 'обе коробки на полу своей сцены');
+  assert.ok(Math.hypot(onFloorA.x - hostAt.x, onFloorA.y - hostAt.y) < 8, 'под игроком');
+  assert.equal(onFloorA.count + onFloorB.count, 12, 'товар не потерян');
 });

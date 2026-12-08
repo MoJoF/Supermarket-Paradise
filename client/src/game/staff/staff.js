@@ -561,8 +561,10 @@ export class StaffSystem {
   #chooseRestock(game) {
     const hall = game.hall;
     const busy = new Set(this.members.filter((x) => x.task?.type === 'restock').map((x) => `${x.task.shelfId}|${x.task.productId}`));
+    // Стеллаж в переносе у игрока — не цель (docs/14 §4.5, S16д-5а).
+    const moving = game.movingObjectIds?.() ?? new Set();
     for (const shelf of hall.objects) {
-      if (!shelf.slots || !EQUIPMENT_TYPES[shelf.type].slotCount) continue;
+      if (!shelf.slots || !EQUIPMENT_TYPES[shelf.type].slotCount || moving.has(shelf.id)) continue;
       for (const slot of shelf.slots) {
         const productId = slot.assignedProductId;
         if (!productId || slot.count > RESTOCK_AT) continue;
@@ -612,6 +614,8 @@ export class StaffSystem {
         }
         return;
       }
+      // Стеллаж начали переносить — продавец ждёт, пока его поставят (docs/14 §4.5).
+      if (game.movingObjectIds?.().has(shelf.id)) return;
       if (!this.#tickAction(dt, m)) return;
       // Только в слоты с тем же товаром ассортимента: ассортимент не меняется (docs/06 §13).
       let moved = 0;

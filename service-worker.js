@@ -1,11 +1,15 @@
 // Service Worker: после первого посещения игра запускается без интернета (docs/PERFORMANCE_BUDGET §2).
 //
-// Стратегия (предварительная, не утверждена): ресурсы кэшируются при установке,
-// дальше «сначала сеть, при ошибке — кэш». Так обновления кода доходят до игрока,
-// а без сети работает кэшированная версия. Версия кэша меняется при изменении списка файлов.
-// Локальные сохранения (IndexedDB) этот файл не затрагивает.
+// Стратегия (этап 17а, решение пользователя S17а-1а 2026-12-08):
+//   сборка (npm run build, RELEASE = true) — «сначала кэш»: игра целиком из кэша своей версии, файлы старой и
+//     новой версии не смешиваются (DEPLOYMENT §4.5). Новая версия скачивается в фоне и ждёт; главное меню
+//     показывает «Доступна новая версия» — по «Обновить» страница присылает skip-waiting и перезагружается;
+//   разработка (npm start, RELEASE = false) — «сначала сеть, при ошибке — кэш»: правки видны сразу.
+// Версию кэша в сборке ставит tools/build.mjs (хеш содержимого); в исходниках — вручную при изменении списка.
+// Сохранения (localStorage) этот файл не затрагивает.
 
-const CACHE_NAME = 'supermarket-paradise-v67';
+const CACHE_NAME = 'supermarket-paradise-v69';
+const RELEASE = false;
 
 const PRECACHE = [
   './',
@@ -22,6 +26,7 @@ const PRECACHE = [
   './client/assets/sprites/ui-box.png',
   './client/assets/sprites/extra.png',
   './client/src/main.js',
+  './client/src/core/build-info.js',
   './client/src/core/config.js',
   './client/src/core/error-reporter.js',
   './client/src/core/game-loop.js',
@@ -125,7 +130,12 @@ const PRECACHE = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()),
+    caches
+      .open(CACHE_NAME)
+      // cache: 'reload' — мимо HTTP-кэша браузера, чтобы в новую версию не попал старый файл.
+      .then((cache) => cache.addAll(PRECACHE.map((url) => new Request(url, { cache: 'reload' }))))
+      // Сборка: новая версия ждёт «Обновить» в главном меню; разработка: включается сразу.
+      .then(() => (RELEASE ? undefined : self.skipWaiting())),
   );
 });
 
@@ -145,8 +155,25 @@ self.addEventListener('fetch', (event) => {
   // Только свой origin. WebSocket и чужие запросы не трогаем.
   if (url.origin !== self.location.origin) return;
 
-  event.respondWith(networkFirst(request));
+  event.respondWith(RELEASE ? cacheFirst(request) : networkFirst(request));
 });
+
+// «Обновить» в главном меню (service-worker-register.js → applyUpdate).
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'skip-waiting') self.skipWaiting();
+});
+
+/** Сборка: файл своей версии из кэша; навигация — index.html; чего нет в кэше — из сети без записи. */
+async function cacheFirst(request) {
+  const cache = await caches.open(CACHE_NAME);
+  const cached = await cache.match(request, { ignoreSearch: true });
+  if (cached) return cached;
+  if (request.mode === 'navigate') {
+    const index = await cache.match('./index.html');
+    if (index) return index;
+  }
+  return fetch(request);
+}
 
 async function networkFirst(request) {
   const cache = await caches.open(CACHE_NAME);

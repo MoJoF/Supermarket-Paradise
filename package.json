@@ -6,10 +6,13 @@
   "description": "Supermarket Paradise — browser 2D top-down supermarket simulator",
   "scripts": {
     "start": "node tools/dev-server.mjs",
+    "build": "node tools/build.mjs",
+    "serve:dist": "node tools/build.mjs && node tools/dev-server.mjs --dir dist --port 8082",
     "test": "node --test \"tests/**/*.test.js\"",
     "server": "node server/index.mjs",
     "check:devices": "node tools/check/devices.mjs",
     "check:chaos": "node tools/check/chaos.mjs",
+    "check:pwa": "node tools/check/pwa.mjs",
     "balance": "node tools/balance/autoplay.mjs && node tools/balance/summary.mjs"
   },
   "dependencies": {

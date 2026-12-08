@@ -42,14 +42,22 @@
 
 Части 16а–16д сделаны, отчёты — `process/16A_PERF_REPORT.md`, `16B_NET_REPORT.md`, `16V_DEVICES_REPORT.md`, `16G_BALANCE_REPORT.md`, `16D_EDGE_REPORT.md`. Последний коммит пользователя — 231ced2 «Оптимизация и тестирование.»; после него не закоммичено: 16д (тесты крайних случаев, хаос-бот, проверка «Итоги дня» в `save-format.js`, SW v67) и записи в docs / process. Коммитить — только по просьбе пользователя.
 
-**Ждут ответа пользователя — вопросы S16д-4…8** (`process/16D_EDGE_REPORT.md`, раздел «Вопросы пользователю»; `02`). Расхождения кода с docs/14, игру не ломают:
+**Ответы S16д-4…8 внесены 2026-12-08 (4а 5а 6а 7а 8а, `04_WORK_LOG`); этап 16 закрыт.** Были вопросы S16д-4…8 (`process/16D_EDGE_REPORT.md`, раздел «Вопросы пользователю»; `02`). Расхождения кода с docs/14, игру не ломают:
 1. S16д-4 — коробка в руках в конце дня остаётся в руках; docs/14 §8.3 — на пол под игроком. а) по docs (Рекомендую); б) оставить, поправить docs.
 2. S16д-5 — на стеллаж в переносе другой игрок может выкладывать и забирать; docs/14 §4.5 — недоступно. а) по docs, причина «Стеллаж переносят» (Рекомендую); б) оставить. Тест уже написан с пометкой `todo: 'S16д-5'` (`tests/unit/edge-multiplayer.test.js`) — при «а» снять пометку.
 3. S16д-6 — вора задерживает первый по порядку обработки; docs/14 §4.4 — ближайший. а) по docs (Рекомендую); б) оставить.
 4. S16д-7 — уборщик моет пятно под предметом, предмет не переносит; docs/14 §9.4 — переносит. а) оставить, поправить docs (Рекомендую); б) по docs.
 5. S16д-8 — достижения откатываются вместе с резервной копией; docs/11, docs/12 — сохраняются. а) хранить отдельно от магазина, удалять вместе с ним (Рекомендую); б) оставить.
 
-**Дальше:** внести ответы (docs, код, тесты, `npm test`, `npm run check:chaos`), закрыть этап 16 → этап 17 (сначала вопросы) → Docker и Kamatera (после 17).
+## 2г. Этап 17 (2026-12-08)
+
+Ответы S17 и S17а — в `02`. Части: 17а (сделана) → 17б экран загрузки и стартовая страница → 17в сообщения об ошибках → 17г браузеры и финальное тестирование → 17д Docker и Kamatera. Перед каждой — план в `03` и одобрение.
+- Сборка: `tools/build.mjs` — только файлы PRECACHE; версия по содержимому; новый модуль без записи в PRECACHE — сборка остановится. `client/src/core/build-info.js` (`BUILD.release`, `BUILD.version`) — версию показывать в 17б.
+- SW: `RELEASE` (в исходниках false, в dist true). Обновление — `service-worker-register.js` (`onUpdateReady`, `applyUpdate`), кнопка «Обновить» в главном меню.
+- В сборке `params` в `main.js` — только `pad` и `server`.
+- Файлы в рабочей копии — CRLF (core.autocrlf=true), а Git Bash показывает их без \r: правки многострочного текста node-скриптом — нормализовать \r\n → \n и вернуть обратно. Python в системе нет.
+
+**Было после 16:** этап 17 (сначала вопросы) → Docker и Kamatera (в конце 17). Стеллаж в переносе — `game.movingObjectIds()`; задержание вора — `#resolveDetains` после шагов всех игроков; отдельная запись достижений — `SAVE_KEYS.achievements` в `save-store.js`. В папке не было `node_modules` — `npm ci` перед `npm test`.
 
 **Ещё ждут пользователя:** чек-листы на своих устройствах — 16б (сеть, `16B_NET_REPORT.md`) и 16в (телефон и геймпад, `16V_DEVICES_REPORT.md`; от п. 7 и 8 зависят кэш картинки полки и крупные кнопки).
 
@@ -80,7 +88,7 @@
 - `tools/balance/` — 16г: `npm run balance` (автоигра 30 дней, стратегии cautious / greedy / growth / idle / no-clean, `--days`, `--runs`), сводка — `process/16g_balance/summary.md` (повтор после решений S16г-4а/5а — `process/16g_balance_2/`, `--out`). Отчёт — `process/16G_BALANCE_REPORT.md`. Предел шагов на день — `MAX_DAY_STEPS`: зависший день отмечается `stuck`.
 - `tools/check/chaos.mjs` — 16д: `npm run check:chaos [--seeds 100 --days 5 --from 1]`, итог — `process/16d_chaos/chaos.json` (проблема — с последними 30 действиями). Крайние случаи — `tests/unit/edge-cases.test.js`, `edge-multiplayer.test.js`; старые сохранения — `tests/fixtures/saves/` (`make-save.mjs`). Отчёт — `process/16D_EDGE_REPORT.md`.
 - `tools/check/` — 16в: `npm run check:devices [screens] [pad] [perf]` (headless Edge: три экрана с сенсором, подменённый геймпад, FPS ×4; нужны `npm start` и `npm run server`). Отчёт — `process/16V_DEVICES_REPORT.md`.
-- `service-worker.js` — кэш **v67**. Новый модуль — в PRECACHE и поднять версию (тест `pwa` проверяет).
+- `service-worker.js` — кэш **v69** (в разработке; в сборке — хеш). Новый модуль — в PRECACHE и поднять версию (тест `pwa` проверяет).
 
 ## 4. Отладочные ссылки (`npm start` → http://localhost:8080)
 
@@ -92,7 +100,7 @@
 
 ## 5. Проверка и подводные камни
 
-- Тесты: `npm test` — **412/412**. Мультиплеер в Edge: свой сервер на другом порту (`node server/index.mjs --port 8091`) и `?debug=expose&server=ws://127.0.0.1:8091` — так не мешает серверу пользователя на 8081; бот-Host — Node-скрипт с ws (hello с `v: PROTOCOL_VERSION`). Edge удобно водить по CDP (`--remote-debugging-port`, `Input.dispatchKeyEvent` / `Input.insertText` для Enter и чата). Текст в python-скриптах правок: `\u…` внутри строк превращается в настоящие символы — регулярные выражения с ними писать node-скриптом. В тестах строительства баланс поднят до $15000 (старт $1500 мал для серии покупок).
+- Тесты: `npm test` — **479/479**. Мультиплеер в Edge: свой сервер на другом порту (`node server/index.mjs --port 8091`) и `?debug=expose&server=ws://127.0.0.1:8091` — так не мешает серверу пользователя на 8081; бот-Host — Node-скрипт с ws (hello с `v: PROTOCOL_VERSION`). Edge удобно водить по CDP (`--remote-debugging-port`, `Input.dispatchKeyEvent` / `Input.insertText` для Enter и чата). Текст в python-скриптах правок: `\u…` внутри строк превращается в настоящие символы — регулярные выражения с ними писать node-скриптом. В тестах строительства баланс поднят до $15000 (старт $1500 мал для серии покупок).
 - Скриншоты со сценарием: `node tools/cdp-take.mjs "<url>" <папка> wait:1500 "js:game.player.placeAtTile('hall',4,4)" down:ArrowUp up:ArrowUp shot:имя` (для `js:` нужен `debug=expose`). Простой снимок: `msedge --headless --disable-gpu --screenshot=<путь> --window-size=1280,720 --virtual-time-budget=4000 "<url>"`.
 - Сервер: `Start-Process node tools/dev-server.mjs` — слушает все интерфейсы (в сети: http://192.168.100.35:8080; геймпад и SW там не работают — нужен localhost / https). Остановка — только `Get-NetTCPConnection -LocalPort 8080 -State Listen | % { Stop-Process -Id $_.OwningProcess }`. Убивать все `node.exe` пользователь запретил. Если порт занят старым сервером, новый молча не стартует.
 - Многострочные правки и правки с `$` — python-скриптом (файл в scratchpad). `Set-Content -Encoding utf8` в PowerShell 5.1 добавляет BOM — не использовать.

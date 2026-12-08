@@ -1,3 +1,5 @@
 node_modules/
+# Production-сборка (npm run build, этап 17а)
+dist/
 # Снимки магазинов и диагностика игрового сервера (этап 14г)
 server/data/

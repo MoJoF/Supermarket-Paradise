@@ -271,6 +271,17 @@ export class Game {
     return this.sessionList.some((s) => s.cashier?.checkoutId === checkoutId);
   }
 
+  /**
+   * Оборудование, которое сейчас переносят в режиме строительства: с ним взаимодействовать нельзя
+   * (docs/14 §4.5, решение пользователя S16д-5а 2026-12-08).
+   * @returns {Set<string>}
+   */
+  movingObjectIds() {
+    const ids = new Set();
+    for (const s of this.sessions.values()) if (s.build?.held) ids.add(s.build.held.id);
+    return ids;
+  }
+
   /** Компьютером пользуется другой игрок (компьютер — один пользователь, docs/09 §8). */
   computerTakenByOther() {
     const me = this.#active;
@@ -508,6 +519,14 @@ export class Game {
     clearGoods(this.scenes);
     // Швабра возвращается в кабинет (docs/08 §11); пятна остаются (пользователь 2026-12-07).
     returnMop(this, GAME_CONFIG.tileSize);
+    // Коробка в руках остаётся на полу под игроком (docs/14 §8.3, решение пользователя S16д-4а 2026-12-08).
+    for (const s of this.sessions.values()) {
+      if (s.carrying?.kind !== 'box') continue;
+      const box = s.carrying;
+      s.carrying = null;
+      s.transfer = null;
+      dropItem(this.scenes.get(s.player.sceneId), box, s.player.x, s.player.y);
+    }
     // −1 за каждый отсутствующий товар (пользователь 2026-12-08); без штрафов за день — восстановление.
     const rep = this.rep.endDay();
     if (rep.missingAmount !== 0) this.notifications.push(`Репутация ${rep.missingAmount}: ${REASON_TEXT.missing} (${rep.missing})`, 'warning');
@@ -594,15 +613,46 @@ export class Game {
   update(dt, intent) {
     const intents = intent instanceof Map ? intent : new Map([[this.focusSession.id, intent]]);
     if (!this.#updateWorld(dt)) return [];
-    const all = [];
+    this.#detainAttempts = [];
+    const stepped = [];
     for (const session of this.sessionList) {
       // Игрок без связи стоит (этап 14б): его ввод не приходит, сервер ждёт возвращения.
       const own = session.offline ? IDLE_INTENT : intents.get(session.id) ?? IDLE_INTENT;
-      const events = this.#withSession(session, () => this.#updateSession(dt, own));
+      stepped.push([session, this.#withSession(session, () => this.#updateSession(dt, own))]);
+    }
+    this.#resolveDetains();
+    const all = [];
+    for (const [session, events] of stepped) {
       if (intent instanceof Map) for (const e of events) all.push({ ...e, sessionId: session.id });
       else if (session === this.focusSession) all.push(...events);
     }
     return all;
+  }
+
+  /** Попытки задержать вора за текущий шаг: { session, thiefId, distance, events }. */
+  #detainAttempts = [];
+
+  /**
+   * Несколько игроков за один шаг задерживают одного вора — задерживает ближайший (docs/14 §4.4,
+   * решение пользователя S16д-6а 2026-12-08); при равенстве — первый по порядку входа.
+   */
+  #resolveDetains() {
+    const winners = new Map();
+    for (const attempt of this.#detainAttempts) {
+      const best = winners.get(attempt.thiefId);
+      if (!best || attempt.distance < best.distance) winners.set(attempt.thiefId, attempt);
+    }
+    this.#detainAttempts = [];
+    for (const { session, thiefId, events } of winners.values()) {
+      const thief = this.customers.customers.find((c) => c.id === thiefId);
+      if (!thief) continue;
+      this.#withSession(session, () => {
+        if (!this.customers.detain(this, this.hall, thief)) return;
+        const event = { type: 'detain', targetId: thief.id };
+        events.push(event);
+        this.lastInteractionEvent = event;
+      });
+    }
   }
 
   /** Общий мир за шаг. @returns {boolean} false — игра стоит (поражение) */
@@ -763,9 +813,15 @@ export class Game {
     const targets = [];
     // С объектом, который обслуживает сотрудник, игрок взаимодействовать не может (docs/06 §8).
     const busy = this.staff.busyObjectIds();
+    const moving = this.movingObjectIds();
     for (const object of scene.objects) {
       const rect = objectRect(object, ts);
       const base = { sceneId: scene.id, kind: 'action', holdSeconds: 0, hintKey: 'interact' };
+      if (moving.has(object.id)) {
+        const reason = object.slots || object.cells ? 'Стеллаж переносят' : 'Оборудование переносят';
+        targets.push({ ...base, id: object.id, rect, available: false, unavailableReason: reason });
+        continue;
+      }
       if (busy.has(object.id)) {
         const reason = object.type === 'checkout' ? 'Касса занята' : 'Занято сотрудником';
         targets.push({ ...base, id: object.id, rect, available: false, unavailableReason: reason });
@@ -907,8 +963,12 @@ export class Game {
       return;
     }
     if (event.targetId.startsWith('thief:')) {
+      // Задержание — после шагов всех игроков: побеждает ближайший (#resolveDetains, docs/14 §4.4).
       const thief = this.customers.customers.find((c) => `thief:${c.id}` === event.targetId);
-      if (thief && this.customers.detain(this, this.hall, thief)) events.push({ type: 'detain', targetId: thief.id });
+      if (thief && isDetainable(thief)) {
+        const distance = Math.hypot(this.player.x - thief.x, this.player.y - thief.y);
+        this.#detainAttempts.push({ session: this.#active, thiefId: thief.id, distance, events });
+      }
       return;
     }
     if (event.targetId.includes('@')) {
@@ -1028,7 +1088,8 @@ export class Game {
     if (!transfer) return;
     const shelf = scene.objects.find((o) => o.id === transfer.shelfId);
     const box = this.carrying;
-    if (!intent.takeHeld || !shelf || !box) {
+    // Стеллаж начали переносить — забирать с него нельзя (docs/14 §4.5).
+    if (!intent.takeHeld || !shelf || !box || this.movingObjectIds().has(shelf.id)) {
       this.transfer = null;
       return;
     }

@@ -1,14 +1,20 @@
 // Локальный статический сервер для разработки (без зависимостей).
 // Нужен, потому что браузер не загружает ES-модули с file://.
-// Это инструмент разработки, а не игровой сервер: серверный стек не выбран (ADR-006).
+// Это инструмент разработки, а не игровой сервер.
+// --dir dist — отдавать сборку (npm run serve:dist, этап 17а); --port N — порт (иначе PORT или 8080).
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { networkInterfaces } from 'node:os';
 
-const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const PORT = Number(process.env.PORT) || 8080;
+const arg = (name) => {
+  const i = process.argv.indexOf(name);
+  return i > 0 ? process.argv[i + 1] : undefined;
+};
+const PROJECT_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const ROOT = resolve(PROJECT_ROOT, arg('--dir') ?? '.');
+const PORT = Number(arg('--port')) || Number(process.env.PORT) || 8080;
 // Все сетевые интерфейсы: игру можно открыть с телефона, планшета и других компьютеров в локальной сети
 // (просьба пользователя 2026-12-07). HOST=127.0.0.1 — только этот компьютер.
 const HOST = process.env.HOST || '0.0.0.0';
@@ -65,6 +71,7 @@ const server = createServer(async (req, res) => {
 server.listen(PORT, HOST, () => {
   const line = '='.repeat(60);
   console.log(line);
+  if (ROOT !== PROJECT_ROOT) console.log(`  Папка: ${ROOT}`);
   console.log(`  На этом компьютере:      http://localhost:${PORT}`);
   if (HOST !== '0.0.0.0') {
     console.log(`  Только этот компьютер (HOST=${HOST}).`);

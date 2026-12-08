@@ -25,8 +25,11 @@ export class MainMenu {
    * @param {{ summary: () => ({ day: number|null, balanceCents: number|null, defeat: boolean } | null),
    *   onContinue: () => { ok: boolean, reason?: string }, onNew: () => void, onDelete: () => void }} actions
    */
-  constructor(root, { summary, onContinue, onNew, onDelete, onJoin = null, onCancelJoin = () => {}, nickname = () => '', resumable = () => null, onResume = null, onFind = null }) {
+  constructor(root, { summary, onContinue, onNew, onDelete, onJoin = null, onCancelJoin = () => {}, nickname = () => '', resumable = () => null, onResume = null, onFind = null, updateReady = () => false, onUpdate = () => {} }) {
     this.root = root;
+    /** Новая версия игры скачана (этап 17а, S17а-1а): над кнопками — «Доступна новая версия» и «Обновить». */
+    this.updateReady = updateReady;
+    this.onUpdate = onUpdate;
     this.onFind = onFind;
     /** Причина исключения для окна «Вас исключили» (режим 'kicked'). */
     this.kickReason = '';
@@ -126,7 +129,9 @@ export class MainMenu {
 
   #onClick(action) {
     if (!action) return;
-    if (action === 'resume') {
+    if (action === 'update') {
+      this.onUpdate();
+    } else if (action === 'resume') {
       this.#resume();
     } else if (action === 'find') {
       this.onFind?.();
@@ -235,7 +240,11 @@ export class MainMenu {
     } else {
       const room = this.onResume ? this.resumable() : null;
       this.resumeShown = room?.code ?? null;
+      const update = this.updateReady()
+        ? '<p class="menu-note">Доступна новая версия</p><button type="button" data-main="update">Обновить</button>'
+        : '';
       buttons = `
+        ${update}
         ${room ? `<button type="button" data-main="resume">Вернуться в комнату ${escape(room.code)}</button>` : ''}
         ${save ? '<button type="button" data-main="continue">Продолжить</button>' : ''}
         <button type="button" data-main="new">Новый магазин</button>
