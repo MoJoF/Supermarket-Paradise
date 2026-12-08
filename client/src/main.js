@@ -28,6 +28,7 @@ import { defaultSettings, loadSettings, saveProfile } from './settings/settings-
 import { FpsMonitor } from './settings/fps-monitor.js';
 import { drawNotifications } from './rendering/hud.js';
 import { uiPanelSize } from './rendering/ui-container.js';
+import { EXTRA_SHEET_SIZE, EXTRA_SPRITES, SHEET_FILES } from './rendering/sprite-catalog.js';
 import { PauseMenu } from './ui/pause-menu.js';
 import { AchievementsScreen } from './ui/achievements-screen.js';
 import { MainMenu } from './ui/main-menu.js';
@@ -537,8 +538,10 @@ pauseButton.addEventListener('click', () => {
   pauseButton.blur();
   openPause();
 });
-/** Кнопка «||» в пикселях мира: справа сверху, под временем (ВРЕМЕННО, S12а-1). */
-const PAUSE_BUTTON = { x: GAME_CONFIG.width - 6 - 20, y: 32, size: 20 };
+/** Кнопка паузы в пикселях мира: справа сверху, под временем (ВРЕМЕННО, S12а-1). Вид — спрайт pause-button листа extra.png. */
+const PAUSE_SPRITE = EXTRA_SPRITES['pause-button'];
+const PAUSE_BUTTON = { x: GAME_CONFIG.width - 6 - PAUSE_SPRITE[2], y: 32, size: PAUSE_SPRITE[2] };
+pauseButton.style.backgroundImage = `url("${SHEET_FILES.extra}")`;
 const overlayCanvas = document.getElementById('overlay-canvas');
 overlayCanvas.width = GAME_CONFIG.width;
 overlayCanvas.height = GAME_CONFIG.height;
@@ -569,7 +572,7 @@ function indicatorBox() {
   return { x: clockLeft - 4 - INDICATOR_SIZE.w, y: 6 + Math.round((panelH - INDICATOR_SIZE.h) / 2), ...INDICATOR_SIZE };
 }
 
-/** Каждый кадр: меню, верхний холст и кнопка «||» повторяют положение и масштаб холста мира. */
+/** Каждый кадр: меню, верхний холст и кнопка паузы повторяют положение и масштаб холста мира. */
 function layoutOverlays() {
   const rect = view.canvas.getBoundingClientRect();
   pauseMenu.layout(rect);
@@ -583,7 +586,9 @@ function layoutOverlays() {
     top: `${rect.top + PAUSE_BUTTON.y * k}px`,
     width: `${PAUSE_BUTTON.size * k}px`,
     height: `${PAUSE_BUTTON.size * k}px`,
-    fontSize: `${8 * k}px`,
+    // Спрайт кнопки из листа: лист масштабируется вместе с холстом, сдвиг — на место спрайта.
+    backgroundSize: `${EXTRA_SHEET_SIZE.w * k}px ${EXTRA_SHEET_SIZE.h * k}px`,
+    backgroundPosition: `${-PAUSE_SPRITE[0] * k}px ${-PAUSE_SPRITE[1] * k}px`,
   });
   pauseButton.hidden = anyMenuOpen();
   const box = indicatorBox();

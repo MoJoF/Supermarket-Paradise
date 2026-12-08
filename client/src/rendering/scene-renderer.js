@@ -173,7 +173,7 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
     hintOffsetX: carrying ? 11 : 0,
     frameRect: frame,
     // За кассой над головой уже клавиши и счётчик товаров: сообщение — выше них.
-    headStack: carrying ? CARRIED_STACK_HEIGHT : game.cashier ? CASHIER_STACK_HEIGHT : 0,
+    headStack: carrying ? (carrying.kind === 'mop' ? MOP_STACK_HEIGHT : CARRIED_STACK_HEIGHT) : game.cashier ? CASHIER_STACK_HEIGHT : 0,
   });
   if (game.cashier) drawCashierHints(ctx, assets, game, footX, footY, ui, width);
   drawPopups(ctx, game, scene, cam, ts);
@@ -389,16 +389,16 @@ function drawDirt(ctx, assets, spot, cam, ts) {
   ctx.restore();
 }
 
-/** Швабра на полу (масштаб 1, как коробка): нижний край по центру в точке (x, y). */
+/** Швабра на полу (масштаб ×2, пользователь 2026-12-08): нижний край по центру в точке (x, y). */
 function drawMopLying(ctx, assets, x, y) {
   const rect = EXTRA_SPRITES['mop-floor'];
-  drawSheetRect(ctx, assets.extra, rect, x - Math.round(rect[2] / 2), y - rect[3], false, 1);
+  drawSheetRect(ctx, assets.extra, rect, x - rect[2], y - rect[3] * SPRITE_SCALE);
 }
 
-/** Швабра над головой (в руках), масштаб 1: нижним краем на bottomY. */
+/** Швабра над головой (в руках), масштаб ×2: нижним краем на bottomY. */
 function drawMopIcon(ctx, assets, centerX, bottomY) {
   const rect = EXTRA_SPRITES['mop-held'];
-  drawSheetRect(ctx, assets.extra, rect, Math.round(centerX - rect[2] / 2), Math.round(bottomY - rect[3]), false, 1);
+  drawSheetRect(ctx, assets.extra, rect, Math.round(centerX) - rect[2], Math.round(bottomY) - rect[3] * SPRITE_SCALE);
 }
 
 function itemDrawable(item) {
@@ -432,6 +432,8 @@ const CASHIER_STACK_HEIGHT = 38;
 
 /** Высота иконки коробки над головой, px (счётчик — слева от неё в той же строке). */
 const CARRIED_STACK_HEIGHT = 22;
+/** Высота швабры в руках над головой, px (mop-held ×2). */
+const MOP_STACK_HEIGHT = EXTRA_SPRITES['mop-held'][3] * SPRITE_SCALE;
 
 /** Иконка коробки (box.png, масштаб 1) над головой. */
 function drawCarriedIcon(ctx, assets, carried, centerX, bottomY, screenWidth, showCount = true) {

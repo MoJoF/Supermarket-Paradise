@@ -26,8 +26,9 @@ export const SHEET_FILES = Object.freeze({
  *   sidewalk, asphalt — блоки 32×32 = 2×2 тайла игры (как пол), рисуются ×2;
  *   door — дверь в тонкой стене (вид сбоку), ×2; road-dash-* — штрих разметки, ×2;
  *   dirt-* — пятна грязи, ×2; thief-mark — значок вора, ×2;
- *   mop-floor, mop-held — швабра на полу и в руках, ×1 (как коробка);
- *   icon-* — иконки HUD и уведомлений 8×8 (звезда и предупреждение 9 px), ×1.
+ *   mop-floor, mop-held — швабра на полу и в руках, ×2 (пользователь 2026-12-08);
+ *   icon-* — иконки HUD и уведомлений 8×8 (звезда и предупреждение 9 px), ×1;
+ *   pause-button — кнопка паузы целиком 20×20 (фон DOM-кнопки #pause-button), ×1 игрового пикселя.
  */
 export const EXTRA_SPRITES = Object.freeze({
   sidewalk: [0, 0, 32, 32],
@@ -49,6 +50,7 @@ export const EXTRA_SPRITES = Object.freeze({
   'icon-success': [51, 48, 8, 8],
   'icon-warning': [61, 48, 9, 8],
   'icon-error': [72, 48, 8, 8],
+  'pause-button': [106, 16, 20, 20],
 });
 
 /** Размер листа extra.png. */

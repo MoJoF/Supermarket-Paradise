@@ -880,17 +880,18 @@ body {
   color: #f5d76e;
 }
 
-/* Кнопка паузы «||» справа сверху под временем (S12а-1; положение ВРЕМЕННОЕ). Положение и размер — main.js. */
+/* Кнопка паузы справа сверху под временем (S12а-1; положение ВРЕМЕННОЕ). Положение, размер и спрайт
+   (pause-button листа extra.png, этап 15б) — main.js. */
 #pause-button {
   position: fixed;
   z-index: 45;
   box-sizing: border-box;
   padding: 0;
-  border: 0.15em solid #5b6b4f;
-  background: #e9f1d8;
-  color: #2f3b2f;
-  font-family: 'Press Start 2P', monospace;
-  line-height: 1;
+  border: 0;
+  background-color: transparent;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
   cursor: pointer;
   touch-action: manipulation;
 }

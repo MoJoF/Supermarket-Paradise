@@ -31,6 +31,9 @@ const PALETTE = {
   R: '#f0abab', // розово-красный
   N: '#97c4aa', // зелёный
   U: '#97abd4', // голубой
+  n: '#c8dcbe', // светло-зелёный (кнопки UI атласа)
+  C: '#a0cac2',
+  E: '#87afbb',
 };
 
 const ART = {
@@ -204,6 +207,29 @@ const ART = {
     '.OYYYYYO.',
     'OYYYOYYYO',
     'OOOOOOOOO',
+  ],
+  // Кнопка паузы: светло-зелёная кнопка как ui-button-small атласа, две тёмные полоски.
+  'pause-button': [
+    '..WWWWWWWWWWWWWWWW..',
+    '.WEnnnnnnnnnnnnnnEW.',
+    'WEnnnnnnnnnnnnnnnnEW',
+    'WEnnnnnnnnnnnnnnnnEW',
+    'WCnnnnnnnnnnnnnnnnEW',
+    'WCnnnnOOnnnnOOnnnnEW',
+    'WCnnnnOOnnnnOOnnnnEW',
+    'WCnnnnOOnnnnOOnnnnEW',
+    'WCnnnnOOnnnnOOnnnnEW',
+    'WCnnnnOOnnnnOOnnnnEW',
+    'WCnnnnOOnnnnOOnnnnEW',
+    'WCnnnnOOnnnnOOnnnnEW',
+    'WCnnnnOOnnnnOOnnnnEW',
+    'WCnnnnOOnnnnOOnnnnEW',
+    'WCnnnnnnnnnnnnnnnnEW',
+    'WCnnnnnnnnnnnnnnnnEW',
+    'WGCwwwwwwwwwwwwwwCGW',
+    'WEGGGGGGGGGGGGGGGGEW',
+    '.WECCCCCCCCCCCCCCEW.',
+    '..WWWWWWWWWWWWWWWW..',
   ],
   'icon-error': [
     '..OOOO..',
