@@ -247,6 +247,10 @@ export function validateSave(data) {
   const d = data.day;
   check(d && isInt(d.day) && d.day >= 1 && DAY_PHASES.has(d.phase), 'День');
   check(Number.isFinite(d.minutes) && d.minutes >= DAY_START_MINUTES && d.minutes <= DAY_END_MINUTES, 'Время');
+  // Итоги дня: нет или объект с оставшимся временем показа (16д: испорченное поле роняло игру после загрузки).
+  const summary = data.daySummary;
+  check(summary == null || (typeof summary === 'object' && Number.isFinite(summary.remaining)), 'Итоги дня');
+  check(d.phase !== 'summary' || summary, 'Итоги дня: нет данных'); // без них экран итогов не закончится
   check(data.plan && Array.isArray(data.plan.schedule), 'План покупателей');
   check(data.staff && Array.isArray(data.staff.members) && isInt(data.staff.nextId), 'Сотрудники');
   for (const m of data.staff.members) {

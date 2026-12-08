@@ -38,6 +38,25 @@
 
 Ответы S15 в `02`: 15а звуки (сделано, пользователь: «Звуки норм») → 15б недостающая графика (сделано: `sprites/extra.png`, координаты `EXTRA_SPRITES`, генератор `tools/draw-extra-sprites.mjs`, PNG — `tools/png.mjs`; иконка в панели — опция `icon` у `drawUiPanel`) → 15в пресеты (сделано: `settings/graphics-presets.js` — пресеты, `matchPreset`, автоподбор `detectPreset`; `rendering/decor.js` — места декора; тени и декор — `ui.shadows` / `ui.decor` в `renderScene`) → 15г согласованность. Перед каждой частью — план и одобрение.
 
+## 2в. Этап 16 — где остановились (2026-12-08)
+
+Части 16а–16д сделаны, отчёты — `process/16A_PERF_REPORT.md`, `16B_NET_REPORT.md`, `16V_DEVICES_REPORT.md`, `16G_BALANCE_REPORT.md`, `16D_EDGE_REPORT.md`. Последний коммит пользователя — 231ced2 «Оптимизация и тестирование.»; после него не закоммичено: 16д (тесты крайних случаев, хаос-бот, проверка «Итоги дня» в `save-format.js`, SW v67) и записи в docs / process. Коммитить — только по просьбе пользователя.
+
+**Ждут ответа пользователя — вопросы S16д-4…8** (`process/16D_EDGE_REPORT.md`, раздел «Вопросы пользователю»; `02`). Расхождения кода с docs/14, игру не ломают:
+1. S16д-4 — коробка в руках в конце дня остаётся в руках; docs/14 §8.3 — на пол под игроком. а) по docs (Рекомендую); б) оставить, поправить docs.
+2. S16д-5 — на стеллаж в переносе другой игрок может выкладывать и забирать; docs/14 §4.5 — недоступно. а) по docs, причина «Стеллаж переносят» (Рекомендую); б) оставить. Тест уже написан с пометкой `todo: 'S16д-5'` (`tests/unit/edge-multiplayer.test.js`) — при «а» снять пометку.
+3. S16д-6 — вора задерживает первый по порядку обработки; docs/14 §4.4 — ближайший. а) по docs (Рекомендую); б) оставить.
+4. S16д-7 — уборщик моет пятно под предметом, предмет не переносит; docs/14 §9.4 — переносит. а) оставить, поправить docs (Рекомендую); б) по docs.
+5. S16д-8 — достижения откатываются вместе с резервной копией; docs/11, docs/12 — сохраняются. а) хранить отдельно от магазина, удалять вместе с ним (Рекомендую); б) оставить.
+
+**Дальше:** внести ответы (docs, код, тесты, `npm test`, `npm run check:chaos`), закрыть этап 16 → этап 17 (сначала вопросы) → Docker и Kamatera (после 17).
+
+**Ещё ждут пользователя:** чек-листы на своих устройствах — 16б (сеть, `16B_NET_REPORT.md`) и 16в (телефон и геймпад, `16V_DEVICES_REPORT.md`; от п. 7 и 8 зависят кэш картинки полки и крупные кнопки).
+
+**Осторожно с git stash:** у пользователя есть своя запись `stash@{0}` (WIP on f9eef5b) — не трогать. Временно откатывать файлы — только копией файла, не `git stash`.
+
+**Серверы для проверок:** `npm start` (8080) и игровой сервер `node server/index.mjs` (8081). Останавливать только по порту (`Get-NetTCPConnection -LocalPort <порт> -State Listen | % { Stop-Process -Id $_.OwningProcess }`), не все node.exe.
+
 ## 3. Карта кода
 
 - **Мультиплеер (14а).** `game/player/player-session.js` — состояние игрока. В `Game` поля игрока (`player`, `carrying`, `cashier`, `computerOpen`, `build`, `menuOpen`, `transfer`, `interaction`) — геттеры **текущей сессии** (`#active`: во время шага игрока — он, иначе `focusId`). Код, которому нужен другой игрок, — через `game.asSession(id, fn)` или `game.sessionList`. Первая сессия — Host (её сохраняет `serializeGame`).
@@ -59,8 +78,9 @@
 - `client/src/settings/` — `settings-store.js` (настройки устройства, localStorage), `fps-monitor.js`. `ui/pause-menu.js`, `ui/settings-screen.js`, `ui/touch-layout-editor.js`, `ui/menu-navigation.js` — меню паузы (этап 12а). Уведомления и FPS рисуются в `main.js` на `#overlay-canvas`, не в `renderScene`.
 - `tools/perf/` — замеры этапа 16а: `stress.mjs` (нагрузочные сценарии, работают и в Node, и в браузере через `import('/tools/perf/stress.mjs')`), `bench-sim.mjs` (шаг симуляции, `long N` — N дней подряд). Отчёт — `process/16A_PERF_REPORT.md`. Сеть (16б): `bench-net.mjs` (боты — настоящий `NetClient`; сервер отдельным процессом `net-server.mjs`; `one --players 8 --scenario max --delay 200 --loss 0.05`), `net-proxy.mjs` (задержка и потери, `dropAll()` — обрыв). Отчёт — `process/16B_NET_REPORT.md`. Протокол — версия 5; полное состояние раз в 30 с (S16б-4).
 - `tools/balance/` — 16г: `npm run balance` (автоигра 30 дней, стратегии cautious / greedy / growth / idle / no-clean, `--days`, `--runs`), сводка — `process/16g_balance/summary.md` (повтор после решений S16г-4а/5а — `process/16g_balance_2/`, `--out`). Отчёт — `process/16G_BALANCE_REPORT.md`. Предел шагов на день — `MAX_DAY_STEPS`: зависший день отмечается `stuck`.
+- `tools/check/chaos.mjs` — 16д: `npm run check:chaos [--seeds 100 --days 5 --from 1]`, итог — `process/16d_chaos/chaos.json` (проблема — с последними 30 действиями). Крайние случаи — `tests/unit/edge-cases.test.js`, `edge-multiplayer.test.js`; старые сохранения — `tests/fixtures/saves/` (`make-save.mjs`). Отчёт — `process/16D_EDGE_REPORT.md`.
 - `tools/check/` — 16в: `npm run check:devices [screens] [pad] [perf]` (headless Edge: три экрана с сенсором, подменённый геймпад, FPS ×4; нужны `npm start` и `npm run server`). Отчёт — `process/16V_DEVICES_REPORT.md`.
-- `service-worker.js` — кэш **v66**. Новый модуль — в PRECACHE и поднять версию (тест `pwa` проверяет).
+- `service-worker.js` — кэш **v67**. Новый модуль — в PRECACHE и поднять версию (тест `pwa` проверяет).
 
 ## 4. Отладочные ссылки (`npm start` → http://localhost:8080)
 
