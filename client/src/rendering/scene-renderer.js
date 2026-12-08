@@ -34,7 +34,7 @@ const SCENE_LABELS = { hall: 'ТОРГОВЫЙ ЗАЛ', office: 'КАБИНЕТ'
 /** Тень под персонажем: нижний край тени чуть ниже линии ног. */
 const SHADOW_OFFSET_Y = 10;
 
-/** @param {{ interactLabel?: string }} [ui] */
+/** @param {{ interactLabel?: string, bubbleFor?: (playerId: string) => string | null }} [ui] */
 export function renderScene(ctx, game, alpha, assets, ui = {}) {
   const { width, height, tileSize: ts } = GAME_CONFIG;
   // Режим строительства: показывается выбранная сцена, камера — за курсором (этап 11а).
@@ -97,8 +97,19 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
   }
   drawables.sort((a, b) => a.sortY - b.sortY);
   for (const item of drawables) item.draw(ctx, assets, cam);
-  // Никнеймы над другими игроками; свой не показывается (docs/09).
-  for (const other of others) drawPlayerName(ctx, assets, other, alpha, cam, width);
+  // Никнеймы над другими игроками; свой не показывается (docs/09). Над ними — облачко чата на 3 с (этап 14в).
+  for (const other of others) {
+    const top = drawPlayerName(ctx, assets, other, alpha, cam, width);
+    const text = ui.bubbleFor?.(other.id);
+    if (text && top !== null) drawChatBubble(ctx, assets, text, top.x, top.y - 1, width);
+  }
+  // Своё облачко — над своей головой.
+  const ownBubble = playerHere ? ui.bubbleFor?.(game.focusSession?.id) : null;
+  if (ownBubble) {
+    const bx = Math.round(seat ? seat.x : px) - cam.x;
+    const by = Math.round(seat ? seat.footY : py) - cam.y - HEAD_OFFSET - (game.carrying && !seat ? STAFF_CARRY_LIFT : 0);
+    drawChatBubble(ctx, assets, ownBubble, bx, by, width);
+  }
   // Над головой сотрудника — имя от игрока или должность (пользователь 2026-12-07); поверх всего в сцене.
   for (const member of game.staff.members) {
     if (member.sceneId === scene.id) drawStaffLabel(ctx, assets, member, scene, alpha, cam, ts, width);
@@ -792,23 +803,73 @@ function otherPlayers(game, scene, ts) {
       x: p.x, y: p.y, prevX: p.prevX, prevY: p.prevY, skin: p.skin, direction: p.direction,
       walkDistance: p.walkDistance, isMoving: p.isMoving, carrying: session.carrying,
     };
-    result.push({ figure, seat: seatObject ? cashierSeat(seatObject, ts) : null, nickname: session.nickname, offline: session.offline });
+    result.push({ id: session.id, figure, seat: seatObject ? cashierSeat(seatObject, ts) : null, nickname: session.nickname, offline: session.offline });
   }
   return result;
 }
 
-/** Никнейм над другим игроком; у несущего предмет — над иконкой. Цвет ВРЕМЕННО. */
+/**
+ * Никнейм над другим игроком; у несущего предмет — над иконкой. Цвет ВРЕМЕННО.
+ * @returns {{ x: number, y: number } | null} середина и верх надписи — для облачка чата
+ */
 function drawPlayerName(ctx, assets, { figure, seat, nickname, offline }, alpha, cam, width) {
-  if (!nickname) return;
+  if (!nickname) return null;
   const x = Math.round(seat ? seat.x : figure.prevX + (figure.x - figure.prevX) * alpha) - cam.x;
   const y = Math.round(seat ? seat.footY : figure.prevY + (figure.y - figure.prevY) * alpha) - cam.y - HEAD_OFFSET - (figure.carrying && !seat ? STAFF_CARRY_LIFT : 0);
   if (!offline) {
-    drawUiLabel(ctx, assets.atlas, nickname, x, y, width, PLAYER_NAME_COLOR);
-    return;
+    const label = drawUiLabel(ctx, assets.atlas, nickname, x, y, width, PLAYER_NAME_COLOR);
+    return { x, y: label.y };
   }
   // Под никнеймом — «нет связи» (этап 14б).
   const below = drawUiLabel(ctx, assets.atlas, OFFLINE_LABEL, x, y, width, OFFLINE_LABEL_COLOR);
-  drawUiLabel(ctx, assets.atlas, nickname, x, below.y - 1, width, PLAYER_NAME_COLOR);
+  const label = drawUiLabel(ctx, assets.atlas, nickname, x, below.y - 1, width, PLAYER_NAME_COLOR);
+  return { x, y: label.y };
+}
+
+/** Облачко чата: символов в строке и строк. ВРЕМЕННО. */
+const BUBBLE_LINE = 22;
+const BUBBLE_LINES = 3;
+
+/**
+ * Текст облачка по строкам: перенос по словам, длинное слово режется; больше 3 строк — многоточие.
+ * @returns {string[]}
+ */
+export function wrapBubble(text, perLine = BUBBLE_LINE, maxLines = BUBBLE_LINES) {
+  const lines = [];
+  let line = '';
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    let rest = [...word];
+    while (rest.length > 0) {
+      const room = perLine - [...line].length - (line ? 1 : 0);
+      if (rest.length <= room) {
+        line = line ? `${line} ${rest.join('')}` : rest.join('');
+        rest = [];
+      } else if (line) {
+        lines.push(line);
+        line = '';
+      } else {
+        lines.push(rest.slice(0, perLine).join(''));
+        rest = rest.slice(perLine);
+      }
+    }
+  }
+  if (line) lines.push(line);
+  if (lines.length <= maxLines) return lines;
+  const kept = lines.slice(0, maxLines);
+  const last = [...kept[maxLines - 1]];
+  kept[maxLines - 1] = `${last.slice(0, perLine - 1).join('')}…`;
+  return kept;
+}
+
+/** Облачко чата над игроком (docs/09 §12): середина — centerX, низ — bottomY. ВРЕМЕННО: вид. */
+function drawChatBubble(ctx, assets, text, centerX, bottomY, width) {
+  const lines = wrapBubble(text);
+  const w = Math.max(...lines.map((l) => [...l].length)) * 8 + 12;
+  const h = lines.length * 10 + 8;
+  const x = Math.max(2, Math.min(width - w - 2, Math.round(centerX - w / 2)));
+  const y = Math.max(2, Math.round(bottomY - h));
+  drawUiBox(ctx, assets.atlas, x, y, w, h);
+  lines.forEach((line, i) => drawPixelText(ctx, line, x + 6, y + 4 + i * 10, UI_TEXT_COLOR, null));
 }
 
 /** Обернуть рисование: полупрозрачно. */

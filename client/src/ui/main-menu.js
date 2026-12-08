@@ -6,10 +6,13 @@
 //   «Присоединиться» (этап 14а) — никнейм и код комнаты; ждать, пока Host подтвердит вход.
 //   «Вернуться в комнату <код>» (этап 14б, S14б-5) — первой кнопкой, пока сервер ждёт игрока (30 с после обрыва,
 //   перезагрузки страницы или «Выйти» у Host); подтверждение Host не нужно.
+//   «Найти комнату» (этап 14в, S14в-4) — экран списка публичных комнат (room-browser.js); в «Присоединиться» —
+//   поле пароля. Исключённый из комнаты видит окно «Вас исключили из комнаты» с причиной (docs/09 §11).
 // Управление как в меню паузы: стрелки / крестовина — пункт, E / A — нажать, Esc / B — «Нет» в подтверждении.
 
 import { formatMoney } from '../rendering/hud.js';
 import { ensureFocus, handleMenuInput } from './menu-navigation.js';
+import { PASSWORD_MAX } from '../net/protocol.js';
 
 /** Длина никнейма (server/protocol.mjs). ВРЕМЕННО. */
 export const MAX_NICKNAME = 16;
@@ -22,8 +25,11 @@ export class MainMenu {
    * @param {{ summary: () => ({ day: number|null, balanceCents: number|null, defeat: boolean } | null),
    *   onContinue: () => { ok: boolean, reason?: string }, onNew: () => void, onDelete: () => void }} actions
    */
-  constructor(root, { summary, onContinue, onNew, onDelete, onJoin = null, onCancelJoin = () => {}, nickname = () => '', resumable = () => null, onResume = null }) {
+  constructor(root, { summary, onContinue, onNew, onDelete, onJoin = null, onCancelJoin = () => {}, nickname = () => '', resumable = () => null, onResume = null, onFind = null }) {
     this.root = root;
+    this.onFind = onFind;
+    /** Причина исключения для окна «Вас исключили» (режим 'kicked'). */
+    this.kickReason = '';
     this.resumable = resumable;
     this.onResume = onResume;
     /** Код комнаты, кнопка которой сейчас нарисована (перерисовка, когда ожидание сервера кончилось). */
@@ -31,7 +37,8 @@ export class MainMenu {
     this.onJoin = onJoin;
     this.onCancelJoin = onCancelJoin;
     this.nickname = nickname;
-    /** 'menu' | 'join' (ввод никнейма и кода) | 'waiting' (ждём решения Host) | 'resuming' (возвращаемся в комнату). */
+    /** 'menu' | 'join' (ввод никнейма и кода) | 'waiting' (ждём решения Host) | 'resuming' (возвращаемся в комнату)
+     *  | 'kicked' (окно «Вас исключили»). */
     this.mode = 'menu';
     this.summary = summary;
     this.onContinue = onContinue;
@@ -60,18 +67,40 @@ export class MainMenu {
     document.activeElement?.blur?.();
   }
 
+  /** Большое окно «Вас исключили из комнаты» с причиной (docs/09 §11, ERROR_HANDLING §10.3). */
+  showKicked(reason) {
+    this.confirm = null;
+    this.mode = 'kicked';
+    this.kickReason = reason;
+    this.message = '';
+    this.root.hidden = false;
+    this.render('kicked-ok');
+  }
+
   async #join() {
     const nickname = this.root.querySelector('[data-field="nickname"]')?.value.trim() ?? '';
     const code = this.root.querySelector('[data-field="code"]')?.value.trim() ?? '';
+    const password = this.root.querySelector('[data-field="password"]')?.value ?? '';
     if (!nickname || !code) {
       this.message = 'Введите никнейм и код комнаты';
       this.render();
       return;
     }
+    await this.startJoin(nickname, code, password);
+  }
+
+  /**
+   * Запрос на вход (из «Присоединиться» и «Найти комнату»): ждать решения Host; отказ — снова ввод кода.
+   * @returns {Promise<void>}
+   */
+  async startJoin(nickname, code, password = '') {
+    this.root.hidden = false;
+    this.confirm = null;
+    this.joinCode = code;
     this.mode = 'waiting';
     this.message = '';
     this.render('cancel-join');
-    const result = await this.onJoin(nickname, code);
+    const result = await this.onJoin(nickname, code, password);
     if (this.mode !== 'waiting') return; // игрок отменил ожидание
     if (result.ok) this.hide();
     else {
@@ -99,6 +128,11 @@ export class MainMenu {
     if (!action) return;
     if (action === 'resume') {
       this.#resume();
+    } else if (action === 'find') {
+      this.onFind?.();
+    } else if (action === 'kicked-ok') {
+      this.mode = 'menu';
+      this.render();
     } else if (action === 'join') {
       this.mode = 'join';
       this.message = '';
@@ -175,10 +209,17 @@ export class MainMenu {
           <input type="text" data-field="nickname" maxlength="${MAX_NICKNAME}" value="${escape(this.nickname())}" autocomplete="off">
         </label>
         <label class="room-field">Код комнаты
-          <input type="text" data-field="code" maxlength="6" autocomplete="off" autocapitalize="characters">
+          <input type="text" data-field="code" maxlength="6" autocomplete="off" autocapitalize="characters" value="${escape(this.joinCode ?? '')}">
+        </label>
+        <label class="room-field">Пароль (если есть)
+          <input type="text" data-field="password" maxlength="${PASSWORD_MAX}" autocomplete="off">
         </label>
         <button type="button" data-main="join-go">Войти</button>
         <button type="button" data-main="join-back">Назад</button>`;
+    } else if (this.mode === 'kicked') {
+      buttons = `<p class="main-menu-kicked">Вас исключили из комнаты</p>
+        <p class="main-menu-question">Причина: ${escape(this.kickReason)}</p>
+        <button type="button" data-main="kicked-ok">OK</button>`;
     } else if (this.mode === 'resuming') {
       buttons = '<p class="main-menu-question">Возвращаемся в комнату…</p>';
     } else if (this.mode === 'waiting') {
@@ -199,6 +240,7 @@ export class MainMenu {
         ${save ? '<button type="button" data-main="continue">Продолжить</button>' : ''}
         <button type="button" data-main="new">Новый магазин</button>
         ${save ? '<button type="button" data-main="delete">Удалить магазин</button>' : ''}
+        ${this.onFind ? '<button type="button" data-main="find">Найти комнату</button>' : ''}
         ${this.onJoin ? '<button type="button" data-main="join">Присоединиться</button>' : ''}`;
     }
     this.root.innerHTML = `

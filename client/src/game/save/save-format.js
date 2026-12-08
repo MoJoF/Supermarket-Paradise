@@ -100,6 +100,7 @@ export function serializeGame(game) {
     day: { day: game.day.day, minutes: game.day.minutes, phase: game.day.phase },
     daySummary: clone(game.daySummary),
     defeat: clone(game.defeat),
+    shopName: game.shopName ?? null,
     plan: clone(game.customers.plan),
     staff: {
       nextId: game.staff.nextId,
@@ -239,6 +240,8 @@ export function validateSave(data) {
     check(isCount(percent, 100), `Скидка ${id}`);
   }
   check(isCount(data.progression?.level, 100) && isCount(data.progression?.points, 100), 'Развитие');
+  // Название магазина (14в) — необязательно: в старых сохранениях его нет.
+  check(data.shopName === undefined || data.shopName === null || (typeof data.shopName === 'string' && data.shopName.length <= 24), 'Название магазина');
   check(Number.isFinite(data.reputation?.value) && data.reputation.value >= 0 && data.reputation.value <= 100, 'Репутация');
   const d = data.day;
   check(d && isInt(d.day) && d.day >= 1 && DAY_PHASES.has(d.phase), 'День');
@@ -343,6 +346,7 @@ export function restoreGame(data) {
     Object.assign(game.day, data.day);
     game.daySummary = clone(data.daySummary);
     game.defeat = clone(data.defeat);
+    game.shopName = typeof data.shopName === 'string' ? data.shopName : null;
     game.customers.plan = clone(data.plan);
 
     game.staff.nextId = data.staff.nextId;

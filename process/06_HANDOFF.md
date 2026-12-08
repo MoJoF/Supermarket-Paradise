@@ -32,13 +32,13 @@
 
 ## 2а. Этап 14 (2026-12-08)
 
-Стек — Node.js + ws (ADR-006), хранение — JSON-файлы, игрок — никнейм + токен (S14 в `02`). Части: 14а, 14б готовы → 14в (чат, поиск, пароль, исключение) → 14г (серверные снимки, восстановление, перезапуск). Перед каждой частью — вопросы.
+Стек — Node.js + ws (ADR-006), хранение — JSON-файлы, игрок — никнейм + токен (S14 в `02`). Части: 14а, 14б, 14в готовы → 14г (серверные снимки, восстановление, перезапуск). Перед каждой частью — вопросы.
 
 ## 3. Карта кода
 
 - **Мультиплеер (14а).** `game/player/player-session.js` — состояние игрока. В `Game` поля игрока (`player`, `carrying`, `cashier`, `computerOpen`, `build`, `menuOpen`, `transfer`, `interaction`) — геттеры **текущей сессии** (`#active`: во время шага игрока — он, иначе `focusId`). Код, которому нужен другой игрок, — через `game.asSession(id, fn)` или `game.sessionList`. Первая сессия — Host (её сохраняет `serializeGame`).
 - `game/commands.js` — все действия интерфейса (`executeCommand(game, sessionId, { commandId, action, payload })`); UI вызывает `sendCommand` из `net/command-bus.js`, а не методы `game`. Новое действие интерфейса — сюда.
-- `game/save/net-state.js` — состояние для сети. `net/net-client.js` — клиент (предсказание, интерполяция, уведомления; 14б — переподключение, ping, состояние по номерам, повтор команд, `suspend` / `resume`). `net/delta.js` — изменения состояния; `net/protocol.js` — версия протокола (поднять при изменении сообщений) и сроки. `ui/connection-indicator.js` — ping у часов и надписи соединения. `ui/room-screen.js` — «Мультиплеер» в паузе. Сервер: `server/index.mjs` (соединения, комнаты по коду, шаг 20 Гц), `server/room.mjs`, `server/protocol.mjs`.
+- `game/save/net-state.js` — состояние для сети. `net/net-client.js` — клиент (предсказание, интерполяция, уведомления; 14б — переподключение, ping, состояние по номерам, повтор команд, `suspend` / `resume`). `net/delta.js` — изменения состояния; `net/protocol.js` — версия протокола (поднять при изменении сообщений) и сроки. `ui/connection-indicator.js` — ping у часов и надписи соединения. `ui/room-screen.js` — «Мультиплеер» в паузе (14в — настройки комнаты, «Исключить»). 14в: `ui/chat.js` — чат (DOM, только `textContent`), `ui/room-browser.js` — «Найти комнату»; облачко — `wrapBubble` в `scene-renderer.js`; правила текста и лимиты — `cleanText` и константы в `net/protocol.js`, настройки — `cleanSettings` в `server/room.mjs`, список — `listRooms` в `server/index.mjs`. Сервер: `server/index.mjs` (соединения, комнаты по коду, шаг 20 Гц), `server/room.mjs`, `server/protocol.mjs`.
 
 - `client/src/game/game.js` — `Game`: `update(dt, intent)`; intent из `moveIntent()` (`interactPressed/Held`, `takePressed/Held`, `dropPressed/Held`, `switchDir`, `nav`, `pointId`, `pointClick`, `undoPressed`, `redoPressed`, `buildTile`). Деньги меняются только `applyMoney(category, cents)` (статьи — `economy/ledger.js`). Поля: `ledger`, `market`, `discounts`, `progression`, `day`, `rep` (+ геттер `reputation`), `staff`, `customers`, `notifications`, `build`, `expansions`, `expansionsBy`, `computerOpen`, `cashier`, `carrying`.
 - `game/world/` — `scenes.js` (ASCII-карты, `INITIAL_OBJECTS`, `KEEP_CLEAR`, `CUSTOMER_ROUTES`, `EXPANSION_TEMPLATES`), `tile-map.js`, `world-objects.js` (`canPlace`, `placeObject`, `moveObject`, `removeObject`, `restoreObject`), `equipment-catalog.js`.
@@ -53,7 +53,7 @@
 - `client/src/game/save/` — `save-format.js` (снимок, проверка, восстановление), `save-store.js` (localStorage, копии). `ui/main-menu.js` — главное меню.
 - `client/src/audio/lofi-music.js` — фоновая музыка lofi (Web Audio, без файлов); громкость из настроек «Музыка».
 - `client/src/settings/` — `settings-store.js` (настройки устройства, localStorage), `fps-monitor.js`. `ui/pause-menu.js`, `ui/settings-screen.js`, `ui/touch-layout-editor.js`, `ui/menu-navigation.js` — меню паузы (этап 12а). Уведомления и FPS рисуются в `main.js` на `#overlay-canvas`, не в `renderScene`.
-- `service-worker.js` — кэш **v51**. Новый модуль — в PRECACHE и поднять версию (тест `pwa` проверяет).
+- `service-worker.js` — кэш **v52**. Новый модуль — в PRECACHE и поднять версию (тест `pwa` проверяет).
 
 ## 4. Отладочные ссылки (`npm start` → http://localhost:8080)
 
@@ -65,7 +65,7 @@
 
 ## 5. Проверка и подводные камни
 
-- Тесты: `npm test` — **394/394**. Мультиплеер в Edge: свой сервер на другом порту (`node server/index.mjs --port 8091`) и `?debug=expose&server=ws://127.0.0.1:8091` — так не мешает серверу пользователя на 8081; бот-Host — Node-скрипт с ws (hello с `v: PROTOCOL_VERSION`). В тестах строительства баланс поднят до $15000 (старт $1500 мал для серии покупок).
+- Тесты: `npm test` — **403/403**. Мультиплеер в Edge: свой сервер на другом порту (`node server/index.mjs --port 8091`) и `?debug=expose&server=ws://127.0.0.1:8091` — так не мешает серверу пользователя на 8081; бот-Host — Node-скрипт с ws (hello с `v: PROTOCOL_VERSION`). Edge удобно водить по CDP (`--remote-debugging-port`, `Input.dispatchKeyEvent` / `Input.insertText` для Enter и чата). Текст в python-скриптах правок: `\u…` внутри строк превращается в настоящие символы — регулярные выражения с ними писать node-скриптом. В тестах строительства баланс поднят до $15000 (старт $1500 мал для серии покупок).
 - Скриншоты со сценарием: `node tools/cdp-take.mjs "<url>" <папка> wait:1500 "js:game.player.placeAtTile('hall',4,4)" down:ArrowUp up:ArrowUp shot:имя` (для `js:` нужен `debug=expose`). Простой снимок: `msedge --headless --disable-gpu --screenshot=<путь> --window-size=1280,720 --virtual-time-budget=4000 "<url>"`.
 - Сервер: `Start-Process node tools/dev-server.mjs` — слушает все интерфейсы (в сети: http://192.168.100.35:8080; геймпад и SW там не работают — нужен localhost / https). Остановка — только `Get-NetTCPConnection -LocalPort 8080 -State Listen | % { Stop-Process -Id $_.OwningProcess }`. Убивать все `node.exe` пользователь запретил. Если порт занят старым сервером, новый молча не стартует.
 - Многострочные правки и правки с `$` — python-скриптом (файл в scratchpad). `Set-Content -Encoding utf8` в PowerShell 5.1 добавляет BOM — не использовать.

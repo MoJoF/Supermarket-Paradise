@@ -10,11 +10,18 @@
 //     попытки через 1, 2, 4, 8 с, потом каждые 8 с, пока сервер ждёт (30 с). Неподтверждённые команды
 //     после возвращения уходят снова с тем же commandId. Комната запоминается: после перезагрузки страницы
 //     можно вернуться (resumeInfo).
+//   - 14в: настройки комнаты (название, видимость, пароль, приём новых), исключение, чат (история, облачка),
+//     список публичных комнат по отдельному соединению без входа (listRooms). Подключение, отключение,
+//     возвращение и исключение игроков — системные сообщения чата (docs/09 §11), не уведомления.
 
 import { applyNetState } from '../game/save/net-state.js';
 import { setCommandTransport } from './command-bus.js';
 import { patch } from './delta.js';
 import {
+  CHAT_BUBBLE_SECONDS,
+  CHAT_HISTORY,
+  CHAT_INTERVAL_SECONDS,
+  MAX_CHAT_LENGTH,
   PING_INTERVAL_SECONDS,
   PING_LOST_SECONDS,
   PING_WINDOW,
@@ -22,6 +29,7 @@ import {
   RECONNECT_WAIT_SECONDS,
   SERVER_WAIT_SECONDS,
   SILENCE_RECONNECT_SECONDS,
+  cleanText,
   reconnectDelay,
 } from './protocol.js';
 
@@ -64,7 +72,8 @@ export class NetClient {
   /**
    * @param {{ game: import('../game/game.js').Game, storage: Storage | null, url: string,
    *   WebSocketImpl?: typeof WebSocket, events?: object, timing?: Partial<typeof DEFAULT_TIMING>, now?: () => number }} options
-   *   events: onRequest(request), onPlayersChanged(), onClosed(reason, role) — комната закрыта или вернуться не удалось
+   *   events: onRequest(request), onPlayersChanged(), onClosed(reason, role) — комната закрыта или вернуться не удалось,
+   *   onKicked(reason) — Host исключил (14в), onChat(message) — новое сообщение чата
    */
   constructor({ game, storage, url, WebSocketImpl = globalThis.WebSocket, events = {}, timing = {}, now = () => Date.now() }) {
     this.game = game;
@@ -112,6 +121,16 @@ export class NetClient {
     /** Host без связи: до какого времени сервер его ждёт (мс по this.now) или null. */
     this.hostAwayUntil = null;
     this.timer = null;
+    /** Настройки комнаты от сервера: { name, customName, visibility, hasPassword, accepting } или null. */
+    this.settings = null;
+    /** Чат комнаты: сообщения сервера + receivedAt (мс по this.now) для угасания и облачков; kind 'local' — свои ошибки. */
+    this.chat = [];
+    /** Растёт при каждом изменении чата (перерисовка окна чата). */
+    this.chatVersion = 0;
+    this.lastChatAt = -Infinity;
+    this.nextLocalChat = 1;
+    /** Соединение для списка комнат (без входа): { ws, ready, waiters }. */
+    this.lister = null;
   }
 
   get active() {
@@ -242,30 +261,34 @@ export class NetClient {
     return { ok: true };
   }
 
-  /** Host: открыть комнату со своим магазином (снимок save-format). */
-  async openRoom(nickname, save) {
+  /**
+   * Host: открыть комнату со своим магазином (снимок save-format).
+   * @param {{ name?: string, visibility?: 'private' | 'public', password?: string | null }} [settings]
+   */
+  async openRoom(nickname, save, settings = {}) {
     const connected = await this.connect(nickname);
     if (!connected.ok) return connected;
-    this.#send({ type: 'room.open', save });
+    this.#send({ type: 'room.open', save, settings });
     const reply = await this.#wait(['room.opened', 'error']);
     if (reply.type !== 'room.opened') {
       this.disconnect();
       return { ok: false, reason: reply.message ?? 'Комната не открылась' };
     }
     this.role = 'host';
+    this.chat = [];
     this.#enterRoom(reply);
     return { ok: true, code: reply.code };
   }
 
-  /** Гость: попросить вход по коду; ответ — после решения Host. */
-  async join(nickname, code) {
+  /** Гость: попросить вход по коду (и паролю, если он есть); ответ — после решения Host. */
+  async join(nickname, code, password = '') {
     const connected = await this.connect(nickname);
     if (!connected.ok) return connected;
-    this.#send({ type: 'room.join', code });
+    this.#send({ type: 'room.join', code, password: password || undefined });
     const first = await this.#wait(['join.pending', 'join.rejected', 'error']);
     if (first.type !== 'join.pending') {
       this.disconnect();
-      return { ok: false, reason: first.reason ?? first.message ?? 'Вход не удался' };
+      return { ok: false, code: first.code, reason: first.reason ?? first.message ?? 'Вход не удался' };
     }
     this.status = 'pending';
     this.code = first.code;
@@ -276,6 +299,7 @@ export class NetClient {
       return { ok: false, reason: reply.reason ?? 'Вход не удался' };
     }
     this.role = 'guest';
+    this.chat = [];
     this.#enterRoom(reply);
     return { ok: true, code: reply.code };
   }
@@ -302,6 +326,114 @@ export class NetClient {
     this.requests = this.requests.filter((r) => r.requestId !== requestId);
     this.#send({ type: 'join.answer', requestId, accept });
     this.events.onPlayersChanged?.();
+  }
+
+  /**
+   * Host: изменить настройки комнаты без закрытия (docs/03 §3). Новые настройки придут всем (room.settings).
+   * @param {{ name?: string, visibility?: string, password?: string | null, accepting?: boolean }} settings
+   * @returns {Promise<{ ok: boolean, reason?: string }>}
+   */
+  async setSettings(settings) {
+    if (!this.active || this.role !== 'host') return { ok: false, reason: 'Только Host' };
+    this.#send({ type: 'room.settings', settings });
+    const reply = await this.#wait(['room.settings', 'settings.rejected'], 5000);
+    if (reply.type === 'room.settings') return { ok: true };
+    return { ok: false, reason: reply.reason ?? reply.message ?? 'Не удалось изменить' };
+  }
+
+  /** Host: исключить игрока с причиной (docs/03 §5). Итог — системное сообщение чата или kick.rejected. */
+  kick(playerId, reason) {
+    if (!this.active || this.role !== 'host') return;
+    this.#send({ type: 'room.kick', playerId, reason });
+  }
+
+  /**
+   * Сообщение в чат. Проверки — как на сервере (он проверит снова): пусто, длина, раз в секунду.
+   * @returns {{ ok: boolean, reason?: string }}
+   */
+  sendChat(raw) {
+    if (!this.active || this.link !== 'online') return { ok: false, reason: 'Нет связи с комнатой' };
+    if (typeof raw !== 'string' || raw.trim() === '') return { ok: false, reason: 'Пустое сообщение' };
+    const text = cleanText(raw, { max: MAX_CHAT_LENGTH });
+    if (text === null) return { ok: false, reason: `Сообщение — до ${MAX_CHAT_LENGTH} символов, обычный текст` };
+    const now = this.now();
+    if (now - this.lastChatAt < CHAT_INTERVAL_SECONDS * 1000) return { ok: false, reason: 'Не чаще одного сообщения в секунду' };
+    this.lastChatAt = now;
+    this.#send({ type: 'chat.send', text });
+    return { ok: true };
+  }
+
+  /** Своё сообщение об ошибке в чате (видно только этому игроку). */
+  #localChat(text) {
+    this.#addChat({ id: `l${this.nextLocalChat++}`, kind: 'local', text, at: Date.now() }, this.now());
+  }
+
+  #addChat(message, receivedAt) {
+    this.chat.push({ ...message, receivedAt });
+    if (this.chat.length > CHAT_HISTORY) this.chat.shift();
+    this.chatVersion += 1;
+    this.events.onChat?.(message);
+  }
+
+  /** Текст облачка над игроком: его последнее сообщение, если ему меньше 3 с (docs/09 §12). */
+  bubbleFor(playerId) {
+    const now = this.now();
+    for (let i = this.chat.length - 1; i >= 0; i -= 1) {
+      const m = this.chat[i];
+      if (now - m.receivedAt > CHAT_BUBBLE_SECONDS * 1000) return null;
+      if (m.kind === 'player' && m.playerId === playerId) return m.text;
+    }
+    return null;
+  }
+
+  /**
+   * Список публичных комнат (docs/03 §4): отдельное соединение без входа, живёт, пока открыт экран списка.
+   * @param {{ query?: string, freeOnly?: boolean, sort?: 'players' | 'day' }} params
+   * @returns {Promise<{ ok: boolean, rooms?: object[], reason?: string }>}
+   */
+  async listRooms(params = {}) {
+    if (!this.lister) {
+      const ws = new this.WebSocketImpl(this.url);
+      const lister = { ws, waiters: [], ready: null };
+      lister.ready = new Promise((resolve) => {
+        ws.onopen = () => resolve(true);
+        ws.onerror = () => resolve(false);
+        ws.onclose = () => {
+          resolve(false);
+          for (const w of lister.waiters) w({ type: 'closed' });
+          lister.waiters = [];
+          if (this.lister === lister) this.lister = null;
+        };
+      });
+      ws.onmessage = (event) => {
+        const m = JSON.parse(event.data);
+        if (m.type === 'rooms.list') lister.waiters.shift()?.(m);
+      };
+      this.lister = lister;
+    }
+    const lister = this.lister;
+    if (!(await lister.ready)) {
+      this.closeList();
+      return { ok: false, reason: `Нет связи с сервером (${this.url})` };
+    }
+    const reply = await new Promise((resolve) => {
+      const timer = setTimeout(() => resolve({ type: 'timeout' }), 10000);
+      lister.waiters.push((m) => {
+        clearTimeout(timer);
+        resolve(m);
+      });
+      lister.ws.send(JSON.stringify({ type: 'rooms.list', query: params.query ?? '', freeOnly: Boolean(params.freeOnly), sort: params.sort ?? 'players' }));
+    });
+    if (reply.type !== 'rooms.list') return { ok: false, reason: 'Сервер не отвечает' };
+    if (!reply.rooms) return { ok: false, reason: reply.reason ?? 'Список недоступен', busy: true };
+    return { ok: true, rooms: reply.rooms };
+  }
+
+  /** Закрыть соединение списка комнат. */
+  closeList() {
+    const lister = this.lister;
+    this.lister = null;
+    if (lister) lister.ws.close();
   }
 
   /** Выйти из комнаты сразу (гость — уходит, Host — комната закрывается) и отключиться. */
@@ -351,6 +483,10 @@ export class NetClient {
     this.pings.clear();
     this.hostAwayUntil = null;
     this.closingComputer = false;
+    // История чата не сохраняется после выхода из комнаты (docs/09 §12).
+    this.settings = null;
+    this.chat = [];
+    this.chatVersion += 1;
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     setCommandTransport(null);
@@ -502,6 +638,14 @@ export class NetClient {
     this.awaitingFull = true;
     this.#applyState(reply.state);
     this.hostAwayUntil = reply.hostAwaySeconds ? this.now() + reply.hostAwaySeconds * 1000 : null;
+    this.settings = reply.settings ?? null;
+    // История чата: уже виденные сообщения сохраняют время получения; пропущенные за обрыв — новые для экрана,
+    // история при первом входе — старая (не всплывает на 10 с).
+    const seen = new Map(this.chat.filter((m) => m.kind !== 'local').map((m) => [m.id, m.receivedAt]));
+    const locals = this.chat.filter((m) => m.kind === 'local');
+    const fresh = this.chat.length > 0 ? this.now() : -Infinity;
+    this.chat = [...(reply.chat ?? []).map((m) => ({ ...m, receivedAt: seen.get(m.id) ?? fresh })), ...locals].slice(-CHAT_HISTORY);
+    this.chatVersion += 1;
     this.#rememberRoom();
     setCommandTransport((command) => this.#command(command));
     this.events.onPlayersChanged?.();
@@ -533,7 +677,8 @@ export class NetClient {
     if (waiter) {
       this.waiters = this.waiters.filter((w) => w !== waiter);
       waiter.resolve(m);
-      return;
+      // Настройки комнаты нужны и ждущему ответа (setSettings), и всем остальным.
+      if (m.type !== 'room.settings') return;
     }
     switch (m.type) {
       case 'pong': {
@@ -563,25 +708,44 @@ export class NetClient {
         this.requests = this.requests.filter((r) => r.requestId !== m.requestId);
         this.events.onPlayersChanged?.();
         break;
-      // ВРЕМЕННО: уведомлениями, пока нет чата (S14б-7; в 14в — в чат, docs/09 §11).
+      // Подключение и отключение — системные сообщения чата от сервера (docs/09 §11); здесь — только списки.
       case 'player.joined':
-        this.game.notifications.push(`${m.nickname} вошёл в комнату`, 'info');
-        this.events.onPlayersChanged?.();
-        break;
       case 'player.left':
-        this.game.notifications.push(m.reason === 'timeout' ? `${m.nickname} не вернулся` : `${m.nickname} вышел из комнаты`, 'info');
         this.events.onPlayersChanged?.();
         break;
       case 'player.offline':
         if (m.host) this.hostAwayUntil = this.now() + m.seconds * 1000;
-        this.game.notifications.push(`${m.nickname}: связь потеряна`, 'warning');
         this.events.onPlayersChanged?.();
         break;
       case 'player.online':
         if (m.host) this.hostAwayUntil = null;
-        this.game.notifications.push(`${m.nickname} восстановил соединение`, 'info');
         this.events.onPlayersChanged?.();
         break;
+      case 'chat':
+        if (this.active && m.message && typeof m.message.text === 'string') this.#addChat(m.message, this.now());
+        break;
+      case 'chat.rejected':
+        this.#localChat(m.reason ?? 'Сообщение не отправлено');
+        break;
+      case 'room.settings':
+        if (this.active) {
+          this.settings = m.settings;
+          this.events.onPlayersChanged?.();
+        }
+        break;
+      case 'kick.rejected':
+      case 'settings.rejected':
+        this.game.notifications.push(m.reason ?? 'Не удалось', 'error');
+        break;
+      case 'room.kicked': {
+        // Host исключил: окно с причиной (docs/09 §11, ERROR_HANDLING §10.3); вернуться нельзя.
+        this.ws = null;
+        this.forgetRoom();
+        this.#reset();
+        ws.close();
+        this.events.onKicked?.(m.reason ?? 'Без причины');
+        break;
+      }
       case 'room.closed': {
         const role = this.role;
         this.ws = null;

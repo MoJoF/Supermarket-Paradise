@@ -16,7 +16,7 @@ export const NET_STATE_VERSION = 1;
 /** Системы Game, которые переносятся целиком (свои поля экземпляра). */
 const SYSTEMS = ['ledger', 'market', 'discounts', 'progression', 'stats', 'achievements', 'rep', 'day', 'staff', 'customers'];
 /** Простые поля Game. */
-const FIELDS = ['daySummary', 'defeat', 'alarmSeconds', 'balanceChanges', 'popups', 'expansions', 'expansionsBy'];
+const FIELDS = ['daySummary', 'defeat', 'shopName', 'alarmSeconds', 'balanceChanges', 'popups', 'expansions', 'expansionsBy'];
 /** Поля систем, которые не передаются (функции, настройки сервера). */
 const SKIP = new Set(['rng', 'thiefChance', 'dirtChance']);
 

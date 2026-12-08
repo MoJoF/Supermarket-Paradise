@@ -3,13 +3,68 @@
 //
 // 14б: обрыв связи не удаляет игрока — сервер ждёт его 30 с (Host — тоже, потом комната закрывается).
 // Состояние уходит изменениями (net/delta.js) с номером; полное — периодически, при входе и по запросу.
+//
+// 14в: название, видимость, пароль и «Принимать новых» (меняет только Host, без закрытия комнаты); исключение
+// с запретом повторного входа до закрытия комнаты; чат с историей и системными сообщениями сервера.
 
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { executeCommand } from '../client/src/game/commands.js';
 import { LOCAL_SESSION_ID, moveIntent } from '../client/src/game/game.js';
 import { encodeNetState } from '../client/src/game/save/net-state.js';
 import { restoreGame } from '../client/src/game/save/save-format.js';
 import { diff } from '../client/src/net/delta.js';
-import { RECONNECT_WAIT_SECONDS } from '../client/src/net/protocol.js';
+import {
+  CHAT_HISTORY,
+  CHAT_INTERVAL_SECONDS,
+  KICK_REASONS,
+  MAX_CHAT_LENGTH,
+  MAX_KICK_REASON,
+  MAX_SHOP_NAME,
+  PASSWORD_ATTEMPTS,
+  PASSWORD_LOCK_SECONDS,
+  PASSWORD_MAX,
+  PASSWORD_MIN,
+  RECONNECT_WAIT_SECONDS,
+  cleanText,
+  defaultShopName,
+} from '../client/src/net/protocol.js';
+
+const hashPassword = (password) => createHash('sha256').update(password, 'utf8').digest();
+
+/**
+ * Настройки комнаты от клиента (room.open, room.settings): только известные поля, проверенные.
+ * name: строка (пустая — название по умолчанию); password: строка — задать, null — убрать.
+ * @returns {{ ok: true, settings: object } | { ok: false, reason: string }}
+ */
+export function cleanSettings(raw) {
+  if (!raw || typeof raw !== 'object') return { ok: true, settings: {} };
+  const settings = {};
+  if (raw.name !== undefined) {
+    if (typeof raw.name === 'string' && raw.name.trim() === '') settings.name = null;
+    else {
+      const name = cleanText(raw.name, { max: MAX_SHOP_NAME });
+      if (name === null) return { ok: false, reason: `Название — до ${MAX_SHOP_NAME} символов, обычный текст` };
+      settings.name = name;
+    }
+  }
+  if (raw.visibility !== undefined) {
+    if (raw.visibility !== 'public' && raw.visibility !== 'private') return { ok: false, reason: 'Неверная видимость' };
+    settings.visibility = raw.visibility;
+  }
+  if (raw.password !== undefined) {
+    if (raw.password === null || raw.password === '') settings.password = null;
+    else {
+      const password = cleanText(raw.password, { min: PASSWORD_MIN, max: PASSWORD_MAX, trim: false });
+      if (password === null) return { ok: false, reason: `Пароль — от ${PASSWORD_MIN} до ${PASSWORD_MAX} символов` };
+      settings.password = password;
+    }
+  }
+  if (raw.accepting !== undefined) {
+    if (typeof raw.accepting !== 'boolean') return { ok: false, reason: 'Неверная настройка' };
+    settings.accepting = raw.accepting;
+  }
+  return { ok: true, settings };
+}
 
 /** Шаг симуляции сервера: 20 Гц (ADR-007). */
 export const TICK_SECONDS = 1 / 20;
@@ -55,11 +110,13 @@ const continued = (intent) => ({
 export class Room {
   /**
    * @param {{ code: string, save: object, host: { nickname: string, token: string, send: (m: object | string) => void },
-   *   reconnectSeconds?: number, now?: () => number }} options
+   *   settings?: object, reconnectSeconds?: number, now?: () => number, clock?: () => number }} options
    *   save — снимок магазина Host (save-format); при ошибке — SaveError из restoreGame.
-   *   reconnectSeconds — сколько ждать отключившегося (тесты — меньше); now — часы в мс (тесты).
+   *   settings — проверенные cleanSettings: название, видимость (по умолчанию приватная, S14в-2), пароль.
+   *   reconnectSeconds — сколько ждать отключившегося (тесты — меньше); now — часы в мс (тесты);
+   *   clock — настоящее время сообщений чата (мс с 1970).
    */
-  constructor({ code, save, host, reconnectSeconds = RECONNECT_WAIT_SECONDS, now = () => performance.now() }) {
+  constructor({ code, save, host, settings = {}, reconnectSeconds = RECONNECT_WAIT_SECONDS, now = () => performance.now(), clock = () => Date.now() }) {
     this.code = code;
     this.game = restoreGame(save);
     this.closed = false;
@@ -75,6 +132,18 @@ export class Room {
     /** Запросы на вход, ждущие решения Host. @type {Map<string, { nickname: string, token: string, send: Function, onAccept: Function }>} */
     this.requests = new Map();
     this.nextRequest = 1;
+    this.clock = clock;
+    /** Доступ (docs/03 §3): видимость, пароль (только его хеш), приём новых игроков. */
+    this.visibility = 'private';
+    this.passwordHash = null;
+    this.accepting = true;
+    /** Неверные пароли по адресу: { fails, until } (S14в-3). */
+    this.attempts = new Map();
+    /** Токены исключённых: не могут проситься снова, пока комната открыта (S14в-5). */
+    this.banned = new Set();
+    /** История чата: последние CHAT_HISTORY сообщений (docs/09 §12, S14в-7). */
+    this.chat = [];
+    this.nextChat = 1;
 
     // Сессия одиночной игры становится сессией Host.
     const hostSession = this.game.sessions.get(LOCAL_SESSION_ID);
@@ -85,6 +154,69 @@ export class Room {
     this.game.focusId = hostSession.id;
     this.hostId = hostSession.id;
     this.#addMember(hostSession.id, host);
+    this.#applySettings(settings);
+  }
+
+  #applySettings({ name, visibility, password, accepting }) {
+    if (name !== undefined) this.game.shopName = name;
+    if (visibility !== undefined) this.visibility = visibility;
+    if (password !== undefined) this.passwordHash = password === null ? null : hashPassword(password);
+    if (accepting !== undefined) this.accepting = accepting;
+  }
+
+  /** Название для списка и экрана «Мультиплеер»: своё или «Магазин <никнейм Host>». */
+  get name() {
+    return this.game.shopName ?? defaultShopName(this.host.nickname);
+  }
+
+  /** Настройки для игроков: пароль не уходит никому — только «есть пароль». */
+  settings() {
+    return { name: this.name, customName: this.game.shopName, visibility: this.visibility, hasPassword: this.passwordHash !== null, accepting: this.accepting };
+  }
+
+  /**
+   * Host меняет настройки без закрытия комнаты (docs/03 §3). Проверку «это Host» делает вызывающий.
+   * @param {object} settings  проверенные cleanSettings
+   */
+  updateSettings(settings) {
+    this.#applySettings(settings);
+    this.broadcast({ type: 'room.settings', settings: this.settings() });
+  }
+
+  /** Строка списка комнат или null — комната не показывается (приватная, закрыта для новых, docs/03 §3–4). */
+  listing() {
+    if (this.closed || this.visibility !== 'public' || !this.accepting) return null;
+    return {
+      code: this.code,
+      name: this.name,
+      host: this.host.nickname,
+      players: this.playerCount,
+      max: MAX_PLAYERS,
+      day: this.game.day.day,
+      locked: this.passwordHash !== null,
+    };
+  }
+
+  /** Пароль верен? Сравнение хешей за постоянное время; 5 ошибок — минута ожидания (S14в-3). */
+  #checkPassword(password, address) {
+    if (this.passwordHash === null) return { ok: true };
+    const now = this.now();
+    const entry = this.attempts.get(address);
+    if (entry && entry.until > now) return { ok: false, code: 'PASSWORD_LOCKED', reason: 'Слишком много попыток, подождите минуту' };
+    const ok = typeof password === 'string' && password.length <= PASSWORD_MAX * 2 && timingSafeEqual(hashPassword(password), this.passwordHash);
+    if (ok) {
+      this.attempts.delete(address);
+      return { ok: true };
+    }
+    // Ожидание прошло (until в прошлом) — счёт заново.
+    const lockPassed = entry && entry.until !== 0;
+    const fails = (lockPassed ? 0 : entry?.fails ?? 0) + 1;
+    if (fails >= PASSWORD_ATTEMPTS) {
+      this.attempts.set(address, { fails: 0, until: now + PASSWORD_LOCK_SECONDS * 1000 });
+      return { ok: false, code: 'PASSWORD_LOCKED', reason: 'Слишком много попыток, подождите минуту' };
+    }
+    this.attempts.set(address, { fails, until: 0 });
+    return { ok: false, code: 'PASSWORD', reason: password ? 'Неверный пароль' : 'Нужен пароль' };
   }
 
   #newSessionId() {
@@ -135,12 +267,18 @@ export class Room {
 
   /**
    * Запрос на вход: даже публичное подключение подтверждает Host (docs/03 §3).
-   * @param {{ nickname: string, token: string, send: Function, onAccept: (sessionId: string) => void }} guest
+   * Порядок проверок (14в): исключён → не принимает новых → мест нет → пароль.
+   * @param {{ nickname: string, token: string, send: Function, onAccept: (sessionId: string) => void,
+   *   password?: string, address?: string }} guest
    * @returns {{ ok: boolean, code?: string, reason?: string, requestId?: string }}
    */
   requestJoin(guest) {
     if (this.closed) return { ok: false, code: 'CLOSED', reason: 'Комната закрыта' };
+    if (this.banned.has(guest.token)) return { ok: false, code: 'BANNED', reason: 'Вас исключили из этой комнаты' };
+    if (!this.accepting) return { ok: false, code: 'NOT_ACCEPTING', reason: 'Комната закрыта для новых игроков' };
     if (this.isFull) return { ok: false, code: 'FULL', reason: 'Комната заполнена' };
+    const password = this.#checkPassword(guest.password, guest.address ?? '?');
+    if (!password.ok) return password;
     const requestId = `r${this.nextRequest}`;
     this.nextRequest += 1;
     this.requests.set(requestId, guest);
@@ -176,8 +314,9 @@ export class Room {
     this.game.addSession({ id: sessionId, nickname: guest.nickname, order: this.nextSession - 2 });
     this.#addMember(sessionId, guest);
     guest.onAccept(sessionId);
-    guest.send({ type: 'join.accepted', code: this.code, playerId: sessionId, state: this.state() });
+    guest.send({ type: 'join.accepted', code: this.code, playerId: sessionId, state: this.state(), settings: this.settings(), chat: this.chat });
     this.broadcast({ type: 'player.joined', playerId: sessionId, nickname: guest.nickname }, sessionId);
+    this.#system(`${guest.nickname} вошёл в комнату`);
     return { ok: true };
   }
 
@@ -201,6 +340,7 @@ export class Room {
     // Host отключился — компьютер у гостей закрывается сразу (docs/03 §15).
     if (isHost) for (const id of this.members.keys()) if (id !== this.hostId) this.game.closeComputerOf(id);
     this.broadcast({ type: 'player.offline', playerId: sessionId, nickname: member.nickname, host: isHost, seconds: this.reconnectSeconds });
+    this.#system(isHost ? `Host ${member.nickname}: связь потеряна, ожидание ${this.reconnectSeconds} с` : `${member.nickname}: связь потеряна`);
   }
 
   /**
@@ -222,7 +362,10 @@ export class Room {
     member.needFull = true;
     this.game.setSessionOffline(playerId, false);
     const isHost = playerId === this.hostId;
-    if (wasOffline) this.broadcast({ type: 'player.online', playerId, nickname: member.nickname, host: isHost }, playerId);
+    if (wasOffline) {
+      this.broadcast({ type: 'player.online', playerId, nickname: member.nickname, host: isHost }, playerId);
+      this.#system(`${member.nickname} восстановил соединение`, playerId);
+    }
     const host = this.host;
     const message = {
       type: 'room.resumed',
@@ -231,6 +374,8 @@ export class Room {
       role: isHost ? 'host' : 'guest',
       state: this.state(),
       hostAwaySeconds: host.offline ? Math.max(0, this.reconnectSeconds - (this.now() - host.offlineAt) / 1000) : null,
+      settings: this.settings(),
+      chat: this.chat,
     };
     send(message);
     // Вернувшийся Host снова видит запросы на вход.
@@ -248,6 +393,67 @@ export class Room {
   setPing(sessionId, ms) {
     const session = this.game.sessions.get(sessionId);
     if (session && !session.offline) session.ping = ms;
+  }
+
+  // ---------- чат (docs/03 §20, docs/09 §12, API_CONTRACTS §13) ----------
+
+  #pushChat(message) {
+    this.chat.push(message);
+    if (this.chat.length > CHAT_HISTORY) this.chat.shift();
+    return message;
+  }
+
+  /** Системное сообщение: формирует только сервер, без никнейма (docs/09 §11–12). exceptId — ему не слать. */
+  #system(text, exceptId = null) {
+    const message = this.#pushChat({ id: this.nextChat++, kind: 'system', text, at: this.clock() });
+    this.broadcast({ type: 'chat', message }, exceptId);
+  }
+
+  /**
+   * Сообщение игрока: член комнаты, 1–300 символов, обычный текст, не чаще раза в секунду.
+   * @returns {{ ok: boolean, reason?: string }}
+   */
+  sendChat(sessionId, raw) {
+    const member = this.members.get(sessionId);
+    if (!member || member.offline) return { ok: false, reason: 'Вы не в комнате' };
+    if (typeof raw !== 'string' || raw.trim() === '') return { ok: false, reason: 'Пустое сообщение' };
+    const text = cleanText(raw, { max: MAX_CHAT_LENGTH });
+    if (text === null) return { ok: false, reason: `Сообщение — до ${MAX_CHAT_LENGTH} символов, обычный текст` };
+    const now = this.now();
+    if (member.lastChatAt !== undefined && now - member.lastChatAt < CHAT_INTERVAL_SECONDS * 1000) {
+      return { ok: false, reason: 'Не чаще одного сообщения в секунду' };
+    }
+    member.lastChatAt = now;
+    const message = this.#pushChat({ id: this.nextChat++, kind: 'player', playerId: sessionId, nickname: member.nickname, text, at: this.clock() });
+    this.broadcast({ type: 'chat', message });
+    return { ok: true };
+  }
+
+  // ---------- исключение (docs/03 §5, ERROR_HANDLING §10.3) ----------
+
+  /**
+   * Host исключает игрока (и того, кто без связи, — docs/11, 14). Проверку «это Host» делает вызывающий.
+   * Исключённый получает окно с причиной и не может проситься снова, пока комната открыта (S14в-5).
+   * @returns {{ ok: boolean, reason?: string }}
+   */
+  kick(playerId, rawReason) {
+    if (playerId === this.hostId) return { ok: false, reason: 'Себя исключить нельзя' };
+    const member = this.members.get(playerId);
+    if (!member) return { ok: false, reason: 'Такого игрока нет в комнате' };
+    let reason = KICK_REASONS[0];
+    if (rawReason !== undefined && rawReason !== null && !(typeof rawReason === 'string' && rawReason.trim() === '')) {
+      reason = cleanText(rawReason, { max: MAX_KICK_REASON });
+      if (reason === null) return { ok: false, reason: `Причина — до ${MAX_KICK_REASON} символов, обычный текст` };
+    }
+    this.banned.add(member.token);
+    if (!member.offline) member.send({ type: 'room.kicked', reason });
+    this.#remove(playerId, 'kicked');
+    return { ok: true };
+  }
+
+  /** Игрок ещё в комнате (исключённого соединение отпускает). */
+  hasMember(sessionId) {
+    return this.members.has(sessionId);
   }
 
   // ---------- игра ----------
@@ -332,13 +538,15 @@ export class Room {
 
   // ---------- выход ----------
 
-  /** Гость уходит: персонаж исчезает, коробка — на пол, швабра — в кабинет (docs/03 §13). */
+  /** Гость уходит (reason: left | timeout | kicked): персонаж исчезает, коробка — на пол, швабра — в кабинет (docs/03 §13). */
   #remove(sessionId, reason) {
     const member = this.members.get(sessionId);
     if (!member) return;
     this.members.delete(sessionId);
     this.game.removeSession(sessionId);
     this.broadcast({ type: 'player.left', playerId: sessionId, nickname: member.nickname, reason });
+    const texts = { left: 'вышел из комнаты', timeout: 'не вернулся', kicked: 'исключён из комнаты' };
+    this.#system(`${member.nickname} ${texts[reason] ?? 'вышел из комнаты'}`);
   }
 
   /**

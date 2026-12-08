@@ -38,6 +38,8 @@ import { LofiMusic } from './audio/lofi-music.js';
 import { NetClient, defaultServerUrl } from './net/net-client.js';
 import { sendCommand } from './net/command-bus.js';
 import { RoomScreen } from './ui/room-screen.js';
+import { RoomBrowser } from './ui/room-browser.js';
+import { ChatBox, isChatOpenKey } from './ui/chat.js';
 import { INDICATOR_SIZE, drawConnectionDetails, drawConnectionState, drawPingIndicator } from './ui/connection-indicator.js';
 import { restoreGame, serializeGame } from './game/save/save-format.js';
 
@@ -246,6 +248,12 @@ const net = new NetClient({
   url: defaultServerUrl(window.location, params),
   events: {
     onRequest: (request) => game.notifications.push(`Просится войти: ${request.nickname} (Пауза → Мультиплеер)`, 'info'),
+    // Исключён Host-ом (этап 14в): большое окно с причиной, меню паузы и компьютер закрываются (docs/09 §3, §11).
+    onKicked: (reason) => {
+      pauseMenu.close();
+      replaceGame(new Game());
+      mainMenu.showKicked(reason);
+    },
     onClosed: (reason, role) => {
       if (role === 'host') {
         // Связь потеряна или сервер закрыл комнату: магазин Host продолжается в одиночной игре.
@@ -315,9 +323,9 @@ const pauseMenu = new PauseMenu({
   room: new RoomScreen(document.getElementById('room-screen'), {
     net,
     game,
-    onOpen: async (nickname) => {
+    onOpen: async (nickname, roomSettings) => {
       saveNow();
-      const result = await net.openRoom(nickname, serializeGame(game));
+      const result = await net.openRoom(nickname, serializeGame(game), roomSettings);
       // Меню паузы открыто: персонаж стоит и на сервере.
       if (result.ok) sendCommand(game, 'menu.open');
       return result;
@@ -414,10 +422,12 @@ const mainMenu = new MainMenu(document.getElementById('main-menu'), {
   onDelete: () => deleteSave(storage),
   // «Присоединиться» (этап 14а): копия магазина комнаты рисуется в чистой игре.
   nickname: () => net.nickname,
-  onJoin: (nickname, code) => {
+  onJoin: (nickname, code, password) => {
     replaceGame(new Game());
-    return net.join(nickname, code);
+    return net.join(nickname, code, password);
   },
+  // «Найти комнату» (этап 14в): экран списка поверх главного меню.
+  onFind: () => roomBrowser.open(),
   onCancelJoin: () => net.disconnect(),
   // «Вернуться в комнату» (этап 14б): пока сервер ждёт; состояние комнаты придёт от сервера.
   resumable: () => net.resumeInfo(),
@@ -433,6 +443,31 @@ const mainMenu = new MainMenu(document.getElementById('main-menu'), {
     return result;
   },
 });
+const roomBrowser = new RoomBrowser(document.getElementById('room-browser'), {
+  net,
+  onJoin: (nickname, code, password) => mainMenu.startJoin(nickname, code, password),
+  onBack: () => mainMenu.render('find'),
+});
+
+// ---------- Чат комнаты (этап 14в, docs/09 §12) ----------
+const chatBox = new ChatBox(document.getElementById('chat'), document.getElementById('chat-button'), {
+  net,
+  // Пока чат открыт, клавиши игры не работают (поле ввода), нажатия не должны сработать после него.
+  onOpenChange: () => input.clearLatches(),
+});
+// Enter — открыть чат (docs/10 §7): в комнате, вне главного меню и не в поле ввода или на кнопке.
+window.addEventListener('keydown', (event) => {
+  if (!isChatOpenKey(event) || !net.active || mainMenu.isOpen || chatBox.open) return;
+  event.preventDefault();
+  chatBox.show();
+});
+/** Кнопка «Чат» в пикселях мира: справа от панели уровня внизу слева (размеры панелей — как в hud.js). */
+function chatButtonBox() {
+  const rep = uiPanelSize('100/100'.length * 8);
+  const level = uiPanelSize(`Уровень ${game.progression.level}`.length * 8);
+  return { x: 6 + rep.w + 4 + level.w + 4, y: GAME_CONFIG.height - 6 - 22 - 6, w: 0, h: rep.h };
+}
+
 /** Открывает паузу; старые нажатия не должны сработать в меню или после него. */
 /** Открыт компьютер, режим строительства, итоги дня, экран поражения или меню паузы. */
 function anyMenuOpen() {
@@ -477,6 +512,8 @@ function layoutOverlays() {
   const rect = view.canvas.getBoundingClientRect();
   pauseMenu.layout(rect);
   mainMenu.layout(rect);
+  roomBrowser.layout(rect);
+  chatBox.layout(rect, chatButtonBox(), GAME_CONFIG.width, GAME_CONFIG.height, mainMenu.isOpen);
   Object.assign(overlayCanvas.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
   const k = rect.width / GAME_CONFIG.width;
   Object.assign(pauseButton.style, {
@@ -598,7 +635,7 @@ async function start() {
       if (mainMenu.isOpen) {
         const keyNav = input.consumeMenuNav();
         const padNav = input.consumeNav();
-        mainMenu.handleInput({
+        (roomBrowser.isOpen ? roomBrowser : mainMenu).handleInput({
           nav: keyNav.x !== 0 || keyNav.y !== 0 ? keyNav : padNav,
           select: input.consumeMenuSelect(),
           back: input.consumePause() || input.consumeMenuBack(),
@@ -714,6 +751,8 @@ async function start() {
           dropLabel: input.getDropLabel(),
           takeLabel: input.getTakeLabel(),
           flashes: settings.graphics.flashes,
+          // Облачко чата над отправителем на 3 с (этап 14в).
+          bubbleFor: net.active ? (id) => net.bubbleFor(id) : null,
         });
         drawOverlay(assets);
         if (showInputDebug) {

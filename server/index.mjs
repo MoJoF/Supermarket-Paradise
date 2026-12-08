@@ -1,14 +1,21 @@
 // Игровой сервер мультиплеера (этапы 14а–14б, ADR-006: Node.js + ws). Запуск: npm run server [-- --port 8081].
 // Соединения, игроки (никнейм + токен, SECURITY §16), реестр комнат по коду и шаг всех комнат 20 Гц.
 // 14б: версия протокола в hello, ping, возвращение в комнату (room.resume), обрыв = 30 с ожидания.
+// 14в: список комнат (rooms.list, можно до hello), настройки (room.settings), пароль, исключение (room.kick), чат.
 
 import { createServer } from 'node:http';
 import { randomBytes, randomInt } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { MAX_MESSAGE_BYTES, cleanIntent, cleanNickname, parseMessage } from './protocol.mjs';
-import { MAX_CATCH_UP_STEPS, Room, TICK_SECONDS } from './room.mjs';
-import { PROTOCOL_VERSION, RECONNECT_WAIT_SECONDS, SILENCE_RECONNECT_SECONDS } from '../client/src/net/protocol.js';
+import { MAX_CATCH_UP_STEPS, Room, TICK_SECONDS, cleanSettings } from './room.mjs';
+import {
+  PROTOCOL_VERSION,
+  RECONNECT_WAIT_SECONDS,
+  ROOM_LIST_INTERVAL_SECONDS,
+  ROOM_LIST_LIMIT,
+  SILENCE_RECONNECT_SECONDS,
+} from '../client/src/net/protocol.js';
 
 /** Порт по умолчанию. ВРЕМЕННО. */
 export const DEFAULT_PORT = 8081;
@@ -19,6 +26,27 @@ const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const MAX_BAD_MESSAGES = 20;
 
 const newToken = () => randomBytes(24).toString('base64url');
+
+/**
+ * Список публичных комнат (docs/03 §4, S14в-4): поиск по названию и Host без учёта регистра,
+ * «Есть свободные места», сортировка по игрокам или дню (больше — выше).
+ * @param {Iterable<Room>} rooms
+ * @param {{ query?: unknown, freeOnly?: unknown, sort?: unknown }} params
+ */
+export function listRooms(rooms, { query, freeOnly, sort } = {}) {
+  const q = typeof query === 'string' ? query.trim().toLowerCase().slice(0, 40) : '';
+  const list = [];
+  for (const room of rooms) {
+    const row = room.listing();
+    if (!row) continue;
+    if (freeOnly === true && row.players >= row.max) continue;
+    if (q && !row.name.toLowerCase().includes(q) && !row.host.toLowerCase().includes(q)) continue;
+    list.push(row);
+  }
+  const key = sort === 'day' ? 'day' : 'players';
+  list.sort((a, b) => b[key] - a[key] || a.name.localeCompare(b.name));
+  return list.slice(0, ROOM_LIST_LIMIT);
+}
 
 function newCode(rooms) {
   for (;;) {
@@ -55,9 +83,19 @@ export function startServer({
   /** send соединения → закрыть его (когда игрок вернулся по новому, а старое ещё числится живым). */
   const kickers = new WeakMap();
 
-  wss.on('connection', (ws) => {
-    /** Состояние соединения: кто это и где. */
-    const conn = { token: null, nickname: null, room: null, sessionId: null, request: null, bad: 0, lastMessageAt: performance.now() };
+  wss.on('connection', (ws, req) => {
+    /** Состояние соединения: кто это и где; address — для лимита неверных паролей (S14в-3). */
+    const conn = {
+      token: null,
+      nickname: null,
+      room: null,
+      sessionId: null,
+      request: null,
+      bad: 0,
+      lastMessageAt: performance.now(),
+      lastListAt: -Infinity,
+      address: req?.socket?.remoteAddress ?? '?',
+    };
     conns.set(ws, conn);
     /** Сообщение — объект или готовый текст (состояние собирается один раз на всю комнату). */
     const send = (message) => {
@@ -91,7 +129,8 @@ export function startServer({
 
     ws.on('message', (data) => {
       conn.lastMessageAt = performance.now();
-      if (conn.room?.closed) {
+      // Комната закрылась или игрока исключили — соединение больше не в ней.
+      if (conn.room && (conn.room.closed || !conn.room.hasMember(conn.sessionId))) {
         conn.room = null;
         conn.sessionId = null;
       }
@@ -103,6 +142,13 @@ export function startServer({
         if (Number.isFinite(m.rtt) && conn.room) conn.room.setPing(conn.sessionId, Math.max(0, Math.min(60000, Math.round(m.rtt))));
         if (Number.isInteger(m.id)) send({ type: 'pong', id: m.id });
         return undefined;
+      }
+      if (m.type === 'rooms.list') {
+        // Список можно смотреть до входа: в нём только публичные данные (S14в-4).
+        const now = performance.now();
+        if (now - conn.lastListAt < ROOM_LIST_INTERVAL_SECONDS * 1000) return send({ type: 'rooms.list', rooms: null, reason: 'Слишком часто' });
+        conn.lastListAt = now;
+        return send({ type: 'rooms.list', rooms: listRooms(rooms.values(), m) });
       }
       if (m.type === 'hello') {
         if (m.v !== PROTOCOL_VERSION) {
@@ -122,9 +168,11 @@ export function startServer({
       switch (m.type) {
         case 'room.open': {
           if (conn.room || conn.request) return fail('IN_ROOM', 'Уже в комнате');
+          const settings = cleanSettings(m.settings);
+          if (!settings.ok) return send({ type: 'error', code: 'BAD_SETTINGS', message: settings.reason });
           let room;
           try {
-            room = new Room({ code: newCode(rooms), save: m.save, host: { nickname: conn.nickname, token: conn.token, send }, reconnectSeconds });
+            room = new Room({ code: newCode(rooms), save: m.save, host: { nickname: conn.nickname, token: conn.token, send }, settings: settings.settings, reconnectSeconds });
           } catch (error) {
             return fail('BAD_SAVE', `Магазин не принят: ${error.message}`);
           }
@@ -132,7 +180,7 @@ export function startServer({
           conn.room = room;
           conn.sessionId = room.hostId;
           log(`Комната ${room.code} открыта (${conn.nickname})`);
-          return send({ type: 'room.opened', code: room.code, playerId: room.hostId, state: room.state() });
+          return send({ type: 'room.opened', code: room.code, playerId: room.hostId, state: room.state(), settings: room.settings(), chat: room.chat });
         }
         case 'room.join': {
           if (conn.room || conn.request) return fail('IN_ROOM', 'Уже в комнате');
@@ -142,6 +190,8 @@ export function startServer({
           const result = room.requestJoin({
             nickname: conn.nickname,
             token: conn.token,
+            password: m.password,
+            address: conn.address,
             send,
             onAccept: (sessionId) => {
               conn.request = null;
@@ -149,7 +199,7 @@ export function startServer({
               conn.sessionId = sessionId;
             },
           });
-          if (!result.ok) return send({ type: 'join.rejected', reason: result.reason });
+          if (!result.ok) return send({ type: 'join.rejected', code: result.code, reason: result.reason });
           conn.request = { room, id: result.requestId };
           return send({ type: 'join.pending', code });
         }
@@ -175,6 +225,29 @@ export function startServer({
           if (typeof m.requestId !== 'string' || typeof m.accept !== 'boolean') return fail('BAD_MESSAGE', 'Неверный ответ');
           const result = room.answerJoin(m.requestId, m.accept);
           if (!result.ok) send({ type: 'error', code: 'JOIN', message: result.reason });
+          return undefined;
+        }
+        case 'room.settings': {
+          const room = conn.room;
+          if (!room || conn.sessionId !== room.hostId) return fail('NOT_HOST', 'Только Host');
+          const settings = cleanSettings(m.settings);
+          if (!settings.ok) return send({ type: 'settings.rejected', reason: settings.reason });
+          room.updateSettings(settings.settings);
+          return undefined;
+        }
+        case 'room.kick': {
+          const room = conn.room;
+          if (!room || conn.sessionId !== room.hostId) return fail('NOT_HOST', 'Только Host');
+          if (typeof m.playerId !== 'string') return fail('BAD_MESSAGE', 'Неверное исключение');
+          const result = room.kick(m.playerId, m.reason);
+          if (!result.ok) return send({ type: 'kick.rejected', reason: result.reason });
+          log(`Комната ${room.code}: игрок ${m.playerId} исключён`);
+          return undefined;
+        }
+        case 'chat.send': {
+          if (!conn.room) return send({ type: 'chat.rejected', reason: 'Вы не в комнате' });
+          const result = conn.room.sendChat(conn.sessionId, m.text);
+          if (!result.ok) return send({ type: 'chat.rejected', reason: result.reason });
           return undefined;
         }
         case 'input': {

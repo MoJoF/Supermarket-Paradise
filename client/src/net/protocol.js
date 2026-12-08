@@ -1,7 +1,8 @@
-// Общие для клиента и сервера правила соединения (этап 14б, docs/03 §10–16, API_CONTRACTS §17, §19).
+// Общие для клиента и сервера правила соединения (этап 14б, docs/03 §10–16, API_CONTRACTS §17, §19)
+// и комнаты (этап 14в: название, пароль, исключение, чат — docs/03 §3–5, §20, docs/09 §12, S14в).
 
 /** Версия протокола: клиент и сервер разных версий не играют вместе (API_CONTRACTS §19). */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 /** Сколько сервер ждёт отключившегося игрока или Host (docs/03 §13–14). */
 export const RECONNECT_WAIT_SECONDS = 30;
@@ -41,4 +42,55 @@ export function pingBars(ms) {
 /** Пауза перед попыткой переподключения номер attempt (с 1). */
 export function reconnectDelay(attempt) {
   return RECONNECT_DELAYS_SECONDS[Math.min(attempt, RECONNECT_DELAYS_SECONDS.length) - 1];
+}
+
+// ---------- комната и чат (этап 14в) ----------
+
+/** Длина названия магазина (S14в-1). ВРЕМЕННО. */
+export const MAX_SHOP_NAME = 24;
+/** Длина пароля комнаты (S14в-3). ВРЕМЕННО. */
+export const PASSWORD_MIN = 4;
+export const PASSWORD_MAX = 20;
+/** Неверных паролей подряд с одного адреса в одну комнату — и ожидание (S14в-3). ВРЕМЕННО. */
+export const PASSWORD_ATTEMPTS = 5;
+export const PASSWORD_LOCK_SECONDS = 60;
+/** Причина исключения: готовые и своя до 100 символов (S14в-6). ВРЕМЕННО: длина. */
+export const KICK_REASONS = ['Без причины', 'Нарушение правил', 'Неактивность'];
+export const MAX_KICK_REASON = 100;
+/** Чат (docs/09 §12): 300 символов, одно сообщение в секунду. */
+export const MAX_CHAT_LENGTH = 300;
+export const CHAT_INTERVAL_SECONDS = 1;
+/** История чата в комнате и в открытом чате (S14в-7). ВРЕМЕННО. */
+export const CHAT_HISTORY = 100;
+/** Закрытый чат: последние 10 сообщений (docs/09 §12), каждое гаснет через 10 с (S14в-7, ВРЕМЕННО). */
+export const CHAT_VISIBLE = 10;
+export const CHAT_FADE_SECONDS = 10;
+/** Облачко над отправителем (docs/09 §12). */
+export const CHAT_BUBBLE_SECONDS = 3;
+/** Список комнат: строк в ответе, обновление экрана, частота запросов (S14в-4). ВРЕМЕННО. */
+export const ROOM_LIST_LIMIT = 50;
+export const ROOM_LIST_REFRESH_SECONDS = 5;
+export const ROOM_LIST_INTERVAL_SECONDS = 1;
+
+/**
+ * Пользовательский текст (SECURITY: любой текст — потенциально опасный): строка без управляющих символов,
+ * длина в символах (не в единицах UTF-16) в пределах. Запрещены и разделители строк U+2028–2029, и знаки
+ * направления текста U+202A–202E (ими можно перевернуть чужой текст в чате). Фильтра слов нет (S14в-8).
+ * @param {unknown} value
+ * @param {{ min?: number, max: number, trim?: boolean }} limits
+ * @returns {string | null}
+ */
+export function cleanText(value, { min = 1, max, trim = true }) {
+  if (typeof value !== 'string') return null;
+  const text = trim ? value.trim() : value;
+  const length = [...text].length;
+  if (length < min || length > max) return null;
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f-\u009f\u2028-\u202e]/.test(text)) return null;
+  return text;
+}
+
+/** Название по умолчанию (S14в-1). */
+export function defaultShopName(hostNickname) {
+  return `Магазин ${hostNickname}`;
 }

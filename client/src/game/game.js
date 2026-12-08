@@ -147,6 +147,8 @@ export class Game {
     this.daySummary = null;
     /** Поражение: денег не хватило на аренду (docs/04 §2). @type {{ day: number, reason: string, stats: object } | null} */
     this.defeat = null;
+    /** Название магазина (этап 14в, S14в-1): задаёт Host при открытии комнаты; null — «Магазин <никнейм Host>». */
+    this.shopName = null;
     /** Покупатели, план дня и очереди касс (этап 8). */
     this.customers = new CustomerSystem({ rng, thiefChance, dirtChance });
     /** Сколько ещё секунд мигают антикражные ворота (вор с товаром прошёл через них). */
