@@ -36,7 +36,7 @@
 
 ## 2б. Этап 15 (2026-12-08)
 
-Ответы S15 в `02`: 15а звуки (сделано, пользователь: «Звуки норм») → 15б недостающая графика (сделано: `sprites/extra.png`, координаты `EXTRA_SPRITES`, генератор `tools/draw-extra-sprites.mjs`, PNG — `tools/png.mjs`; иконка в панели — опция `icon` у `drawUiPanel`) → 15в пресеты (тени, декор, автоподбор; дальность — не делать) → 15г согласованность. Перед каждой частью — план и одобрение.
+Ответы S15 в `02`: 15а звуки (сделано, пользователь: «Звуки норм») → 15б недостающая графика (сделано: `sprites/extra.png`, координаты `EXTRA_SPRITES`, генератор `tools/draw-extra-sprites.mjs`, PNG — `tools/png.mjs`; иконка в панели — опция `icon` у `drawUiPanel`) → 15в пресеты (сделано: `settings/graphics-presets.js` — пресеты, `matchPreset`, автоподбор `detectPreset`; `rendering/decor.js` — места декора; тени и декор — `ui.shadows` / `ui.decor` в `renderScene`) → 15г согласованность. Перед каждой частью — план и одобрение.
 
 ## 3. Карта кода
 
@@ -57,7 +57,7 @@
 - `client/src/game/save/` — `save-format.js` (снимок, проверка, восстановление), `save-store.js` (localStorage, копии). `ui/main-menu.js` — главное меню.
 - `client/src/audio/` — `audio-context.js` (`AudioHub`: один AudioContext, разблокировка, скрытая вкладка), `lofi-music.js` (музыка), `sound-effects.js` (рецепты эффектов и интерфейса `SOUND_RECIPES`, каналы sfx / ui), `sound-cues.js` (`captureSoundState` + `soundCues`: звуки из разницы состояния кадров; вызывается в `playSoundCues` в `main.js`). Новый звук — рецепт + правило в `soundCues` (или прямой `sfx.play`). Перемещение по меню — `onMenuMove` в `menu-navigation.js`, щелчок — общий обработчик click в `main.js`.
 - `client/src/settings/` — `settings-store.js` (настройки устройства, localStorage), `fps-monitor.js`. `ui/pause-menu.js`, `ui/settings-screen.js`, `ui/touch-layout-editor.js`, `ui/menu-navigation.js` — меню паузы (этап 12а). Уведомления и FPS рисуются в `main.js` на `#overlay-canvas`, не в `renderScene`.
-- `service-worker.js` — кэш **v56**. Новый модуль — в PRECACHE и поднять версию (тест `pwa` проверяет).
+- `service-worker.js` — кэш **v58**. Новый модуль — в PRECACHE и поднять версию (тест `pwa` проверяет).
 
 ## 4. Отладочные ссылки (`npm start` → http://localhost:8080)
 

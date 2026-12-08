@@ -3,15 +3,21 @@
 //
 // Решения пользователя 2026-12-07:
 //   - раз в игровой час — проверка; снимается штраф только за самую сильную причину;
-//   - штрафы: нет товара −5, очередь −4, грязь −3, высокие цены −3;
-//   - при равной силе — приоритет: товар → очередь → грязь → цены;
+//   - штрафы: очередь −4, грязь −3, высокие цены −3;
+//   - при равной силе — приоритет: очередь → грязь → цены;
 //   - когда причина считается проблемой («мягко»):
-//       нет товара — за час хоть один покупатель не нашёл больше половины своего списка;
 //       очередь   — в момент проверки кто-то ждёт у кассы дольше 15 игровых минут;
 //       грязь     — в момент проверки в зале 3 пятна и больше;
 //       цены      — за час кто-то не купил товар из-за цены выше 200% закупочной;
 //     исправленное до проверки не считается (пятна убраны, покупатель из очереди оплатил);
 //   - восстановление в конце дня, если за день не было ни одного штрафа: +2 при репутации ниже 50, иначе +1.
+//
+// Нет товара (решения пользователя 2026-12-08, заменяют ежечасный штраф −5):
+//   - покупатель не нашёл товар — уведомление сразу, товар попадает в список отсутствующих (missing);
+//   - товар выставили на полку зала — он сразу убирается из списка (снова кончится и на него пожалуются — вернётся);
+//   - в конце рабочего дня −1 за каждый товар списка; такой штраф тоже отменяет восстановление за день;
+//   - после закрытия дня список очищается.
+//   Список виден в компьютере, во вкладке «Заказ».
 // Кражи репутацию не снижают (docs/05 §9). Поломки оборудования — когда появится оборудование (этап 11).
 
 import { dirtOf } from '../cleaning/dirt.js';
@@ -22,10 +28,13 @@ export const REPUTATION_MAX = 100;
 export const REPUTATION_START = 100;
 
 /** Причины в порядке приоритета при равной силе (пользователь 2026-12-07). */
-export const REASONS = Object.freeze(['missing', 'queue', 'dirt', 'price']);
+export const REASONS = Object.freeze(['queue', 'dirt', 'price']);
 
 /** Штраф за час по причине (пользователь 2026-12-07; docs/15 §4: «серьёзная проблема −3…5»). */
-export const PENALTY = Object.freeze({ missing: 5, queue: 4, dirt: 3, price: 3 });
+export const PENALTY = Object.freeze({ queue: 4, dirt: 3, price: 3 });
+
+/** Штраф в конце дня за каждый отсутствующий товар (пользователь 2026-12-08). */
+export const MISSING_PENALTY = 1;
 
 /** Текст причины в уведомлении. */
 export const REASON_TEXT = Object.freeze({
@@ -39,8 +48,6 @@ export const REASON_TEXT = Object.freeze({
 export const QUEUE_WAIT_MINUTES = 15;
 /** Грязь — проблема, если в зале столько пятен и больше. */
 export const DIRT_SPOTS = 3;
-/** Нет товара — проблема, если покупатель не нашёл больше этой доли своего списка. */
-export const MISSING_SHARE = 0.5;
 
 /** Восстановление в конце дня без штрафов: ниже порога — больше. */
 export const RECOVERY_LOW_THRESHOLD = 50;
@@ -67,9 +74,9 @@ export function strongestReason(reasons) {
   return best;
 }
 
-/** Покупатель не нашёл больше половины списка. */
-export function missedTooMuch(customer) {
-  return customer.list.length > 0 && customer.skipped.length > customer.list.length * MISSING_SHARE;
+/** Товар лежит хотя бы на одной полке зала. */
+export function onHallShelves(hall, productId) {
+  return hall.objects.some((o) => o.slots?.some((s) => s.productId === productId && s.count > 0));
 }
 
 /** Покупатели, которые ждут у кассы дольше порога. */
@@ -82,7 +89,7 @@ export function longWaiting(customers, minutes) {
 export class Reputation {
   constructor(value = REPUTATION_START) {
     this.value = clamp(value);
-    /** Причины-события за текущий час (нет товара, цены). */
+    /** Причины-события за текущий час (цены). */
     this.hourEvents = new Set();
     /** Час последней проверки (целые часы от полуночи). */
     this.checkedHour = null;
@@ -90,13 +97,20 @@ export class Reputation {
     this.penalizedToday = false;
     /** Репутация в начале рабочего дня (итоги дня показывают изменение за день). */
     this.dayStartValue = this.value;
+    /** Отсутствующие товары, на которые жаловались покупатели за день (id товаров). */
+    this.missing = new Set();
     /** Изменения для надписи у шкалы. Только отображение. */
     this.changes = [];
   }
 
-  /** Событие за час: 'missing' или 'price'. */
+  /** Событие за час: 'price'. */
   note(reason) {
     this.hourEvents.add(reason);
+  }
+
+  /** Покупатель не нашёл товар на полках. */
+  noteMissing(productId) {
+    this.missing.add(productId);
   }
 
   /** Начало рабочего дня: счёт часов с текущего времени, событий нет. */
@@ -104,6 +118,7 @@ export class Reputation {
     this.checkedHour = Math.floor(minutes / 60);
     this.dayStartValue = this.value;
     this.hourEvents.clear();
+    this.missing.clear();
     this.penalizedToday = false;
   }
 
@@ -122,6 +137,8 @@ export class Reputation {
   update(dt, game) {
     for (const c of this.changes) c.remaining -= dt;
     this.changes = this.changes.filter((c) => c.remaining > 0);
+    // Выставленный на полку зала товар больше не отсутствует.
+    for (const productId of this.missing) if (onHallShelves(game.hall, productId)) this.missing.delete(productId);
     if (!game.day.isOpen || this.checkedHour === null) return null;
     const hour = Math.floor(game.day.minutes / 60);
     if (hour <= this.checkedHour) return null;
@@ -134,12 +151,23 @@ export class Reputation {
     return { reason, amount };
   }
 
-  /** Конец дня: без штрафов — восстановление (и от 0). @returns {number} на сколько изменилась */
+  /**
+   * Конец дня: −1 за каждый отсутствующий товар; без штрафов за день — восстановление (и от 0).
+   * @returns {{ missing: number, missingAmount: number, recovery: number }}  missing — товаров в списке,
+   *   missingAmount и recovery — фактические изменения
+   */
   endDay() {
     this.checkedHour = null;
     this.hourEvents.clear();
-    if (this.penalizedToday) return 0;
-    return this.change(recoveryFor(this.value));
+    const missing = this.missing.size;
+    this.missing.clear();
+    let missingAmount = 0;
+    if (missing > 0) {
+      this.penalizedToday = true;
+      missingAmount = this.change(-MISSING_PENALTY * missing);
+    }
+    const recovery = this.penalizedToday ? 0 : this.change(recoveryFor(this.value));
+    return { missing, missingAmount, recovery };
   }
 
   /** @returns {number} фактическое изменение с учётом границ 0–100 */

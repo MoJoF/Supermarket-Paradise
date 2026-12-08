@@ -28,7 +28,8 @@ export const SHEET_FILES = Object.freeze({
  *   dirt-* — пятна грязи, ×2; thief-mark — значок вора, ×2;
  *   mop-floor, mop-held — швабра на полу и в руках, ×2 (пользователь 2026-12-08);
  *   icon-* — иконки HUD и уведомлений 8×8 (звезда и предупреждение 9 px), ×1;
- *   pause-button — кнопка паузы целиком 20×20 (фон DOM-кнопки #pause-button), ×1 игрового пикселя.
+ *   pause-button — кнопка паузы целиком 20×20 (фон DOM-кнопки #pause-button), ×1 игрового пикселя;
+ *   poster-*, sign, plant, lamp — декор (этап 15в, rendering/decor.js), ×2.
  */
 export const EXTRA_SPRITES = Object.freeze({
   sidewalk: [0, 0, 32, 32],
@@ -51,10 +52,15 @@ export const EXTRA_SPRITES = Object.freeze({
   'icon-warning': [61, 48, 9, 8],
   'icon-error': [72, 48, 8, 8],
   'pause-button': [106, 16, 20, 20],
+  'poster-sale': [0, 64, 12, 14],
+  'poster-fruit': [14, 64, 12, 14],
+  sign: [28, 64, 14, 18],
+  plant: [44, 64, 12, 20],
+  lamp: [58, 64, 8, 40],
 });
 
 /** Размер листа extra.png. */
-export const EXTRA_SHEET_SIZE = Object.freeze({ w: 128, h: 64 });
+export const EXTRA_SHEET_SIZE = Object.freeze({ w: 128, h: 112 });
 
 /** Спрайты атласа: id -> [x, y, w, h] в пикселях исходника. */
 export const ATLAS_SPRITES = Object.freeze({

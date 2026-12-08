@@ -2,8 +2,9 @@
 // Esc / X / кнопка «назад» геймпада — возврат к паузе (docs/09 §7).
 //
 // Разделы (решения пользователя 2026-12-07, S12а):
-//   Графика — ограничение FPS, показ FPS, тряска экрана, визуальные эффекты, вспышки; сброс графики.
-//             Пресеты, тени, декор и дальность отрисовки — этап 15 (сейчас нечего переключать).
+//   Графика — качество (пресет: Низкие / Средние / Высокие / Своя), ограничение FPS, тени, декор,
+//             визуальные эффекты, показ FPS, тряска экрана, вспышки; сброс графики (этап 15в).
+//             Дальность отображения не делается (решение пользователя 2026-12-08).
 //   Звук    — музыка / эффекты / интерфейс: громкость и выключатель. Музыка — lofi (audio/lofi-music.js);
 //             эффекты и интерфейс — audio/sound-effects.js (этап 15а).
 //   Управление — просмотр клавиатуры (раскладка фиксирована), переназначение геймпада,
@@ -12,6 +13,7 @@
 
 import { FPS_LIMITS } from '../core/config.js';
 import { FLASH_MODES, GAMEPAD_ACTIONS, SOUND_CHANNELS, DEFAULT_GAMEPAD_BINDINGS, rebind, resetGraphics } from '../settings/settings-store.js';
+import { GRAPHICS_PRESETS, PRESET_TEXT, applyPreset, matchPreset } from '../settings/graphics-presets.js';
 import { MENU_BUTTONS, padButtonName } from '../input/gamepad.js';
 import { escapeHtml as escape } from './html.js';
 import { ensureFocus } from './menu-navigation.js';
@@ -57,8 +59,10 @@ export class SettingsScreen {
    * @param {() => void} options.onEditTouch  «Настроить расположение»
    * @param {() => boolean} options.isTouch  есть ли сенсорное управление
    * @param {() => string} options.padKind  семейство геймпада для названий кнопок
+   * @param {'low' | 'medium' | 'high'} [options.autoPreset]  автоподбор этого устройства: к нему ведёт «Сбросить графику»
    */
-  constructor(root, { settings, onChange, onBack, onEditTouch, isTouch, padKind }) {
+  constructor(root, { settings, onChange, onBack, onEditTouch, isTouch, padKind, autoPreset = 'high' }) {
+    this.autoPreset = autoPreset;
     this.root = root;
     this.settings = settings;
     this.onChange = onChange;
@@ -161,7 +165,7 @@ export class SettingsScreen {
       this.confirmReset = true;
       this.render('reset-no');
     } else if (key === 'reset-yes') {
-      resetGraphics(this.settings);
+      resetGraphics(this.settings, this.autoPreset);
       this.confirmReset = false;
       this.message = 'Графика сброшена';
       this.onChange('general');
@@ -200,7 +204,9 @@ export class SettingsScreen {
     if (!key) return;
     const graphics = this.settings.graphics;
     const pick = (list, current) => list[(((list.indexOf(current) + dir) % list.length) + list.length) % list.length];
-    if (key === 'cycle:fps') graphics.fpsLimit = pick(FPS_LIMITS, graphics.fpsLimit);
+    // «Своя» в списке пресетов не выбирается: из неё шаг ведёт к ближайшему готовому пресету.
+    if (key === 'cycle:preset') applyPreset(graphics, pick(GRAPHICS_PRESETS, matchPreset(graphics)));
+    else if (key === 'cycle:fps') graphics.fpsLimit = pick(FPS_LIMITS, graphics.fpsLimit);
     else if (key === 'cycle:flashes') graphics.flashes = pick(FLASH_MODES, graphics.flashes);
     else if (key.startsWith('toggle:')) graphics[key.slice(7)] = !graphics[key.slice(7)];
     else return;
@@ -236,14 +242,17 @@ export class SettingsScreen {
       ? `<div class="settings-row"><span>Сбросить графику?</span><span class="settings-buttons"><button type="button" data-key="reset-yes">Да</button><button type="button" data-key="reset-no">Нет</button></span></div>`
       : `<button type="button" class="settings-wide" data-key="reset">Сбросить графику</button>`;
     return `
+      ${this.#optionRow('cycle:preset', 'Качество', PRESET_TEXT[matchPreset(g)])}
       ${this.#optionRow('cycle:fps', 'Ограничение FPS', FPS_TEXT(g.fpsLimit))}
       ${heavy ? '<p class="settings-warning">Может снизить производительность</p>' : ''}
+      ${this.#optionRow('toggle:shadows', 'Тени', onOff(g.shadows))}
+      ${this.#optionRow('toggle:decor', 'Декор', onOff(g.decor))}
+      ${this.#optionRow('toggle:effects', 'Визуальные эффекты', onOff(g.effects))}
       ${this.#optionRow('toggle:showFps', 'Показывать FPS', onOff(g.showFps))}
       ${this.#optionRow('toggle:screenShake', 'Тряска экрана', onOff(g.screenShake))}
-      ${this.#optionRow('toggle:effects', 'Визуальные эффекты', onOff(g.effects))}
       ${this.#optionRow('cycle:flashes', 'Вспышки и мигание', FLASH_TEXT[g.flashes])}
       ${reset}
-      <p class="settings-note">Пресеты, тени и декор появятся вместе с графикой.</p>`;
+      <p class="settings-note">Качество меняет тени, декор, визуальные эффекты и ограничение FPS. Тряски и визуальных эффектов в игре пока нет.</p>`;
   }
 
   #optionRow(key, label, value) {

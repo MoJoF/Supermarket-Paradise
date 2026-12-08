@@ -11,6 +11,7 @@
 // заменяются значениями по умолчанию; о проблеме сообщается вызывающему (без пустых catch).
 
 import { FPS_LIMITS, DEFAULT_FPS_LIMIT } from '../core/config.js';
+import { applyPreset } from './graphics-presets.js';
 
 export const SETTINGS_VERSION = 1;
 
@@ -54,13 +55,18 @@ function defaultTouchItem() {
   return { dx: 0, dy: 0, scale: 1 };
 }
 
-export function defaultGraphics() {
-  return { fpsLimit: DEFAULT_FPS_LIMIT, showFps: false, screenShake: true, effects: true, flashes: 'normal' };
+/**
+ * Графика по умолчанию — значения пресета (этап 15в). preset — результат автоподбора при первом запуске
+ * (graphics-presets.js detectPreset); без него — «Высокие».
+ */
+export function defaultGraphics(preset = 'high') {
+  const graphics = { fpsLimit: DEFAULT_FPS_LIMIT, showFps: false, screenShake: true, effects: true, shadows: true, decor: true, flashes: 'normal' };
+  return applyPreset(graphics, preset);
 }
 
-export function defaultSettings() {
+export function defaultSettings(preset = 'high') {
   return {
-    graphics: defaultGraphics(),
+    graphics: defaultGraphics(preset),
     sound: Object.fromEntries(SOUND_CHANNELS.map((channel) => [channel, { volume: 100, on: true }])),
     gamepad: { bindings: { ...DEFAULT_GAMEPAD_BINDINGS } },
     touch: { joystick: defaultTouchItem(), action: defaultTouchItem() },
@@ -71,12 +77,16 @@ const isBool = (v) => typeof v === 'boolean';
 const isFiniteNumber = (v) => typeof v === 'number' && Number.isFinite(v);
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
-function cleanGraphics(raw, problems) {
-  const result = defaultGraphics();
+/**
+ * Недостающие поля берутся из автоподбора: записи до этапа 15в без теней и декора получают их
+ * от пресета устройства, остальное остаётся как было сохранено.
+ */
+function cleanGraphics(raw, problems, preset) {
+  const result = defaultGraphics(preset);
   if (!raw || typeof raw !== 'object') return result;
   if (FPS_LIMITS.includes(raw.fpsLimit)) result.fpsLimit = raw.fpsLimit;
   else if (raw.fpsLimit !== undefined) problems.push('graphics.fpsLimit');
-  for (const key of ['showFps', 'screenShake', 'effects']) {
+  for (const key of ['showFps', 'screenShake', 'effects', 'shadows', 'decor']) {
     if (isBool(raw[key])) result[key] = raw[key];
     else if (raw[key] !== undefined) problems.push(`graphics.${key}`);
   }
@@ -153,16 +163,17 @@ function readRecord(storage, key, problems) {
 /**
  * Загружает настройки. Ошибки не бросаются: недопустимые значения заменяются значениями по умолчанию.
  * @param {Storage | null} storage  обычно window.localStorage
+ * @param {{ preset?: 'low' | 'medium' | 'high' }} [options]  preset — автоподбор графики для первого запуска
  * @returns {{ settings: ReturnType<typeof defaultSettings>, problems: string[] }}
  */
-export function loadSettings(storage) {
+export function loadSettings(storage, { preset = 'high' } = {}) {
   const problems = [];
-  const settings = defaultSettings();
+  const settings = defaultSettings(preset);
   if (!storage) return { settings, problems };
 
   const general = readRecord(storage, STORAGE_KEYS.general, problems);
   if (general) {
-    settings.graphics = cleanGraphics(general.graphics, problems);
+    settings.graphics = cleanGraphics(general.graphics, problems, preset);
     settings.sound = cleanSound(general.sound, problems);
   }
   const gamepad = readRecord(storage, STORAGE_KEYS.gamepad, problems);
@@ -207,9 +218,12 @@ export function saveProfile(storage, settings, profile) {
   }
 }
 
-/** Сброс графики (docs/10 §11): только графика; звук, управление и магазины не меняются. */
-export function resetGraphics(settings) {
-  settings.graphics = defaultGraphics();
+/**
+ * Сброс графики (docs/10 §11): только графика; звук, управление и магазины не меняются.
+ * preset — пресет автоподбора этого устройства (этап 15в).
+ */
+export function resetGraphics(settings, preset = 'high') {
+  settings.graphics = defaultGraphics(preset);
   return settings;
 }
 

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import { Game, moveIntent } from '../../client/src/game/game.js';
 import {
+  MISSING_PENALTY,
   PENALTY,
   QUEUE_WAIT_MINUTES,
   Reputation,
@@ -68,9 +69,10 @@ test('репутация: старт 100, границы 0–100', () => {
   assert.equal(rep.value, 100);
 });
 
-test('самая сильная причина; при равной силе — товар → очередь → грязь → цены', () => {
-  assert.deepEqual(PENALTY, { missing: 5, queue: 4, dirt: 3, price: 3 });
-  assert.equal(strongestReason(new Set(['dirt', 'missing', 'queue'])), 'missing');
+test('самая сильная причина; при равной силе — очередь → грязь → цены; «нет товара» раз в час не штрафуется', () => {
+  assert.deepEqual(PENALTY, { queue: 4, dirt: 3, price: 3 });
+  assert.equal(MISSING_PENALTY, 1);
+  assert.equal(strongestReason(new Set(['dirt', 'missing', 'queue'])), 'queue');
   assert.equal(strongestReason(new Set(['price', 'dirt'])), 'dirt');
   assert.equal(strongestReason(new Set(['price'])), 'price');
   assert.equal(strongestReason(new Set()), null);
@@ -100,39 +102,68 @@ test('убранное до проверки не считается', () => {
   assert.equal(game.reputation, 100);
 });
 
-test('несколько причин сразу — только сильнейшая: грязь и нет товара → −5', () => {
+test('несколько причин сразу — только сильнейшая: грязь и цены → −3', () => {
   const game = openGame();
   dirty(game, 3);
-  game.rep.note('missing');
   game.rep.note('price');
   toNextHour(game);
-  assert.equal(game.reputation, 95);
+  assert.equal(game.reputation, 97);
   // События часа после проверки забыты; грязь осталась — −3.
   toNextHour(game);
-  assert.equal(game.reputation, 92);
+  assert.equal(game.reputation, 94);
 });
 
-test('нет товара: покупатель не нашёл больше половины списка — штраф в этом часу', () => {
+/** Закрыть день в 22:00 (покупателей нет). */
+function closeDay(game) {
+  game.customers.customers = [];
+  game.day.minutes = 22 * 60;
+  step(game, 0.1);
+  assert.equal(game.endWorkDay().ok, true);
+}
+
+test('нет товара (2026-12-08): уведомление сразу, репутация — только в конце дня, −1 за каждый товар', () => {
   const game = openGame();
+  const notes = recordNotes(game);
   const c = game.customers.spawn(game, game.hall);
-  c.list = ['bread', 'rice', 'sugar'];
+  c.list = ['corn-flakes', 'chocolate-flakes', 'corn-flakes'];
   c.pending = [...c.list];
   assert.ok(stepUntil(game, 120, () => c.state === 'leaving'), 'ушёл без покупок');
-  assert.equal(c.skipped.length, 3);
-  assert.ok(game.rep.hourEvents.has('missing'));
+  assert.ok(notes.some((t) => t.startsWith('Нет товара:')));
+  assert.deepEqual([...game.rep.missing].sort(), ['chocolate-flakes', 'corn-flakes']);
   toNextHour(game);
-  assert.equal(game.reputation, 95);
+  assert.equal(game.reputation, 100, 'в течение дня не снижается');
+  closeDay(game);
+  assert.equal(game.reputation, 98);
+  assert.ok(notes.includes('Репутация -2: нет товара (2)'));
+  // Штраф за день — восстановления нет; список очищен.
+  assert.deepEqual(game.daySummary.reputation, { from: 100, to: 98 });
+  assert.equal(game.rep.missing.size, 0);
 });
 
-test('нет товара: не нашёл ровно половину — не проблема', () => {
+test('нет товара: выставили на полку до закрытия — штрафа нет, восстановление есть', () => {
+  const game = openGame();
+  game.reputation = 60;
+  game.rep.dayStartValue = 60;
+  game.rep.noteMissing('corn-flakes');
+  game.rep.noteMissing('rice');
+  const shelf = game.hall.objects.find((o) => o.type === 'shelf-small');
+  addToSlot(shelf, 0, 'rice', 5);
+  step(game, 0.1);
+  assert.deepEqual([...game.rep.missing], ['corn-flakes']);
+  game.rep.missing.delete('corn-flakes');
+  closeDay(game);
+  assert.equal(game.reputation, 61);
+});
+
+test('нет товара: товар есть на полке — не попадает в список', () => {
   const game = openGame();
   const shelf = game.hall.objects.find((o) => o.type === 'shelf-small');
   addToSlot(shelf, 0, 'bread', 5);
   const c = game.customers.spawn(game, game.hall);
-  c.list = ['bread', 'rice'];
-  c.pending = [...c.list];
+  c.list = ['bread'];
+  c.pending = ['bread'];
   assert.ok(stepUntil(game, 120, () => c.state === 'queued' || c.state === 'at-register'));
-  assert.equal(game.rep.hourEvents.has('missing'), false);
+  assert.equal(game.rep.missing.size, 0);
 });
 
 test('высокие цены: покупатель не купил из-за цены выше 200% — −3 в этом часу', () => {
@@ -145,7 +176,7 @@ test('высокие цены: покупатель не купил из-за ц
   c.pending = ['bread'];
   assert.ok(stepUntil(game, 120, () => c.state === 'leaving'));
   assert.ok(game.rep.hourEvents.has('price'));
-  assert.equal(game.rep.hourEvents.has('missing'), false); // товар был — это не «нет товара»
+  assert.equal(game.rep.missing.size, 0); // товар был — это не «нет товара»
   toNextHour(game);
   assert.equal(game.reputation, 97);
 });
@@ -244,4 +275,14 @@ test('закрытый магазин и итоги: проверок нет', (
   game.day.minutes = 10 * 60;
   step(game, 1);
   assert.equal(game.reputation, 100);
+});
+
+test('нет товара: список отсутствующих сохраняется; старое сохранение без списка — пустой список', async () => {
+  const { restoreGame, serializeGame } = await import('../../client/src/game/save/save-format.js');
+  const game = openGame();
+  game.rep.noteMissing('corn-flakes');
+  const data = serializeGame(game);
+  assert.deepEqual([...restoreGame(structuredClone(data)).rep.missing], ['corn-flakes']);
+  delete data.reputation.missing;
+  assert.equal(restoreGame(data).rep.missing.size, 0);
 });

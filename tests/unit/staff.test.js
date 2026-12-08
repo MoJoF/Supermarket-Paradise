@@ -62,7 +62,7 @@ test('зарплаты: со следующего дня, до открытия;
   // Денег хватает только на первого — второй (нанят позже) уволен.
   game.startWorkDay();
   game.day.minutes = 22 * 60;
-  game.balanceCents = 200_00 + 150_00; // аренда $200 + $150
+  game.balanceCents = 100_00 + 150_00; // аренда $100 + $150
   assert.ok(game.endWorkDay().ok);
   step(game, 6);
   assert.deepEqual(game.staff.members.map((m) => m.role), ['cashier']);

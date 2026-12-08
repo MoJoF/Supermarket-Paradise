@@ -26,6 +26,7 @@ import { EXPANSION_COST_CENTS, buyExpansion } from './game/building/expansion.js
 import { DAY_END_MINUTES, DAY_START_MINUTES } from './game/economy/day-cycle.js';
 import { defaultSettings, loadSettings, saveProfile } from './settings/settings-store.js';
 import { FpsMonitor } from './settings/fps-monitor.js';
+import { browserDevice, detectPreset } from './settings/graphics-presets.js';
 import { drawNotifications } from './rendering/hud.js';
 import { uiPanelSize } from './rendering/ui-container.js';
 import { EXTRA_SHEET_SIZE, EXTRA_SPRITES, SHEET_FILES } from './rendering/sprite-catalog.js';
@@ -90,7 +91,10 @@ function settingsStorage() {
   }
 }
 const storage = settingsStorage();
-const { settings, problems: settingsProblems } = loadSettings(storage);
+// Автоподбор графики (этап 15в): сенсорный экран или слабое устройство — «Низкие», иначе — «Высокие».
+// Действует при первом запуске и для параметров, которых нет в сохранённой записи; к нему ведёт сброс графики.
+const autoPreset = detectPreset(browserDevice(window));
+const { settings, problems: settingsProblems } = loadSettings(storage, { preset: autoPreset });
 if (settingsProblems.length > 0) reportError('settings', new Error(`Настройки заменены значениями по умолчанию: ${settingsProblems.join('; ')}`));
 gamepadInput.bindings = settings.gamepad.bindings;
 const touchElements = {
@@ -361,6 +365,7 @@ const settingsScreen = new SettingsScreen(document.getElementById('settings-scre
   onEditTouch: () => {},
   isTouch: isTouchUi,
   padKind: () => input.padKind,
+  autoPreset,
 });
 const touchEditor = new TouchLayoutEditor(document.getElementById('touch-editor'), touchElements, {
   getLayout: () => settings.touch,
@@ -836,6 +841,9 @@ async function start() {
           dropLabel: input.getDropLabel(),
           takeLabel: input.getTakeLabel(),
           flashes: settings.graphics.flashes,
+          // Тени под персонажами и декор (этап 15в): только отображение, симуляцию не меняют (docs/10 §3).
+          shadows: settings.graphics.shadows,
+          decor: settings.graphics.decor,
           // Облачко чата над отправителем на 3 с (этап 14в).
           bubbleFor: net.active ? (id) => net.bubbleFor(id) : null,
         });

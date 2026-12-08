@@ -72,7 +72,7 @@ export const BALANCE_CHANGE_SECONDS = 2;
 export const POPUP_SECONDS = 1;
 
 /** Аренда: $200 в день, +$40 за каждое купленное расширение зала или склада (пользователь 2026-12-07). */
-export const BASE_RENT_CENTS = 200 * 100;
+export const BASE_RENT_CENTS = 100 * 100; // пользователь 2026-12-08 (было $200)
 export const RENT_PER_EXPANSION_CENTS = 40 * 100;
 
 /**
@@ -508,8 +508,9 @@ export class Game {
     clearGoods(this.scenes);
     // Швабра возвращается в кабинет (docs/08 §11); пятна остаются (пользователь 2026-12-07).
     returnMop(this, GAME_CONFIG.tileSize);
-    // Без штрафов за день — восстановление репутации (пользователь 2026-12-07).
-    this.rep.endDay();
+    // −1 за каждый отсутствующий товар (пользователь 2026-12-08); без штрафов за день — восстановление.
+    const rep = this.rep.endDay();
+    if (rep.missingAmount !== 0) this.notifications.push(`Репутация ${rep.missingAmount}: ${REASON_TEXT.missing} (${rep.missing})`, 'warning');
     this.day.phase = 'summary';
     this.#closeAllComputers();
     this.stats.closeDay({ day: this.day.day, stats: this.ledger.dayStats(), reputation: this.reputation });

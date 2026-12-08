@@ -41,7 +41,6 @@ import {
 } from '../security/theft.js';
 import { dropItem } from '../items/floor-items.js';
 import { DIRT_CHANCE, DIRT_DELAY_MAX, addDirt, canDirty } from '../cleaning/dirt.js';
-import { missedTooMuch } from '../reputation/reputation.js';
 
 /** 80% скорости игрока (пользователь 2026-12-07, как у сотрудников в docs/06). */
 export const CUSTOMER_SPEED = PLAYER_CONFIG.speed * 0.8;
@@ -524,8 +523,6 @@ export class CustomerSystem {
       c.skipped = c.skipped.filter((id) => !c.pending.includes(id));
     }
     if (c.pending.length === 0) {
-      // Не нашёл больше половины списка — проблема для репутации в этом часу (пользователь 2026-12-07).
-      if (missedTooMuch(c)) game.rep.note('missing');
       if (c.basket.length === 0) {
         this.plan.leftEmpty += 1;
         this.#setState(c, 'leaving'); // ничего не нашёл — уходит без покупки
@@ -582,6 +579,8 @@ export class CustomerSystem {
 
   #missing(c, game, productId) {
     game.notifications.push(`Нет товара: ${getProduct(productId)?.name ?? productId}`, 'warning');
+    // В список отсутствующих: −1 к репутации в конце дня, если не выставить (пользователь 2026-12-08).
+    game.rep.noteMissing(productId);
     c.pending.shift();
     c.skipped.push(productId);
     c.shelfTries = 0;

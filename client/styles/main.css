@@ -1012,6 +1012,16 @@ body {
   white-space: nowrap;
 }
 
+/* Отсутствующие товары, на которые жалуются покупатели (пользователь 2026-12-08). */
+.order-missing {
+  margin: 0;
+  color: #f5a623;
+}
+
+.order-missing-row td:first-child {
+  color: #f5a623;
+}
+
 /* В поле заказа не больше двух цифр (до 99 коробок) — узкое, чтобы столбец «Есть» помещался. */
 .order-qty input[type='number'] {
   width: 3em;

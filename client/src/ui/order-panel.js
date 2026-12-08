@@ -2,10 +2,13 @@
 // (пользователь 2026-12-07). Коробки (32 шт.) сразу появляются на улице, деньги списываются сразу.
 // Простой вариант до интерфейса этапа 12.
 // У каждого товара — сколько его уже есть: в зале, на складе, в остальных коробках (пользователь 2026-12-07).
+// Сверху — отсутствующие товары, на которые жаловались покупатели (пользователь 2026-12-08): если не выставить
+// их на полку до закрытия, в конце дня −1 к репутации за каждый. Строки таких товаров выделены.
 
 import { PRODUCTS } from '../game/data/products.js';
 import { MAX_ORDER_BOXES, orderCostCents } from '../game/economy/orders.js';
 import { BOX_CAPACITY } from '../game/items/stock.js';
+import { MISSING_PENALTY } from '../game/reputation/reputation.js';
 import { stockSummary } from '../game/items/stock-summary.js';
 import { formatMoney } from '../rendering/hud.js';
 import { escapeHtml, holdRenderWhilePressed, isEditing } from './html.js';
@@ -99,7 +102,7 @@ export class OrderPanel {
   update(game) {
     this.game = game;
     const stock = stockSummary(game);
-    const key = JSON.stringify([this.message, game.balanceCents, [...this.cart], PRODUCTS.map((p) => game.market.purchasePrice(p.id)), [...stock]]);
+    const key = JSON.stringify([this.message, game.balanceCents, [...this.cart], [...game.rep.missing], PRODUCTS.map((p) => game.market.purchasePrice(p.id)), [...stock]]);
     if (key === this.renderedKey) return;
     if (isEditing(this.root)) {
       // Пока вводится число, панель не перерисовывается — наличие обновить на месте.
@@ -111,10 +114,11 @@ export class OrderPanel {
   }
 
   #html(game, stock) {
+    const missing = game.rep.missing;
     const rows = PRODUCTS.map((p) => {
       const unit = game.market.purchasePrice(p.id);
       const boxes = this.cart.get(p.id) ?? 0;
-      return `<tr>
+      return `<tr${missing.has(p.id) ? ' class="order-missing-row"' : ''}>
         <td class="cell-wrap">${escapeHtml(p.name)}</td>
         <td class="order-have" data-have="${p.id}">${haveText(stock, p.id)}</td>
         <td>${formatMoney(unit)}</td>
@@ -127,7 +131,12 @@ export class OrderPanel {
         <td data-sum="${p.id}">${this.#lineSum(p.id)}</td>
       </tr>`;
     }).join('');
+    const missingNames = PRODUCTS.filter((p) => missing.has(p.id)).map((p) => escapeHtml(p.name));
+    const missingBlock = missingNames.length > 0
+      ? `<p class="order-missing">Нет в наличии, жалуются покупатели: ${missingNames.join(', ')}. Не выставите на полку до закрытия — в конце дня -${MISSING_PENALTY} к репутации за каждый.</p>`
+      : '<p class="staff-dim">Жалоб на отсутствующие товары нет.</p>';
     return `
+      ${missingBlock}
       <p class="staff-dim">В коробке ${BOX_CAPACITY} шт. Доставка бесплатная, коробки сразу появляются на улице.</p>
       <p class="staff-dim">«Есть», шт.: в зале на полках / в коробках на складе / в остальных коробках (улица, пол, в руках).</p>
       <div class="order-footer">${this.#footer(game)}</div>

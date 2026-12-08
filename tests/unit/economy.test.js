@@ -76,7 +76,7 @@ test('конец дня: аренда $200, 5 секунд итогов, зат�
   assert.deepEqual(result, { ok: true, defeat: false });
   assert.equal(game.balanceCents, STARTING_BALANCE_CENTS - BASE_RENT_CENTS);
   assert.equal(game.daySummary.day, 1);
-  assert.deepEqual(game.daySummary.stats.expenses, [{ category: 'rent', label: 'Аренда', cents: 20000 }]);
+  assert.deepEqual(game.daySummary.stats.expenses, [{ category: 'rent', label: 'Аренда', cents: 10000 }]);
   assert.equal(game.day.isOpen, false, 'магазин закрыт');
   run(game, DAY_SUMMARY_SECONDS - 1);
   assert.equal(game.day.day, 1, 'итоги ещё на экране');
@@ -91,20 +91,20 @@ test('конец дня: аренда $200, 5 секунд итогов, зат�
 
 test('аренда растёт на $40 за каждое расширение', () => {
   const game = new Game();
-  assert.equal(game.rentCents, 20000);
+  assert.equal(game.rentCents, 10000); // пользователь 2026-12-08
   game.expansions = 3;
   assert.equal(game.rentCents, BASE_RENT_CENTS + 3 * RENT_PER_EXPANSION_CENTS);
-  assert.equal(game.rentCents, 32000);
+  assert.equal(game.rentCents, 22000);
 });
 
 test('не хватает денег на аренду — поражение, игра останавливается', () => {
   const game = new Game();
-  game.balanceCents = 19999;
+  game.balanceCents = BASE_RENT_CENTS - 1;
   game.startWorkDay();
   game.day.minutes = DAY_END_MINUTES;
   assert.deepEqual(game.endWorkDay(), { ok: true, defeat: true });
   assert.equal(game.defeat.reason, 'Не хватило денег на аренду');
-  assert.equal(game.balanceCents, 19999, 'аренда не списана');
+  assert.equal(game.balanceCents, BASE_RENT_CENTS - 1, 'аренда не списана');
   assert.equal(game.day.phase, 'defeat');
   run(game, 10);
   assert.equal(game.day.day, 1);
@@ -112,7 +112,7 @@ test('не хватает денег на аренду — поражение, �
 
 test('ровно на аренду денег хватает: баланс $0 допустим', () => {
   const game = new Game();
-  game.balanceCents = 20000;
+  game.balanceCents = BASE_RENT_CENTS;
   game.startWorkDay();
   game.day.minutes = DAY_END_MINUTES;
   assert.deepEqual(game.endWorkDay(), { ok: true, defeat: false });

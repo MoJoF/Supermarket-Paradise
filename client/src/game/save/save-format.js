@@ -96,6 +96,7 @@ export function serializeGame(game) {
       checkedHour: game.rep.checkedHour,
       penalizedToday: game.rep.penalizedToday,
       dayStartValue: game.rep.dayStartValue,
+      missing: [...game.rep.missing],
     },
     day: { day: game.day.day, minutes: game.day.minutes, phase: game.day.phase },
     daySummary: clone(game.daySummary),
@@ -342,7 +343,7 @@ export function restoreGame(data) {
     game.discounts.cancelledToday = new Set(data.discounts.cancelledToday);
     Object.assign(game.progression, data.progression);
     const r = data.reputation;
-    Object.assign(game.rep, { value: r.value, hourEvents: new Set(r.hourEvents), checkedHour: r.checkedHour, penalizedToday: r.penalizedToday, dayStartValue: r.dayStartValue });
+    Object.assign(game.rep, { value: r.value, hourEvents: new Set(r.hourEvents), checkedHour: r.checkedHour, penalizedToday: r.penalizedToday, dayStartValue: r.dayStartValue, missing: new Set(Array.isArray(r.missing) ? r.missing.filter((id) => typeof id === 'string') : []) });
     Object.assign(game.day, data.day);
     game.daySummary = clone(data.daySummary);
     game.defeat = clone(data.defeat);

@@ -1,6 +1,7 @@
 // Отрисовка сцены. Только отображает состояние, ничего не меняет.
 // Текстуры: атлас пользователя (пол, стены, оборудование, персонажи) и лист extra.png
-// (этап 15б, ВРЕМЕННО нарисован Claude): двери, тротуар, асфальт, разметка, грязь, швабра, значок вора.
+// (этап 15б, ВРЕМЕННО нарисован Claude): двери, тротуар, асфальт, разметка, грязь, швабра, значок вора,
+// декор (этап 15в, rendering/decor.js).
 
 import { GAME_CONFIG } from '../core/config.js';
 import { TILE } from '../game/world/tile-map.js';
@@ -20,6 +21,7 @@ import { UI_TEXT_COLOR, UI_WARNING_COLOR, drawUiBox, drawUiKey, drawUiLabel, uiP
 import { drawDaySummary, drawDefeat, drawHud, formatMoney } from './hud.js';
 import { discountedPrice } from '../game/economy/discounts.js';
 import { alarmFlashAlpha } from './alarm-flash.js';
+import { drawWallDecor, groundDecorDrawables, sceneDecor } from './decor.js';
 import { atlasSpriteSize, drawAtlasSprite, drawCharacter, drawGoodsSprite, drawSheetRect, goodsSpriteSize } from './sprite-draw.js';
 
 
@@ -29,8 +31,15 @@ const SCENE_LABELS = { hall: 'ТОРГОВЫЙ ЗАЛ', office: 'КАБИНЕТ'
 /** Тень под персонажем: нижний край тени чуть ниже линии ног. */
 const SHADOW_OFFSET_Y = 10;
 
-/** @param {{ interactLabel?: string, bubbleFor?: (playerId: string) => string | null }} [ui] */
+/** Рисовать ли тени в текущем кадре (настройка «Тени», этап 15в); задаётся в начале renderScene. */
+let shadowsOn = true;
+
+/**
+ * @param {{ interactLabel?: string, bubbleFor?: (playerId: string) => string | null, shadows?: boolean, decor?: boolean }} [ui]
+ *   shadows, decor — настройки графики (этап 15в); не заданы — включены.
+ */
 export function renderScene(ctx, game, alpha, assets, ui = {}) {
+  shadowsOn = ui.shadows !== false;
   const { width, height, tileSize: ts } = GAME_CONFIG;
   // Режим строительства: показывается выбранная сцена, камера — за курсором (этап 11а).
   const build = game.build;
@@ -49,6 +58,9 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
   ctx.fillRect(0, 0, width, height);
 
   drawTiles(ctx, assets, map, cam, width, height, ts);
+  // Декор (этап 15в): плакаты — на стене сразу после пола, остальное сортируется с объектами.
+  const decor = ui.decor === false ? [] : sceneDecor(scene);
+  drawWallDecor(ctx, assets, decor, cam, ts);
   // Пятна лежат на полу под всем остальным (docs/05 §12).
   for (const spot of scene.dirt ?? []) drawDirt(ctx, assets, spot, cam, ts);
 
@@ -58,6 +70,7 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
   const alarmAlpha = alarmFlashAlpha(game.alarmSeconds, ui.flashes);
   const drawables = scene.objects.map((object) => objectDrawable(object, ts, alarmAlpha));
   for (const item of scene.items ?? []) drawables.push(itemDrawable(item));
+  drawables.push(...groundDecorDrawables(decor, ts));
   if (scene === game.hall) {
     // Покупатели — в торговом зале; товары на ленте и пакет — поверх кассы.
     for (const customer of game.customers.customers) drawables.push(customerDrawable(customer, alpha));
@@ -988,8 +1001,10 @@ function drawCashierHints(ctx, assets, game, footX, footY, ui, width) {
 function drawPlayer(ctx, assets, player, px, py, cam) {
   const footX = Math.round(px) - cam.x;
   const footY = Math.round(py) - cam.y;
-  const shadow = atlasSpriteSize('shadow');
-  drawAtlasSprite(ctx, assets, 'shadow', footX - shadow.w / 2, footY - SHADOW_OFFSET_Y);
+  if (shadowsOn) {
+    const shadow = atlasSpriteSize('shadow');
+    drawAtlasSprite(ctx, assets, 'shadow', footX - shadow.w / 2, footY - SHADOW_OFFSET_Y);
+  }
   drawCharacter(
     ctx,
     assets,
