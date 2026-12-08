@@ -16,7 +16,43 @@ export const SHEET_FILES = Object.freeze({
   maleWalk: 'client/assets/sprites/characters-male-walk.png',
   femaleWalk: 'client/assets/sprites/characters-female-walk.png',
   uiBox: 'client/assets/sprites/ui-box.png',
+  extra: 'client/assets/sprites/extra.png',
 });
+
+/**
+ * Недостающие текстуры (этап 15б): лист extra.png рисует tools/draw-extra-sprites.mjs
+ * цветами палитры atlas.png. ВРЕМЕННО: нарисованы Claude, пользователь может заменить лист
+ * своим с теми же координатами. id -> [x, y, w, h].
+ *   sidewalk, asphalt — блоки 32×32 = 2×2 тайла игры (как пол), рисуются ×2;
+ *   door — дверь в тонкой стене (вид сбоку), ×2; road-dash-* — штрих разметки, ×2;
+ *   dirt-* — пятна грязи, ×2; thief-mark — значок вора, ×2;
+ *   mop-floor, mop-held — швабра на полу и в руках, ×1 (как коробка);
+ *   icon-* — иконки HUD и уведомлений 8×8 (звезда и предупреждение 9 px), ×1.
+ */
+export const EXTRA_SPRITES = Object.freeze({
+  sidewalk: [0, 0, 32, 32],
+  asphalt: [32, 0, 32, 32],
+  door: [64, 0, 6, 16],
+  'road-dash-v': [72, 0, 2, 12],
+  'road-dash-h': [76, 0, 12, 2],
+  'thief-mark': [100, 0, 9, 13],
+  'dirt-1': [64, 16, 12, 8],
+  'dirt-2': [78, 16, 12, 8],
+  'dirt-3': [92, 16, 12, 8],
+  'mop-floor': [64, 26, 22, 8],
+  'mop-held': [88, 26, 10, 20],
+  'icon-coin': [0, 48, 8, 8],
+  'icon-calendar': [10, 48, 8, 8],
+  'icon-clock': [20, 48, 8, 8],
+  'icon-star': [30, 48, 9, 9],
+  'icon-info': [41, 48, 8, 8],
+  'icon-success': [51, 48, 8, 8],
+  'icon-warning': [61, 48, 9, 8],
+  'icon-error': [72, 48, 8, 8],
+});
+
+/** Размер листа extra.png. */
+export const EXTRA_SHEET_SIZE = Object.freeze({ w: 128, h: 64 });
 
 /** Спрайты атласа: id -> [x, y, w, h] в пикселях исходника. */
 export const ATLAS_SPRITES = Object.freeze({

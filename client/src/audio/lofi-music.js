@@ -4,7 +4,9 @@
 // ВРЕМЕННО: до этапа 15 (графика и звук) — темп, аккорды, громкость подобраны на слух.
 //
 // Ноты одного такта — чистая функция barEvents() (проверяется тестами); LofiMusic только проигрывает их.
-// Браузер разрешает звук только после действия игрока: unlock() вызывается на первом нажатии.
+// Контекст звука общий с эффектами (audio-context.js, этап 15а); разрешение звука — там же.
+
+import { AudioHub } from './audio-context.js';
 
 /** Темп, ударов в минуту. ВРЕМЕННО. */
 export const TEMPO_BPM = 74;
@@ -101,12 +103,8 @@ const LOOKAHEAD_SECONDS = 0.3;
 const SCHEDULE_INTERVAL_MS = 50;
 
 export class LofiMusic {
-  /** @param {{ createContext?: () => AudioContext | null }} [options] */
-  constructor({ createContext } = {}) {
-    this.createContext = createContext ?? (() => {
-      const Context = globalThis.AudioContext ?? globalThis.webkitAudioContext;
-      return Context ? new Context() : null;
-    });
+  /** @param {{ hub?: AudioHub, createContext?: () => AudioContext | null }} [options] */
+  constructor({ hub, createContext } = {}) {
     this.ctx = null;
     this.volume = 1;
     this.enabled = true;
@@ -114,6 +112,8 @@ export class LofiMusic {
     this.bar = 0;
     this.nextBarTime = 0;
     this.timer = null;
+    this.hub = hub ?? new AudioHub({ createContext });
+    this.hub.add(this);
   }
 
   /** Громкость 0…100 и выключатель из настроек («Музыка»). */
@@ -124,28 +124,29 @@ export class LofiMusic {
     this.#updateRunning();
   }
 
-  /**
-   * Действие игрока: браузер разрешает звук. Вызывается на каждом нажатии — если звук ещё не пошёл
-   * (Safari не засчитал жест, звонок прервал звук), следующее нажатие включит его.
-   */
+  /** Действие игрока: браузер разрешает звук (см. AudioHub.unlock). */
   unlock() {
-    if (!this.ctx) {
-      // iPhone: без этого переключатель «Без звука» на корпусе глушит музыку (Safari iOS 17+).
-      try {
-        if (globalThis.navigator?.audioSession) globalThis.navigator.audioSession.type = 'playback';
-      } catch (error) {
-        console.warn('audioSession недоступен', error);
-      }
-      this.ctx = this.createContext();
-      if (!this.ctx) return;
-      this.#buildGraph();
-    }
-    if (this.ctx.state === 'running' && this.timer) return;
-    this.#updateRunning();
+    this.hub.unlock();
   }
 
   /** Вкладка браузера скрыта — тишина; вернулась — играет дальше. */
   setHidden(hidden) {
+    this.hub.setHidden(hidden);
+  }
+
+  // ---------- слушатель AudioHub ----------
+
+  attach(ctx) {
+    this.ctx = ctx;
+    this.#buildGraph();
+    this.#updateRunning();
+  }
+
+  wantsAudio() {
+    return this.enabled && this.volume > 0;
+  }
+
+  onHidden(hidden) {
     this.hidden = hidden;
     this.#updateRunning();
   }
@@ -197,19 +198,16 @@ export class LofiMusic {
     const play = this.enabled && this.volume > 0 && !this.hidden;
     // Выключенная музыка отключается от динамиков: приостановки звука мало — Safari на iPhone после
     // звонка или уведомления может сам возобновить звук (пользователь 2026-12-07: «выключение не отключает»).
+    // Сам контекст остаётся работать, если звучат эффекты (AudioHub.refresh).
     this.#connect(play);
-    if (play) {
-      // suspended — ещё не разрешён или остановлен нами; interrupted — Safari прервал (звонок, другое приложение).
-      if (this.ctx.state !== 'running') this.ctx.resume().catch((error) => console.warn('Музыка: звук не включён', error));
-      if (!this.timer) {
-        this.nextBarTime = Math.max(this.nextBarTime, this.ctx.currentTime + 0.1);
-        this.timer = setInterval(() => this.#schedule(), SCHEDULE_INTERVAL_MS);
-      }
-    } else {
+    if (play && !this.timer) {
+      this.nextBarTime = Math.max(this.nextBarTime, this.ctx.currentTime + 0.1);
+      this.timer = setInterval(() => this.#schedule(), SCHEDULE_INTERVAL_MS);
+    } else if (!play) {
       clearInterval(this.timer);
       this.timer = null;
-      if (this.ctx.state === 'running') this.ctx.suspend();
     }
+    this.hub.refresh();
   }
 
   #schedule() {

@@ -25,15 +25,33 @@ export function uiPanelSize(textW, scale = 1) {
   return { w: (EDGE * 2 + middle) * scale, h: sh * scale, middle };
 }
 
-/** Панель ui-button-wide с текстом по центру; x, y — левый верхний угол. */
-export function drawUiPanel(ctx, atlas, text, x, y, { scale = 1, color = UI_TEXT_COLOR } = {}) {
+/** Место под иконку слева от текста в панели (иконка 8–9 px + отступ), px. */
+export const UI_ICON_SPACE = 11;
+
+/** Ширина содержимого панели: текст и, если есть, иконка. */
+export function uiContentWidth(text, withIcon = false) {
+  return text.length * CHAR_W + (withIcon ? UI_ICON_SPACE : 0);
+}
+
+/**
+ * Панель ui-button-wide с текстом по центру; x, y — левый верхний угол.
+ * icon — иконка слева от текста: { image, rect } (лист extra.png, масштаб 1).
+ */
+export function drawUiPanel(ctx, atlas, text, x, y, { scale = 1, color = UI_TEXT_COLOR, icon = null } = {}) {
   const [sx, sy, sw, sh] = ATLAS_SPRITES['ui-button-wide'];
-  const textW = text.length * CHAR_W;
-  const { w, h, middle } = uiPanelSize(textW, scale);
+  const contentW = uiContentWidth(text, Boolean(icon));
+  const { w, h, middle } = uiPanelSize(contentW, scale);
   drawSheetRect(ctx, atlas, [sx, sy, EDGE, sh], x, y, false, scale);
   for (let i = 0; i < middle; i += 1) drawSheetRect(ctx, atlas, [sx + EDGE, sy, 1, sh], x + (EDGE + i) * scale, y, false, scale);
   drawSheetRect(ctx, atlas, [sx + sw - EDGE, sy, EDGE, sh], x + (EDGE + middle) * scale, y, false, scale);
-  drawPixelText(ctx, text, x + Math.round((w - textW) / 2), y + Math.round((h - 8) / 2) - scale, color, null);
+  let textX = x + Math.round((w - contentW) / 2);
+  const textY = y + Math.round((h - 8) / 2) - scale;
+  if (icon) {
+    const iconH = icon.rect[3];
+    drawSheetRect(ctx, icon.image, icon.rect, textX, textY + Math.floor((8 - iconH) / 2), false, 1);
+    textX += UI_ICON_SPACE;
+  }
+  drawPixelText(ctx, text, textX, textY, color, null);
   return { x, y, w, h };
 }
 

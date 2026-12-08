@@ -34,7 +34,11 @@ import { MainMenu } from './ui/main-menu.js';
 import { AUTOSAVE_INTERVAL_MS, deleteSave, readSave, saveSummary, writeSave } from './game/save/save-store.js';
 import { SettingsScreen } from './ui/settings-screen.js';
 import { TouchLayoutEditor, applyTouchLayout } from './ui/touch-layout-editor.js';
+import { AudioHub } from './audio/audio-context.js';
 import { LofiMusic } from './audio/lofi-music.js';
+import { SoundEffects } from './audio/sound-effects.js';
+import { captureSoundState, soundCues } from './audio/sound-cues.js';
+import { onMenuMove } from './ui/menu-navigation.js';
 import { NetClient, defaultServerUrl } from './net/net-client.js';
 import { sendCommand } from './net/command-bus.js';
 import { RoomScreen } from './ui/room-screen.js';
@@ -100,20 +104,37 @@ const isTouchUi = () => window.matchMedia?.('(pointer: coarse)').matches || docu
 /** Игровой цикл: появляется в start(); нужен, чтобы применить ограничение FPS. */
 let loop = null;
 
-// Фоновая музыка lofi (пользователь 2026-12-07): громкость — «Настройки → Звук → Музыка».
-// Браузер разрешает звук только после действия игрока — нажатие клавиши, мыши или касание.
+// Звук: фоновая музыка lofi (пользователь 2026-12-07) и эффекты (этап 15а) — один контекст, громкость —
+// «Настройки → Звук». Браузер разрешает звук только после действия игрока — нажатие клавиши, мыши или касание.
 // Safari на iPhone засчитывает касание только при отпускании пальца (touchend / click), не при touchstart.
-const music = new LofiMusic();
-music.setVolume(settings.sound.music.volume, settings.sound.music.on);
-const unlockMusic = () => music.unlock();
-for (const type of ['pointerdown', 'pointerup', 'keydown', 'touchstart', 'touchend', 'click']) {
-  window.addEventListener(type, unlockMusic, { capture: true, passive: true });
+const audio = new AudioHub();
+const music = new LofiMusic({ hub: audio });
+const sfx = new SoundEffects({ hub: audio });
+function applySound() {
+  music.setVolume(settings.sound.music.volume, settings.sound.music.on);
+  sfx.setChannel('sfx', settings.sound.sfx.volume, settings.sound.sfx.on);
+  sfx.setChannel('ui', settings.sound.ui.volume, settings.sound.ui.on);
 }
+applySound();
+const unlockAudio = () => audio.unlock();
+for (const type of ['pointerdown', 'pointerup', 'keydown', 'touchstart', 'touchend', 'click']) {
+  window.addEventListener(type, unlockAudio, { capture: true, passive: true });
+}
+// Нажатие кнопки меню — звук интерфейса (мышь, касание; клавиатура и геймпад нажимают через click()).
+// Игровые сенсорные кнопки и кнопки, которые открывают / закрывают экран (у них свой звук), — без щелчка.
+const SILENT_BUTTONS = '#touch-controls, #pause-button, #computer-close, #chat-button';
+document.addEventListener('click', (event) => {
+  const button = event.target instanceof Element ? event.target.closest('button, .menu-picker-item') : null;
+  if (button && !button.closest(SILENT_BUTTONS)) sfx.play('click');
+}, { capture: true });
+onMenuMove(() => sfx.play('move'));
+/** Звуковое состояние прошлого кадра (audio/sound-cues.js). */
+let lastSoundState = null;
 
 /** Применяет изменённый профиль и сохраняет его. */
 function applySettings(profile) {
   loop?.setFpsLimit(settings.graphics.fpsLimit);
-  music.setVolume(settings.sound.music.volume, settings.sound.music.on);
+  applySound();
   if (gamepadInput.bindings !== settings.gamepad.bindings) {
     gamepadInput.bindings = settings.gamepad.bindings;
     input.holdPadActions();
@@ -139,7 +160,7 @@ const devSession = [...params.keys()].some((key) => !NORMAL_PARAMS.has(key)) || 
 
 // Dev-параметры для проверки:
 //   ?start=street|shop|warehouse — игрок на тротуаре, в зале или на складе;
-//   ?sprites=goods|equipment|characters — контрольный лист текстур вместо игры.
+//   ?sprites=goods|equipment|extra|characters — контрольный лист текстур вместо игры.
 const START_POINTS = {
   street: ['hall', 21, 8],
   shop: ['hall', 8, 8],
@@ -248,6 +269,10 @@ const net = new NetClient({
   url: defaultServerUrl(window.location, params),
   events: {
     onRequest: (request) => game.notifications.push(`Просится войти: ${request.nickname} (Пауза → Мультиплеер)`, 'info'),
+    // Чужое сообщение или сообщение сервера — звук интерфейса (этап 15а); своё и свои ошибки — без звука.
+    onChat: (message) => {
+      if (message.kind === 'system' || (message.kind === 'player' && message.playerId !== net.playerId)) sfx.play('chat');
+    },
     // Исключён Host-ом (этап 14в): большое окно с причиной, меню паузы и компьютер закрываются (docs/09 §3, §11).
     onKicked: (reason) => {
       pauseMenu.close();
@@ -322,6 +347,7 @@ function leaveAsGuest(reason) {
 if (debug.has('expose')) {
   window.game = game;
   window.music = music;
+  window.sfx = sfx;
   window.net = net;
 }
 const computerScreen = new ComputerScreen(document.getElementById('computer-screen'), view.canvas);
@@ -580,6 +606,16 @@ function layoutOverlays() {
 }
 
 /** Уведомления и FPS — на верхнем холсте: видны поверх меню паузы и компьютера (docs/09 §10). */
+/** Звуки событий кадра (этап 15а): сравнение с прошлым кадром — одинаково в одиночной игре и в комнате. */
+function playSoundCues() {
+  const state = captureSoundState(game, {
+    room: net.active ? `${net.code}:${net.playerId}` : 'solo',
+    panel: pauseMenu.state,
+  });
+  for (const cue of soundCues(lastSoundState, state)) sfx.play(cue);
+  lastSoundState = state;
+}
+
 function drawOverlay(assets) {
   overlayCtx.clearRect(0, 0, GAME_CONFIG.width, GAME_CONFIG.height);
   drawNotifications(overlayCtx, assets, game.notifications, GAME_CONFIG.width, GAME_CONFIG.height);
@@ -674,7 +710,7 @@ async function start() {
     update: (dt) => {
       input.poll();
       // Кнопка геймпада — тоже действие игрока: попробовать включить музыку (Chrome может не разрешить).
-      if (input.lastDevice === 'gamepad' && music.ctx?.state !== 'running') music.unlock();
+      if (input.lastDevice === 'gamepad' && audio.ctx?.state !== 'running') audio.unlock();
       // Главное меню: мир стоит; выбор пункта тем же нажатием не должен сработать в игре.
       if (mainMenu.isOpen) {
         const keyNav = input.consumeMenuNav();
@@ -799,6 +835,7 @@ async function start() {
           bubbleFor: net.active ? (id) => net.bubbleFor(id) : null,
         });
         drawOverlay(assets);
+        playSoundCues();
         if (showInputDebug) {
           drawPixelText(view.ctx, `INPUT: ${input.lastDevice}`, 4, 60);
           drawPixelText(view.ctx, `INTERACT: ${input.getInteractLabel()}`, 4, 72);
@@ -823,7 +860,7 @@ async function start() {
   // Одиночная игра: при смене вкладки симуляция останавливается; после возвращения — меню паузы,
   // мир стоит до «Продолжить» (docs/10 §5; решение пользователя 2026-12-07, S12а-8).
   document.addEventListener('visibilitychange', () => {
-    music.setHidden(document.hidden);
+    audio.setHidden(document.hidden);
     if (document.hidden) {
       if (!mainMenu.isOpen) saveNow();
       loop.stop();

@@ -20,6 +20,14 @@ export function stepIndex(index, count, dir) {
 
 const FOCUSABLE = 'button, input:not([type="hidden"]), select';
 
+/** Кто слушает перемещение выбора (звук интерфейса, этап 15а). */
+let moveListener = () => {};
+
+/** @param {() => void} listener  вызывается, когда выбор в меню или в списке вариантов сдвинулся */
+export function onMenuMove(listener) {
+  moveListener = listener;
+}
+
 /** Видимые и доступные пункты меню в порядке документа (без вкладок и кнопки закрытия). */
 export function focusableItems(root) {
   return [...root.querySelectorAll(FOCUSABLE)].filter(
@@ -50,6 +58,7 @@ export function focusedIndex(root) {
 function moveFocus(root, dir) {
   const items = focusableItems(root);
   const next = items[stepIndex(items.indexOf(root.ownerDocument.activeElement), items.length, dir)];
+  if (next && next !== root.ownerDocument.activeElement) moveListener();
   next?.focus({ preventScroll: true });
   next?.scrollIntoView?.({ block: 'nearest' });
 }
@@ -181,7 +190,9 @@ function pickerInput({ nav, select }) {
   }
   const dir = nav.y || nav.x;
   if (dir !== 0) {
-    picker.index = nextEnabled(picker.select.options, picker.index, dir);
+    const index = nextEnabled(picker.select.options, picker.index, dir);
+    if (index !== picker.index) moveListener();
+    picker.index = index;
     highlightPicker();
   }
   if (select) choosePicker(picker.index);

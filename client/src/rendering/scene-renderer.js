@@ -1,6 +1,6 @@
 // Отрисовка сцены. Только отображает состояние, ничего не меняет.
-// Есть текстуры: пол, оборудование, персонаж, тень. Пока заглушками остаются:
-// стены (сплошной цвет из текстур), двери, тротуар и асфальт.
+// Текстуры: атлас пользователя (пол, стены, оборудование, персонажи) и лист extra.png
+// (этап 15б, ВРЕМЕННО нарисован Claude): двери, тротуар, асфальт, разметка, грязь, швабра, значок вора.
 
 import { GAME_CONFIG } from '../core/config.js';
 import { TILE } from '../game/world/tile-map.js';
@@ -14,7 +14,7 @@ import { RACK_COLUMNS } from '../game/items/rack.js';
 import { computeCamera } from '../game/world/camera.js';
 import { walkFrame } from '../game/player/walk-animation.js';
 import { drawPixelText } from './pixel-shapes.js';
-import { ATLAS_SPRITES, SPRITE_SCALE } from './sprite-catalog.js';
+import { ATLAS_SPRITES, EXTRA_SPRITES, SPRITE_SCALE } from './sprite-catalog.js';
 import { HEAD_OFFSET, drawInteraction } from './interaction-renderer.js';
 import { UI_TEXT_COLOR, UI_WARNING_COLOR, drawUiBox, drawUiKey, drawUiLabel, uiPanelSize } from './ui-container.js';
 import { drawDaySummary, drawDefeat, drawHud, formatMoney } from './hud.js';
@@ -22,11 +22,6 @@ import { discountedPrice } from '../game/economy/discounts.js';
 import { alarmFlashAlpha } from './alarm-flash.js';
 import { atlasSpriteSize, drawAtlasSprite, drawCharacter, drawGoodsSprite, drawSheetRect, goodsSpriteSize } from './sprite-draw.js';
 
-const DOOR_COLOR = '#8a5a2b';
-const SIDEWALK_A = '#c9c9c4';
-const SIDEWALK_B = '#bdbdb8';
-const ASPHALT_COLOR = '#4a4d55';
-const ROAD_MARK_DASH = '#e8d44d';
 
 // ВРЕМЕННО: подпись сцены для отладки. Настоящий HUD — этап 12.
 const SCENE_LABELS = { hall: 'ТОРГОВЫЙ ЗАЛ', office: 'КАБИНЕТ', warehouse: 'СКЛАД' };
@@ -55,7 +50,7 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
 
   drawTiles(ctx, assets, map, cam, width, height, ts);
   // Пятна лежат на полу под всем остальным (docs/05 §12).
-  for (const spot of scene.dirt ?? []) drawDirt(ctx, spot, cam, ts);
+  for (const spot of scene.dirt ?? []) drawDirt(ctx, assets, spot, cam, ts);
 
   // Оборудование и персонаж сортируются по нижнему краю: кто ниже, тот ближе к зрителю.
   // Ворота мигают, пока не кончилась тревога (вор с товаром прошёл через них); частота и яркость —
@@ -114,13 +109,16 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
   for (const member of game.staff.members) {
     if (member.sceneId === scene.id) drawStaffLabel(ctx, assets, member, scene, alpha, cam, ts, width);
   }
-  // Значок над вором после первой кражи (docs/05 §9). ВРЕМЕННО: текстуры нет — красный «!».
+  // Значок над вором после первой кражи (docs/05 §9): thief-mark из extra.png.
   if (scene === game.hall) {
     for (const thief of game.customers.thieves) {
       if (!isDetainable(thief)) continue;
       const tx = thief.prevX + (thief.x - thief.prevX) * alpha;
       const ty = thief.prevY + (thief.y - thief.prevY) * alpha;
-      drawUiLabel(ctx, assets.atlas, '!', Math.round(tx) - cam.x, Math.round(ty) - cam.y - HEAD_OFFSET, width, THIEF_MARK_COLOR);
+      const [, , mw, mh] = EXTRA_SPRITES['thief-mark'];
+      const mx = Math.round(tx) - cam.x - mw;
+      const my = Math.round(ty) - cam.y - HEAD_OFFSET - mh * SPRITE_SCALE;
+      drawSheetRect(ctx, assets.extra, EXTRA_SPRITES['thief-mark'], mx, my);
     }
   }
 
@@ -279,25 +277,24 @@ function drawTile(ctx, assets, map, kind, col, row, x, y, ts) {
       drawWallFace(ctx, assets, map, col, row, x, y);
       break;
     case TILE.DOOR:
-      ctx.fillStyle = DOOR_COLOR;
-      ctx.fillRect(x, y, ts, ts);
+      drawWall(ctx, assets, map, col, row, x, y, ts, true);
       break;
     case TILE.SIDEWALK:
-      ctx.fillStyle = (col + row) % 2 === 0 ? SIDEWALK_A : SIDEWALK_B;
-      ctx.fillRect(x, y, ts, ts);
+      drawBlockQuarter(ctx, assets.extra, EXTRA_SPRITES.sidewalk, col, row, x, y);
       break;
     case TILE.ASPHALT:
-      ctx.fillStyle = ASPHALT_COLOR;
-      ctx.fillRect(x, y, ts, ts);
+      drawBlockQuarter(ctx, assets.extra, EXTRA_SPRITES.asphalt, col, row, x, y);
       break;
     case TILE.ROAD_MARK: {
-      ctx.fillStyle = ASPHALT_COLOR;
-      ctx.fillRect(x, y, ts, ts);
-      // Разметка идёт вдоль дороги: вертикальная, если соседи по разметке сверху/снизу.
+      drawBlockQuarter(ctx, assets.extra, EXTRA_SPRITES.asphalt, col, row, x, y);
+      // Разметка идёт вдоль дороги: вертикальная, если соседи по разметке сверху/снизу. Штрих — через клетку.
       const vertical = map.kindAt(col, row - 1) === TILE.ROAD_MARK || map.kindAt(col, row + 1) === TILE.ROAD_MARK;
-      ctx.fillStyle = ROAD_MARK_DASH;
-      if (vertical && row % 2 === 0) ctx.fillRect(x + ts / 2 - 2, y + 4, 4, ts - 8);
-      if (!vertical && col % 2 === 0) ctx.fillRect(x + 4, y + ts / 2 - 2, ts - 8, 4);
+      const dash = EXTRA_SPRITES[vertical ? 'road-dash-v' : 'road-dash-h'];
+      const dashW = dash[2] * SPRITE_SCALE;
+      const dashH = dash[3] * SPRITE_SCALE;
+      if (vertical ? row % 2 === 0 : col % 2 === 0) {
+        drawSheetRect(ctx, assets.extra, dash, x + (ts - dashW) / 2, y + (ts - dashH) / 2);
+      }
       break;
     }
     default:
@@ -324,23 +321,35 @@ function drawWallFace(ctx, assets, map, col, row, x, y) {
   drawSheetRect(ctx, assets.atlas, [px + third * 16, py + level * 16, 16, 16], x, y);
 }
 
+/** Блок 32×32 листа покрывает 2×2 тайла игры: берём нужную четверть (как у пола). */
+function drawBlockQuarter(ctx, image, block, col, row, x, y) {
+  const quarter = 16;
+  drawSheetRect(ctx, image, [block[0] + (col % 2) * quarter, block[1] + (row % 2) * quarter, quarter, quarter], x, y);
+}
+
 /**
  * Тонкая стена: вид сбоку (вертикальная полоса) или сзади (горизонтальная) со стороны помещения.
  * Остальная часть клетки — то, что снаружи: тротуар у улицы или пустота.
+ * Дверь (door = true) — та же тонкая стена, но вместо полосы вида сбоку — полотно двери (door из extra.png).
  */
-function drawWall(ctx, assets, map, col, row, x, y, ts) {
+function drawWall(ctx, assets, map, col, row, x, y, ts, door = false) {
   const at = (dc, dr) => map.kindAt(col + dc, row + dr);
   const outdoor = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dc, dr]) => OUTDOOR.has(at(dc, dr)));
   if (outdoor) {
-    ctx.fillStyle = (col + row) % 2 === 0 ? SIDEWALK_A : SIDEWALK_B;
+    drawBlockQuarter(ctx, assets.extra, EXTRA_SPRITES.sidewalk, col, row, x, y);
   } else {
     ctx.fillStyle = '#000';
+    ctx.fillRect(x, y, ts, ts);
   }
-  ctx.fillRect(x, y, ts, ts);
 
   const [vx, vy] = ATLAS_SPRITES['wall-bar-v'];
   const [hx, hy] = ATLAS_SPRITES['wall-bar-h'];
   const inside = (dc, dr) => INTERIOR.has(at(dc, dr));
+  if (door) {
+    if (inside(-1, 0)) drawSheetRect(ctx, assets.extra, EXTRA_SPRITES.door, x, y);
+    if (inside(1, 0)) drawSheetRect(ctx, assets.extra, EXTRA_SPRITES.door, x + ts - BAR, y);
+    return;
+  }
   const vertical = [vx, vy, 6, 16];
   const horizontal = [hx, hy, 16, 6];
   if (inside(-1, 0)) drawSheetRect(ctx, assets.atlas, vertical, x, y);
@@ -357,60 +366,44 @@ function drawWall(ctx, assets, map, col, row, x, y, ts) {
 }
 
 /** Предмет на полу: коробка стоит нижним краем на точке (x, y). */
-/** Значок вора и подсветка ворот при тревоге. ВРЕМЕННО: текстур нет. */
-const THIEF_MARK_COLOR = '#c53030';
+/** Подсветка ворот при тревоге (эффект, не текстура). ВРЕМЕННО: цвет. */
 const ALARM_COLOR = 'rgba(229, 62, 62, 0.55)';
 /** Масштаб брошенного вором товара на полу. ВРЕМЕННО. */
 const FLOOR_GOODS_SCALE = 0.75;
 
-/**
- * ВРЕМЕННО: текстур пятна и швабры нет (пользователь 2026-12-07: простые фигуры до текстур).
- * Пятно — коричневая полупрозрачная клякса из прямоугольников; форма немного разная у разных пятен.
- */
-const DIRT_COLOR = 'rgba(110, 74, 40, 0.55)';
-const MOP_HANDLE_COLOR = '#8b5a2b';
-const MOP_HEAD_COLOR = '#a0a7ad';
-const MOP_STRAND_COLOR = '#7b8288';
+/** Пятно грязи: один из трёх вариантов extra.png (по id пятна), полупрозрачное, чуть смещено от центра клетки. */
+const DIRT_ALPHA = 0.8;
+const DIRT_VARIANTS = ['dirt-1', 'dirt-2', 'dirt-3'];
 
-function drawDirt(ctx, spot, cam, ts) {
+function drawDirt(ctx, assets, spot, cam, ts) {
   let hash = 0;
   for (const ch of spot.id) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
   const jx = (hash % 5) - 2;
-  const jy = ((hash >> 3) % 5) - 2;
-  const cx = spot.col * ts + ts / 2 + jx - cam.x;
-  const cy = spot.row * ts + ts / 2 + jy - cam.y;
-  ctx.fillStyle = DIRT_COLOR;
-  ctx.fillRect(cx - 9, cy - 4, 18, 8);
-  ctx.fillRect(cx - 6, cy - 7, 12, 14);
-  ctx.fillRect(cx + 5 + (hash % 3), cy - 2 - ((hash >> 2) % 3), 4, 4);
-  ctx.fillRect(cx - 12, cy + 1, 3, 3);
+  const jy = ((hash >>> 3) % 5) - 2;
+  const rect = EXTRA_SPRITES[DIRT_VARIANTS[(hash >>> 6) % DIRT_VARIANTS.length]];
+  const x = spot.col * ts + (ts - rect[2] * SPRITE_SCALE) / 2 + jx - cam.x;
+  const y = spot.row * ts + (ts - rect[3] * SPRITE_SCALE) / 2 + jy - cam.y;
+  ctx.save();
+  ctx.globalAlpha = DIRT_ALPHA;
+  drawSheetRect(ctx, assets.extra, rect, x, y);
+  ctx.restore();
 }
 
-/** Швабра на полу: лежит горизонтально, ногами в точке (x, y). */
-function drawMopLying(ctx, x, y) {
-  ctx.fillStyle = MOP_HANDLE_COLOR;
-  ctx.fillRect(x - 11, y - 4, 16, 2);
-  ctx.fillStyle = MOP_HEAD_COLOR;
-  ctx.fillRect(x + 5, y - 8, 4, 10);
-  ctx.fillStyle = MOP_STRAND_COLOR;
-  ctx.fillRect(x + 9, y - 8, 2, 10);
+/** Швабра на полу (масштаб 1, как коробка): нижний край по центру в точке (x, y). */
+function drawMopLying(ctx, assets, x, y) {
+  const rect = EXTRA_SPRITES['mop-floor'];
+  drawSheetRect(ctx, assets.extra, rect, x - Math.round(rect[2] / 2), y - rect[3], false, 1);
 }
 
-/** Швабра над головой (в руках): вертикально, нижним краем на bottomY. */
-function drawMopIcon(ctx, centerX, bottomY) {
-  const x = Math.round(centerX);
-  const y = Math.round(bottomY);
-  ctx.fillStyle = MOP_HANDLE_COLOR;
-  ctx.fillRect(x - 1, y - 20, 2, 15);
-  ctx.fillStyle = MOP_HEAD_COLOR;
-  ctx.fillRect(x - 5, y - 6, 10, 4);
-  ctx.fillStyle = MOP_STRAND_COLOR;
-  ctx.fillRect(x - 5, y - 2, 10, 2);
+/** Швабра над головой (в руках), масштаб 1: нижним краем на bottomY. */
+function drawMopIcon(ctx, assets, centerX, bottomY) {
+  const rect = EXTRA_SPRITES['mop-held'];
+  drawSheetRect(ctx, assets.extra, rect, Math.round(centerX - rect[2] / 2), Math.round(bottomY - rect[3]), false, 1);
 }
 
 function itemDrawable(item) {
   if (item.kind === 'mop') {
-    return { sortY: item.y, draw: (ctx, assets, cam) => drawMopLying(ctx, Math.round(item.x) - cam.x, Math.round(item.y) - cam.y) };
+    return { sortY: item.y, draw: (ctx, assets, cam) => drawMopLying(ctx, assets, Math.round(item.x) - cam.x, Math.round(item.y) - cam.y) };
   }
   if (item.kind === 'goods') {
     return {
@@ -443,7 +436,7 @@ const CARRIED_STACK_HEIGHT = 22;
 /** Иконка коробки (box.png, масштаб 1) над головой. */
 function drawCarriedIcon(ctx, assets, carried, centerX, bottomY, screenWidth, showCount = true) {
   if (carried?.kind === 'mop') {
-    drawMopIcon(ctx, centerX, bottomY);
+    drawMopIcon(ctx, assets, centerX, bottomY);
     return;
   }
   const image = assets.uiBox;

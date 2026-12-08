@@ -4,11 +4,13 @@
 //   слева снизу — репутация (значение и шкала) и «Уровень N»;
 //   справа снизу — уведомления (docs/09 §10). Ping — этап 14.
 // Плюс итоги дня (5 с) и экран поражения поверх мира.
-// ВРЕМЕННО: иконки монеты, календаря, часов и звезды, цвета шкалы репутации — до графики этапа 12/15.
+// Иконки монеты, календаря, часов, звезды и типов уведомлений — лист extra.png (этап 15б, ВРЕМЕННО нарисованы Claude).
+// ВРЕМЕННО: цвета шкалы репутации.
 
 import { formatClock } from '../game/economy/day-cycle.js';
 import { drawPixelText } from './pixel-shapes.js';
-import { UI_TEXT_COLOR, UI_WARNING_COLOR, drawUiPanel, uiPanelSize } from './ui-container.js';
+import { EXTRA_SPRITES } from './sprite-catalog.js';
+import { UI_TEXT_COLOR, UI_WARNING_COLOR, drawUiPanel, uiContentWidth, uiPanelSize } from './ui-container.js';
 
 const MARGIN = 6;
 const GAP = 4;
@@ -36,12 +38,15 @@ export function reputationColor(value) {
   return '#4caf50';
 }
 
+/** Иконка листа extra.png для панели HUD. */
+const icon = (assets, id) => ({ image: assets.extra, rect: EXTRA_SPRITES[id] });
+
 /** @returns {number} нижний край HUD слева сверху (под ним — отладочные строки) */
 export function drawHud(ctx, assets, game, width, height) {
   const atlas = assets.atlas;
   // Слева сверху: баланс и день.
-  const balance = drawUiPanel(ctx, atlas, formatMoney(game.balanceCents), MARGIN, MARGIN);
-  drawUiPanel(ctx, atlas, `День ${game.day.day}`, balance.x + balance.w + GAP, MARGIN);
+  const balance = drawUiPanel(ctx, atlas, formatMoney(game.balanceCents), MARGIN, MARGIN, { icon: icon(assets, 'icon-coin') });
+  drawUiPanel(ctx, atlas, `День ${game.day.day}`, balance.x + balance.w + GAP, MARGIN, { icon: icon(assets, 'icon-calendar') });
   // Каждое изменение баланса — отдельной строкой под ним (docs/09 §2), гаснет через пару секунд.
   let y = MARGIN + balance.h + 2;
   for (const change of game.balanceChanges) {
@@ -55,12 +60,12 @@ export function drawHud(ctx, assets, game, width, height) {
   const statusW = uiPanelSize(status.length * CHAR_W).w;
   const statusPanel = drawUiPanel(ctx, atlas, status, width - MARGIN - statusW, MARGIN, { color: game.day.isOpen ? OPEN_COLOR : CLOSED_COLOR });
   const clock = formatClock(game.day.minutes);
-  const clockW = uiPanelSize(clock.length * CHAR_W).w;
-  drawUiPanel(ctx, atlas, clock, statusPanel.x - GAP - clockW, MARGIN);
+  const clockW = uiPanelSize(uiContentWidth(clock, true)).w;
+  drawUiPanel(ctx, atlas, clock, statusPanel.x - GAP - clockW, MARGIN, { icon: icon(assets, 'icon-clock') });
 
   // Слева снизу: репутация со шкалой и уровень.
   const rep = Math.max(0, Math.min(100, Math.round(game.reputation)));
-  const repPanel = drawUiPanel(ctx, atlas, `${rep}/100`, MARGIN, height - MARGIN - 22 - 6);
+  const repPanel = drawUiPanel(ctx, atlas, `${rep}/100`, MARGIN, height - MARGIN - 22 - 6, { icon: icon(assets, 'icon-star') });
   const barW = repPanel.w;
   ctx.fillStyle = '#1b1f26';
   ctx.fillRect(MARGIN, repPanel.y + repPanel.h + 1, barW, 4);
@@ -78,16 +83,18 @@ export function drawHud(ctx, assets, game, width, height) {
   return y;
 }
 
-/** Цвет текста уведомления по типу. ВРЕМЕННО: иконки типов — с графикой этапа 12/15. */
+/** Тип уведомления различается цветом текста и иконкой (docs/09 §10). */
 const NOTIFICATION_COLORS = { info: UI_TEXT_COLOR, success: OPEN_COLOR, warning: UI_WARNING_COLOR, error: CLOSED_COLOR };
+const NOTIFICATION_ICONS = { info: 'icon-info', success: 'icon-success', warning: 'icon-warning', error: 'icon-error' };
 
 /** Уведомления справа снизу: новые — снизу, старые — выше. */
 export function drawNotifications(ctx, assets, notifications, width, height) {
   let bottom = height - MARGIN;
   for (let i = notifications.visible.length - 1; i >= 0; i -= 1) {
     const n = notifications.visible[i];
-    const size = uiPanelSize(n.text.length * CHAR_W);
-    drawUiPanel(ctx, assets.atlas, n.text, width - MARGIN - size.w, bottom - size.h, { color: NOTIFICATION_COLORS[n.type] });
+    const size = uiPanelSize(uiContentWidth(n.text, true));
+    const iconId = NOTIFICATION_ICONS[n.type] ?? NOTIFICATION_ICONS.info;
+    drawUiPanel(ctx, assets.atlas, n.text, width - MARGIN - size.w, bottom - size.h, { color: NOTIFICATION_COLORS[n.type], icon: icon(assets, iconId) });
     bottom -= size.h + GAP;
   }
 }

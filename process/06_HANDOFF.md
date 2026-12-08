@@ -32,7 +32,11 @@
 
 ## 2а. Этап 14 (2026-12-08)
 
-Стек — Node.js + ws (ADR-006), хранение — JSON-файлы, игрок — никнейм + токен (S14 в `02`). Части 14а–14г готовы; этап 14 закрыт. Следующий — этап 15 (сначала вопросы). Перед каждой частью — вопросы.
+Стек — Node.js + ws (ADR-006), хранение — JSON-файлы, игрок — никнейм + токен (S14 в `02`). Части 14а–14г готовы; этап 14 закрыт.
+
+## 2б. Этап 15 (2026-12-08)
+
+Ответы S15 в `02`: 15а звуки (сделано, пользователь: «Звуки норм») → 15б недостающая графика (сделано: `sprites/extra.png`, координаты `EXTRA_SPRITES`, генератор `tools/draw-extra-sprites.mjs`, PNG — `tools/png.mjs`; иконка в панели — опция `icon` у `drawUiPanel`) → 15в пресеты (тени, декор, автоподбор; дальность — не делать) → 15г согласованность. Перед каждой частью — план и одобрение.
 
 ## 3. Карта кода
 
@@ -51,9 +55,9 @@
 - `client/src/ui/` — DOM поверх холста: `computer-screen.js` и панели `staff-panel`, `order-panel`, `price-panel`, `discount-panel`, `build-panel`, `warehouse-panel`, `finance-panel`, `development-panel`; статистика — `game/economy/statistics.js` (`game.stats`); `build-bar.js` — панель режима строительства. `menu-navigation.js` — выбор пунктов и свой выпадающий список (`openMenuPicker` / `closeMenuPicker`): B сначала закрывает список. Перенос текста в таблицах — класс `.cell-wrap`.
 - `client/src/main.js` — сборка, ввод, отладочные параметры. Любой параметр адреса, кроме `pad`, `server` и `debug=expose`, — отладка: без главного меню и автосохранения. Загрузка и новый магазин — `replaceGame` (состояние переносится в общий объект `game`).
 - `client/src/game/save/` — `save-format.js` (снимок, проверка, восстановление), `save-store.js` (localStorage, копии). `ui/main-menu.js` — главное меню.
-- `client/src/audio/lofi-music.js` — фоновая музыка lofi (Web Audio, без файлов); громкость из настроек «Музыка».
+- `client/src/audio/` — `audio-context.js` (`AudioHub`: один AudioContext, разблокировка, скрытая вкладка), `lofi-music.js` (музыка), `sound-effects.js` (рецепты эффектов и интерфейса `SOUND_RECIPES`, каналы sfx / ui), `sound-cues.js` (`captureSoundState` + `soundCues`: звуки из разницы состояния кадров; вызывается в `playSoundCues` в `main.js`). Новый звук — рецепт + правило в `soundCues` (или прямой `sfx.play`). Перемещение по меню — `onMenuMove` в `menu-navigation.js`, щелчок — общий обработчик click в `main.js`.
 - `client/src/settings/` — `settings-store.js` (настройки устройства, localStorage), `fps-monitor.js`. `ui/pause-menu.js`, `ui/settings-screen.js`, `ui/touch-layout-editor.js`, `ui/menu-navigation.js` — меню паузы (этап 12а). Уведомления и FPS рисуются в `main.js` на `#overlay-canvas`, не в `renderScene`.
-- `service-worker.js` — кэш **v53**. Новый модуль — в PRECACHE и поднять версию (тест `pwa` проверяет).
+- `service-worker.js` — кэш **v55**. Новый модуль — в PRECACHE и поднять версию (тест `pwa` проверяет).
 
 ## 4. Отладочные ссылки (`npm start` → http://localhost:8080)
 

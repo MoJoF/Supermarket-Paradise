@@ -1,9 +1,9 @@
-// Отладочный контрольный лист спрайтов (?sprites=goods|equipment|characters).
+// Отладочный контрольный лист спрайтов (?sprites=goods|equipment|extra|characters).
 // Нужен, чтобы проверить координаты каталога глазами и дать имена предметам.
 // Под каждым спрайтом — его номер (порядок в sprite-catalog.js).
 
 import { PRODUCTS } from '../game/data/products.js';
-import { ATLAS_SPRITES, CHARACTER_SHEETS, GOODS_SPRITES } from './sprite-catalog.js';
+import { ATLAS_SPRITES, CHARACTER_SHEETS, EXTRA_SPRITES, GOODS_SPRITES } from './sprite-catalog.js';
 import { drawCharacter } from './sprite-draw.js';
 import { drawPixelText } from './pixel-shapes.js';
 
@@ -17,6 +17,12 @@ const GROUPS = {
     scale: 1,
     items: () => Object.values(ATLAS_SPRITES).map((rect, i) => ({ label: String(i + 1), rect })),
   },
+  // Лист extra.png (этап 15б): мелкие спрайты — масштаб 3; подпись — номер в EXTRA_SPRITES.
+  extra: {
+    scale: 3,
+    asset: 'extra',
+    items: () => Object.values(EXTRA_SPRITES).map((rect, i) => ({ label: String(i + 1), rect })),
+  },
 };
 
 export function renderSpriteSheet(ctx, assets, group, width, height) {
@@ -29,7 +35,7 @@ export function renderSpriteSheet(ctx, assets, group, width, height) {
     return;
   }
 
-  const { scale, items } = GROUPS[group];
+  const { scale, items, asset = 'atlas' } = GROUPS[group];
   let x = 4;
   let y = 20;
   let rowH = 0;
@@ -44,7 +50,7 @@ export function renderSpriteSheet(ctx, assets, group, width, height) {
     }
     ctx.fillStyle = '#cfd2e0';
     ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
-    if (assets.atlas) ctx.drawImage(assets.atlas, sx, sy, sw, sh, x, y, w, h);
+    if (assets[asset]) ctx.drawImage(assets[asset], sx, sy, sw, sh, x, y, w, h);
     drawPixelText(ctx, item.label, x, y + h + 2, '#222');
     x += Math.max(w, item.label.length * 8) + 6;
     rowH = Math.max(rowH, h);

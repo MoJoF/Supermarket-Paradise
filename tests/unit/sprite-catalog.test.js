@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { decodePng, opaqueColors } from '../../tools/png.mjs';
 import { PRODUCTS, getProduct } from '../../client/src/game/data/products.js';
 import {
   ATLAS_SPRITES,
   CHARACTER_SHEETS,
+  EXTRA_SHEET_SIZE,
+  EXTRA_SPRITES,
   GOODS_SPRITES,
   SHEET_FILES,
   characterFrame,
@@ -120,4 +123,25 @@ test('последний кадр последнего персонажа не �
     assert.equal(f.sx + f.sw, w);
     assert.equal(f.sy + f.sh, h);
   }
+});
+
+test('лист extra.png (15б): размер, спрайты внутри листа, не пересекаются, не пустые', () => {
+  const sheet = decodePng(readFileSync(join(ROOT, SHEET_FILES.extra)));
+  assert.deepEqual({ w: sheet.w, h: sheet.h }, EXTRA_SHEET_SIZE);
+  const all = Object.entries(EXTRA_SPRITES);
+  for (const [id, r] of all) {
+    assert.ok(r[0] >= 0 && r[1] >= 0 && r[0] + r[2] <= sheet.w && r[1] + r[3] <= sheet.h, id);
+    assert.ok(opaqueColors(sheet, r).size > 0, `${id} пустой`);
+  }
+  for (let i = 0; i < all.length; i += 1) {
+    for (let j = i + 1; j < all.length; j += 1) assert.equal(overlaps(all[i][1], all[j][1]), false, `${all[i][0]} x ${all[j][0]}`);
+  }
+  for (const id of ['sidewalk', 'asphalt']) assert.deepEqual(EXTRA_SPRITES[id].slice(2), [32, 32], `${id} — блок 2×2 тайла`);
+  for (const type of ['info', 'success', 'warning', 'error']) assert.ok(EXTRA_SPRITES[`icon-${type}`], type);
+});
+
+test('лист extra.png нарисован только цветами палитры atlas.png', () => {
+  const atlasColors = opaqueColors(decodePng(readFileSync(join(ROOT, SHEET_FILES.atlas))));
+  const extraColors = opaqueColors(decodePng(readFileSync(join(ROOT, SHEET_FILES.extra))));
+  for (const color of extraColors) assert.ok(atlasColors.has(color), color);
 });
