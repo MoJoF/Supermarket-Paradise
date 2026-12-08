@@ -307,6 +307,15 @@ test('очередь: места — перед кассой, затем вле�
   assert.deepEqual(spots, [{ col: 15, row: 5 }, { col: 14, row: 5 }, { col: 13, row: 5 }, { col: 12, row: 5 }]);
 });
 
+test('очередь: места для меньшей очереди — начало мест для большей (этап 16а: места считаются раз за шаг)', () => {
+  const game = new Game();
+  const checkout = game.hall.objects.find((o) => o.type === 'checkout');
+  const passable = customerPassable(game.hall, 'inside');
+  const all = queueSpots(passable, checkout, 100);
+  assert.equal(all.length, 100); // длинная очередь уходит за пределы ряда (обход в ширину)
+  for (const n of [1, 2, 5, 19, 20, 21, 60, 99]) assert.deepEqual(queueSpots(passable, checkout, n), all.slice(0, n));
+});
+
 test('приход: по расписанию, после 22:00 новые не появляются; внутри не больше 100', () => {
   const game = new Game({ rng: seeded(4) });
   game.startWorkDay();

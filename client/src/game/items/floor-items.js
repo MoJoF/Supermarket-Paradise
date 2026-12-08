@@ -51,6 +51,9 @@ export function takeItem(scene, id) {
   return scene.items.splice(index, 1)[0];
 }
 
+/** Предметы ближе этого считаются одной стопкой: виден и подбирается только верхний. */
+const COVER_DISTANCE = SAME_POINT_DISTANCE + STACK_OFFSET * 4;
+
 /**
  * Цели подбора: из нескольких предметов в одной точке выбирается верхний (docs/08 §3).
  * @returns {object[]} цели для системы взаимодействия
@@ -58,9 +61,27 @@ export function takeItem(scene, id) {
 export function pickupTargets(scene) {
   const items = [...(scene.items ?? [])].sort((a, b) => b.order - a.order);
   const tops = [];
+  // Сравнение только с верхними предметами из соседних ячеек сетки со стороной COVER_DISTANCE
+  // (этап 16а: 500 коробок — раньше каждый с каждым). Результат тот же: накрывающий предмет
+  // не дальше COVER_DISTANCE, значит, лежит в своей или соседней ячейке.
+  const grid = new Map();
+  const cellOf = (v) => Math.floor(v / COVER_DISTANCE);
+  // Числовой ключ ячейки (строки заметно медленнее); координаты в пределах ±2^20 ячеек.
+  const cellKey = (cx, cy) => cx * 2_097_152 + cy;
   for (const item of items) {
-    const covered = tops.some((t) => Math.hypot(t.x - item.x, t.y - item.y) <= SAME_POINT_DISTANCE + STACK_OFFSET * 4);
-    if (!covered) tops.push(item);
+    const cx = cellOf(item.x);
+    const cy = cellOf(item.y);
+    let covered = false;
+    for (let dx = -1; dx <= 1 && !covered; dx += 1) {
+      for (let dy = -1; dy <= 1 && !covered; dy += 1) {
+        covered = (grid.get(cellKey(cx + dx, cy + dy)) ?? []).some((t) => Math.hypot(t.x - item.x, t.y - item.y) <= COVER_DISTANCE);
+      }
+    }
+    if (covered) continue;
+    tops.push(item);
+    const key = cellKey(cx, cy);
+    if (!grid.has(key)) grid.set(key, []);
+    grid.get(key).push(item);
   }
   return tops.map((item) => ({
     id: item.id,

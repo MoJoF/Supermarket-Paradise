@@ -35,6 +35,17 @@ const SHADOW_OFFSET_Y = 10;
 let shadowsOn = true;
 
 /**
+ * Предмет с нижним краем sortY может быть виден: рисунки уходят от нижнего края вверх (самые высокие —
+ * стеллаж на стене, фигурка с подписью и облачком чата — не выше CULL_ABOVE_PX), вниз — только тень.
+ */
+export const CULL_ABOVE_PX = 200;
+export const CULL_BELOW_PX = 48;
+
+export function isRowVisible(sortY, camY, viewHeight) {
+  return sortY >= camY - CULL_BELOW_PX && sortY - CULL_ABOVE_PX <= camY + viewHeight;
+}
+
+/**
  * @param {{ interactLabel?: string, bubbleFor?: (playerId: string) => string | null, shadows?: boolean, decor?: boolean,
  *           touch?: boolean, debugCoords?: boolean }} [ui]
  *   shadows, decor — настройки графики (этап 15в); не заданы — включены.
@@ -105,8 +116,11 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
     if (other.offline) drawable.draw = withAlpha(drawable.draw, OFFLINE_ALPHA);
     drawables.push(drawable);
   }
-  drawables.sort((a, b) => a.sortY - b.sortY);
-  for (const item of drawables) item.draw(ctx, assets, cam);
+  // Только то, что попадает в кадр по высоте (этап 16а): за краем экрана не рисуются стеллажи с товаром,
+  // коробки и люди (150 единиц оборудования: отрисовка −20%). sortY — нижний край.
+  const visible = drawables.filter((d) => isRowVisible(d.sortY, cam.y, height));
+  visible.sort((a, b) => a.sortY - b.sortY);
+  for (const item of visible) item.draw(ctx, assets, cam);
   // Никнеймы над другими игроками; свой не показывается (docs/09). Над ними — облачко чата на 3 с (этап 14в).
   for (const other of others) {
     const top = drawPlayerName(ctx, assets, other, alpha, cam, width);

@@ -5,7 +5,7 @@
 // а без сети работает кэшированная версия. Версия кэша меняется при изменении списка файлов.
 // Локальные сохранения (IndexedDB) этот файл не затрагивает.
 
-const CACHE_NAME = 'supermarket-paradise-v60';
+const CACHE_NAME = 'supermarket-paradise-v61';
 
 const PRECACHE = [
   './',
@@ -89,6 +89,7 @@ const PRECACHE = [
   './client/src/settings/settings-store.js',
   './client/src/settings/graphics-presets.js',
   './client/src/settings/fps-monitor.js',
+  './client/src/core/perf-probe.js',
   './client/src/ui/computer-screen.js',
   './client/src/ui/build-panel.js',
   './client/src/ui/build-bar.js',

@@ -26,6 +26,7 @@ import { EXPANSION_COST_CENTS, buyExpansion } from './game/building/expansion.js
 import { DAY_END_MINUTES, DAY_START_MINUTES } from './game/economy/day-cycle.js';
 import { defaultSettings, loadSettings, saveProfile } from './settings/settings-store.js';
 import { FpsMonitor } from './settings/fps-monitor.js';
+import { PerfProbe, heapMegabytes } from './core/perf-probe.js';
 import { browserDevice, detectPreset } from './settings/graphics-presets.js';
 import { drawNotifications, levelPanelBox } from './rendering/hud.js';
 import { uiPanelSize } from './rendering/ui-container.js';
@@ -162,7 +163,7 @@ const game = new Game();
 // ?debug=coords (подпись сцены и клетки игрока)
 // и ?server= (адрес сервера мультиплеера) мир не меняют — с ними игра обычная.
 const NORMAL_PARAMS = new Set(['pad', 'debug', 'server']);
-const NORMAL_DEBUG = new Set(['expose', 'coords']);
+const NORMAL_DEBUG = new Set(['expose', 'coords', 'perf']);
 const devSession = [...params.keys()].some((key) => !NORMAL_PARAMS.has(key)) || [...debug].some((flag) => !NORMAL_DEBUG.has(flag));
 
 // Dev-параметры для проверки:
@@ -554,6 +555,10 @@ overlayCanvas.height = GAME_CONFIG.height;
 const overlayCtx = overlayCanvas.getContext('2d');
 overlayCtx.imageSmoothingEnabled = false;
 const fpsMonitor = new FpsMonitor();
+// ?debug=perf — время шага симуляции и отрисовки, память, число объектов (этап 16а). Обычная игра, не отладка:
+// можно включить на телефоне с настоящим магазином. window.perfProbe — для скриптов замера.
+const perfProbe = debug.has('perf') ? new PerfProbe() : null;
+if (perfProbe) window.perfProbe = perfProbe;
 const computerClose = document.getElementById('computer-close');
 
 // Индикатор соединения (этап 14б): слева от часов; нажатие — подробности (docs/03 §16).
@@ -659,6 +664,35 @@ function drawOverlay(assets) {
     }
   }
   if (debug.has('pad')) drawPadDebug();
+  if (perfProbe) drawPerf();
+}
+
+/** Счётчики ?debug=perf: слева, под верхней полосой HUD. Среднее / максимум за секунду. */
+function drawPerf() {
+  const sim = perfProbe.stats('sim');
+  const draw = perfProbe.stats('draw');
+  const frame = perfProbe.stats('frame');
+  const heapMb = heapMegabytes();
+  let objects = 0;
+  let boxes = 0;
+  for (const scene of game.scenes.values()) {
+    objects += scene.objects.length;
+    for (const item of scene.items ?? []) if (item.kind === 'box') boxes += 1;
+    for (const o of scene.objects) if (o.cells) for (const cell of o.cells) if (cell) boxes += 1;
+  }
+  const npc = game.customers.activeCount + game.staff.members.length;
+  const lines = [
+    `${fpsMonitor.current} FPS`,
+    `SIM ${sim.avg.toFixed(2)}/${sim.max.toFixed(1)} MS`,
+    `DRAW ${draw.avg.toFixed(2)}/${draw.max.toFixed(1)} MS`,
+    `FRAME ${frame.avg.toFixed(2)}/${frame.max.toFixed(1)} MS`,
+    `MEM ${heapMb === null ? '-' : heapMb.toFixed(0)} MB`,
+    `NPC ${npc} OBJ ${objects} BOX ${boxes}`,
+  ];
+  // Полупрозрачная подложка: текст читается поверх стеллажей и толпы.
+  overlayCtx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+  overlayCtx.fillRect(4, 42, Math.max(...lines.map((line) => line.length)) * 8 + 4, lines.length * 10 + 2);
+  lines.forEach((line, i) => drawPixelText(overlayCtx, line, 6, 44 + i * 10));
 }
 
 // ?debug=pad — что браузер отдаёт игре о геймпадах (поиск причины «геймпад не реагирует»).
@@ -792,7 +826,7 @@ async function start() {
       // Нажатия и переключения «защёлкнуты» менеджером и снимаются здесь, один раз на шаг.
       // В комнате мультиплеера намерение уходит на сервер, а мир приходит от него (этап 14а).
       const step = net.active ? (d, intent) => net.step(d, intent) : (d, intent) => game.update(d, intent);
-      step(dt, {
+      const intent = {
         move: input.getMoveVector(),
         interactPressed: input.consumeInteract() || buildClick,
         interactHeld: input.isInteractHeld() || pointer.isHeld(),
@@ -807,7 +841,9 @@ async function start() {
         undoPressed: input.consumeUndo() || buildBar.consume('undo'),
         redoPressed: input.consumeRedo() || buildBar.consume('redo'),
         buildTile,
-      });
+      };
+      if (perfProbe) perfProbe.time('sim', () => step(dt, intent));
+      else step(dt, intent);
       // Автосохранение: новый день — с резервной копией; поражение — сразу; иначе раз в 30 с.
       if (game.day.day !== savedDay) {
         savedDay = game.day.day;
@@ -820,6 +856,7 @@ async function start() {
       }
     },
     render: (alpha) => {
+      const frameStart = perfProbe ? performance.now() : 0;
       input.poll(); // кадры чаще шагов симуляции: короткие нажатия не теряются
       // Средний FPS ниже 30 за 5 с — предупреждение, не чаще раза в минуту (S12а-6, ВРЕМЕННО).
       const lowFps = fpsMonitor.frame(performance.now(), loop.fpsLimit);
@@ -837,7 +874,7 @@ async function start() {
         computerScreen.update(game);
         buildBar.update(game, input.getLabels());
         newGameButton.hidden = !game.defeat || mainMenu.isOpen;
-        lastCam = renderScene(view.ctx, game, alpha, assets, {
+        const sceneOptions = {
           interactLabel: input.getInteractLabel(),
           dropLabel: input.getDropLabel(),
           takeLabel: input.getTakeLabel(),
@@ -851,7 +888,10 @@ async function start() {
           debugCoords: debug.has('coords'),
           // Облачко чата над отправителем на 3 с (этап 14в).
           bubbleFor: net.active ? (id) => net.bubbleFor(id) : null,
-        });
+        };
+        lastCam = perfProbe
+          ? perfProbe.time('draw', () => renderScene(view.ctx, game, alpha, assets, sceneOptions))
+          : renderScene(view.ctx, game, alpha, assets, sceneOptions);
         drawOverlay(assets);
         playSoundCues();
         if (showInputDebug) {
@@ -861,6 +901,8 @@ async function start() {
           if (last) drawPixelText(view.ctx, `EVENT: ${last.type} ${last.targetId}`, 4, 84);
         }
       }
+      // Весь кадр: отрисовка мира, интерфейс поверх, кнопки, звуки (без шагов симуляции).
+      if (perfProbe) perfProbe.record('frame', performance.now() - frameStart, frameStart);
     },
     stepHz: GAME_CONFIG.simulationHz,
     maxCatchUpSteps: GAME_CONFIG.maxCatchUpSteps,

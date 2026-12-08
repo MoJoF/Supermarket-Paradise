@@ -159,8 +159,9 @@ export function queueSpots(passable, checkout, count) {
     used.add(key(col, front.row));
   }
   const frontier = [...spots];
-  while (spots.length < count && frontier.length > 0) {
-    const t = frontier.shift();
+  // Указатель вместо shift(): очередь до 100 человек (этап 16а).
+  for (let head = 0; spots.length < count && head < frontier.length; head += 1) {
+    const t = frontier[head];
     for (const [dc, dr] of [[-1, 0], [0, 1], [1, 0], [0, -1]]) {
       const n = { col: t.col + dc, row: t.row + dr };
       const k = key(n.col, n.row);
@@ -314,8 +315,24 @@ export class CustomerSystem {
         if (this.thiefChance > 0 && this.rng() < this.thiefChance) this.spawn(game, hall, { thief: true });
       }
     }
+    this.#queueSpotCache.clear();
     for (const c of this.customers) this.#updateCustomer(dt, c, game, hall);
     this.customers = this.customers.filter((c) => c.state !== 'gone');
+  }
+
+  /**
+   * Места очереди кассы, посчитанные один раз за шаг (этап 16а: раньше каждый в очереди строил её
+   * заново до себя — при 100 покупателях это было 70% времени шага). Список мест для меньшей очереди —
+   * начало списка для большей, поэтому места те же, что и раньше.
+   */
+  #queueSpotCache = new Map();
+
+  #queueSpotsFor(hall, checkout, count) {
+    const cached = this.#queueSpotCache.get(checkout.id);
+    if (cached && cached.count >= count) return cached.spots;
+    const spots = queueSpots(customerPassable(hall, 'inside'), checkout, count);
+    this.#queueSpotCache.set(checkout.id, { count, spots });
+    return spots;
   }
 
   /** Покупатель у кассы, которого сейчас можно обслужить (стоит перед кассой). */
@@ -630,8 +647,8 @@ export class CustomerSystem {
       this.#setState(c, 'to-checkout');
       return;
     }
-    const passable = customerPassable(hall, 'inside');
-    const spot = queueSpots(passable, checkout, index + 1)[index];
+    const spots = this.#queueSpotsFor(hall, checkout, queue.length);
+    const spot = spots[index];
     if (!spot) return;
     if (this.#walk(dt, c, hall, 'inside', [spot], `${checkout.id}:${index}`)) {
       if (index === 0) {
@@ -639,7 +656,7 @@ export class CustomerSystem {
         c.direction = 'up';
       } else {
         // Лицом к кассе: к впереди стоящему.
-        const ahead = queueSpots(passable, checkout, index)[index - 1];
+        const ahead = spots[index - 1];
         c.direction = facingFromVector({ x: ahead.col - spot.col, y: ahead.row - spot.row }, c.direction);
       }
     }
