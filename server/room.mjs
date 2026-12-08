@@ -1,17 +1,24 @@
-// Комната мультиплеера (этап 14а, docs/03): общий магазин Host, до 8 игроков, авторитетная симуляция 20 Гц.
-// Сетевого кода здесь нет: участник — объект с send(message); соединения держит index.mjs.
+// Комната мультиплеера (этапы 14а–14б, docs/03): общий магазин Host, до 8 игроков, авторитетная симуляция 20 Гц.
+// Сетевого кода здесь нет: участник — объект с send(message | string); соединения держит index.mjs.
+//
+// 14б: обрыв связи не удаляет игрока — сервер ждёт его 30 с (Host — тоже, потом комната закрывается).
+// Состояние уходит изменениями (net/delta.js) с номером; полное — периодически, при входе и по запросу.
 
 import { executeCommand } from '../client/src/game/commands.js';
 import { LOCAL_SESSION_ID, moveIntent } from '../client/src/game/game.js';
 import { encodeNetState } from '../client/src/game/save/net-state.js';
 import { restoreGame } from '../client/src/game/save/save-format.js';
+import { diff } from '../client/src/net/delta.js';
+import { RECONNECT_WAIT_SECONDS } from '../client/src/net/protocol.js';
 
 /** Шаг симуляции сервера: 20 Гц (ADR-007). */
 export const TICK_SECONDS = 1 / 20;
 /** Ограниченный catch-up: не больше шагов за один вызов таймера (ADR-007). ВРЕМЕННО 5, как на клиенте. */
 export const MAX_CATCH_UP_STEPS = 5;
-/** Состояние уходит игрокам каждый N-й шаг: 10 раз в секунду. ВРЕМЕННО (дельты — этап 14б). */
+/** Состояние уходит игрокам каждый N-й шаг: 10 раз в секунду. ВРЕМЕННО. */
 export const STATE_EVERY_TICKS = 2;
+/** Каждое N-е состояние — полное (раз в 5 с при 10 в секунду, docs/03 §9 «периодические полные снимки»). ВРЕМЕННО. */
+export const FULL_STATE_EVERY = 50;
 /** Игроков в комнате (docs/01: 8, настраивается сервером). */
 export const MAX_PLAYERS = 8;
 /** Очередь ввода игрока: при переполнении старые шаги сливаются. ВРЕМЕННО. */
@@ -47,18 +54,25 @@ const continued = (intent) => ({
 
 export class Room {
   /**
-   * @param {{ code: string, save: object, host: { nickname: string, send: (m: object) => void } }} options
-   *   save — снимок магазина Host (save-format); при ошибке — SaveError из restoreGame
+   * @param {{ code: string, save: object, host: { nickname: string, token: string, send: (m: object | string) => void },
+   *   reconnectSeconds?: number, now?: () => number }} options
+   *   save — снимок магазина Host (save-format); при ошибке — SaveError из restoreGame.
+   *   reconnectSeconds — сколько ждать отключившегося (тесты — меньше); now — часы в мс (тесты).
    */
-  constructor({ code, save, host }) {
+  constructor({ code, save, host, reconnectSeconds = RECONNECT_WAIT_SECONDS, now = () => performance.now() }) {
     this.code = code;
     this.game = restoreGame(save);
     this.closed = false;
     this.tick = 0;
     this.nextSession = 1;
-    /** Участники по ID сессии; первый — Host. @type {Map<string, { sessionId: string, nickname: string, send: Function, inputs: object[], last: object }>} */
+    this.reconnectSeconds = reconnectSeconds;
+    this.now = now;
+    /** Номер последнего разосланного состояния и оно само (база для изменений). */
+    this.stateSeq = 0;
+    this.lastState = null;
+    /** Участники по ID сессии; первый — Host. */
     this.members = new Map();
-    /** Запросы на вход, ждущие решения Host. @type {Map<string, { nickname: string, send: Function, onAccept: Function }>} */
+    /** Запросы на вход, ждущие решения Host. @type {Map<string, { nickname: string, token: string, send: Function, onAccept: Function }>} */
     this.requests = new Map();
     this.nextRequest = 1;
 
@@ -79,8 +93,20 @@ export class Room {
     return id;
   }
 
-  #addMember(sessionId, { nickname, send }) {
-    const member = { sessionId, nickname, send, inputs: [], last: moveIntent({ x: 0, y: 0 }) };
+  #addMember(sessionId, { nickname, token, send }) {
+    const member = {
+      sessionId,
+      nickname,
+      token,
+      send,
+      inputs: [],
+      last: moveIntent({ x: 0, y: 0 }),
+      /** Связь потеряна; offlineAt — когда (по this.now). */
+      offline: false,
+      offlineAt: 0,
+      /** Следующее состояние этому игроку — полное. */
+      needFull: true,
+    };
     this.members.set(sessionId, member);
     return member;
   }
@@ -93,8 +119,12 @@ export class Room {
     return this.members.size >= MAX_PLAYERS;
   }
 
+  get host() {
+    return this.members.get(this.hostId);
+  }
+
   broadcast(message, exceptId = null) {
-    for (const m of this.members.values()) if (m.sessionId !== exceptId) m.send(message);
+    for (const m of this.members.values()) if (m.sessionId !== exceptId && !m.offline) m.send(message);
   }
 
   state() {
@@ -105,7 +135,7 @@ export class Room {
 
   /**
    * Запрос на вход: даже публичное подключение подтверждает Host (docs/03 §3).
-   * @param {{ nickname: string, send: Function, onAccept: (sessionId: string) => void }} guest
+   * @param {{ nickname: string, token: string, send: Function, onAccept: (sessionId: string) => void }} guest
    * @returns {{ ok: boolean, code?: string, reason?: string, requestId?: string }}
    */
   requestJoin(guest) {
@@ -114,14 +144,15 @@ export class Room {
     const requestId = `r${this.nextRequest}`;
     this.nextRequest += 1;
     this.requests.set(requestId, guest);
-    this.members.get(this.hostId).send({ type: 'join.request', requestId, nickname: guest.nickname });
+    // Host без связи увидит запрос, когда вернётся (resume).
+    if (!this.host.offline) this.host.send({ type: 'join.request', requestId, nickname: guest.nickname });
     return { ok: true, requestId };
   }
 
   /** Гость передумал или отключился, пока ждал. */
   cancelRequest(requestId) {
     if (!this.requests.delete(requestId)) return;
-    this.members.get(this.hostId)?.send({ type: 'join.cancelled', requestId });
+    if (!this.host.offline) this.host.send({ type: 'join.cancelled', requestId });
   }
 
   /**
@@ -146,8 +177,77 @@ export class Room {
     this.#addMember(sessionId, guest);
     guest.onAccept(sessionId);
     guest.send({ type: 'join.accepted', code: this.code, playerId: sessionId, state: this.state() });
-    this.broadcast({ type: 'player.joined', nickname: guest.nickname }, sessionId);
+    this.broadcast({ type: 'player.joined', playerId: sessionId, nickname: guest.nickname }, sessionId);
     return { ok: true };
+  }
+
+  // ---------- соединение (этап 14б) ----------
+
+  /**
+   * Связь с игроком потеряна: он остаётся в комнате, сервер ждёт reconnectSeconds (docs/03 §13–14).
+   * send — функция того соединения, которое оборвалось: если игрок уже вернулся по новому, ничего не делать.
+   */
+  disconnect(sessionId, send) {
+    const member = this.members.get(sessionId);
+    if (!member || member.offline || this.closed || (send && member.send !== send)) return;
+    member.offline = true;
+    member.offlineAt = this.now();
+    member.inputs = [];
+    member.last = moveIntent({ x: 0, y: 0 });
+    member.send = () => {};
+    this.game.setSessionOffline(sessionId, true);
+    this.game.sessions.get(sessionId).ping = null;
+    const isHost = sessionId === this.hostId;
+    // Host отключился — компьютер у гостей закрывается сразу (docs/03 §15).
+    if (isHost) for (const id of this.members.keys()) if (id !== this.hostId) this.game.closeComputerOf(id);
+    this.broadcast({ type: 'player.offline', playerId: sessionId, nickname: member.nickname, host: isHost, seconds: this.reconnectSeconds });
+  }
+
+  /**
+   * Игрок вернулся (room.resume): токен должен быть его. Прежнее соединение, если сервер ещё считал его живым,
+   * заменяется новым (kick закрывает старое).
+   * @param {{ token: string, playerId: string, send: Function, kick?: (send: Function) => void }} who
+   * @returns {{ ok: boolean, reason?: string, message?: object }}
+   */
+  resume({ token, playerId, send, kick }) {
+    if (this.closed) return { ok: false, reason: 'Комната закрыта' };
+    const member = this.members.get(playerId);
+    if (!member || member.token !== token) return { ok: false, reason: 'Вас нет в этой комнате' };
+    const wasOffline = member.offline;
+    if (!wasOffline) kick?.(member.send);
+    member.send = send;
+    member.offline = false;
+    member.inputs = [];
+    member.last = moveIntent({ x: 0, y: 0 });
+    member.needFull = true;
+    this.game.setSessionOffline(playerId, false);
+    const isHost = playerId === this.hostId;
+    if (wasOffline) this.broadcast({ type: 'player.online', playerId, nickname: member.nickname, host: isHost }, playerId);
+    const host = this.host;
+    const message = {
+      type: 'room.resumed',
+      code: this.code,
+      playerId,
+      role: isHost ? 'host' : 'guest',
+      state: this.state(),
+      hostAwaySeconds: host.offline ? Math.max(0, this.reconnectSeconds - (this.now() - host.offlineAt) / 1000) : null,
+    };
+    send(message);
+    // Вернувшийся Host снова видит запросы на вход.
+    if (isHost) for (const [requestId, guest] of this.requests) send({ type: 'join.request', requestId, nickname: guest.nickname });
+    return { ok: true };
+  }
+
+  /** Клиент пропустил изменение — следующее состояние ему полное (docs/03 §11). */
+  requestFull(sessionId) {
+    const member = this.members.get(sessionId);
+    if (member) member.needFull = true;
+  }
+
+  /** Ping игрока по его же замеру: виден Host в списке игроков (docs/03 §16). */
+  setPing(sessionId, ms) {
+    const session = this.game.sessions.get(sessionId);
+    if (session && !session.offline) session.ping = ms;
   }
 
   // ---------- игра ----------
@@ -155,7 +255,7 @@ export class Room {
   /** Ввод игрока на шаг; seq — номер для поправки предсказания движения. */
   pushInput(sessionId, seq, intent) {
     const member = this.members.get(sessionId);
-    if (!member || !Number.isInteger(seq)) return;
+    if (!member || member.offline || !Number.isInteger(seq)) return;
     member.inputs.push({ seq, intent });
     while (member.inputs.length > MAX_QUEUED_INPUTS) {
       const [a, b] = member.inputs.splice(0, 2);
@@ -171,6 +271,8 @@ export class Room {
   /** Один шаг симуляции 20 Гц. */
   step() {
     if (this.closed) return;
+    this.#expireOffline();
+    if (this.closed) return;
     const intents = new Map();
     for (const member of this.members.values()) {
       const next = member.inputs.shift();
@@ -184,29 +286,73 @@ export class Room {
     }
     this.game.update(TICK_SECONDS, intents);
     this.tick += 1;
-    if (this.tick % STATE_EVERY_TICKS === 0) {
-      const message = { type: 'state', state: this.state() };
-      this.broadcast(message);
+    if (this.tick % STATE_EVERY_TICKS === 0) this.#sendState();
+  }
+
+  /** Не вернулся за отведённое время: гость уходит, Host — комната закрывается (docs/03 §13–14). */
+  #expireOffline() {
+    const limit = this.reconnectSeconds * 1000;
+    const now = this.now();
+    const host = this.host;
+    if (host.offline && now - host.offlineAt >= limit) {
+      this.close('Host не вернулся');
+      return;
+    }
+    for (const member of [...this.members.values()]) {
+      if (member.offline && now - member.offlineAt >= limit) this.#remove(member.sessionId, 'timeout');
+    }
+  }
+
+  /**
+   * Состояние с номером: изменения относительно прошлого всем, кто в курсе; полное — вошедшим, вернувшимся,
+   * запросившим и всем раз в FULL_STATE_EVERY (docs/03 §9, §11). Текст собирается один раз на всех.
+   */
+  #sendState() {
+    const text = JSON.stringify(this.state());
+    const state = JSON.parse(text); // ровно то, что получит клиент: база изменений совпадает у обоих
+    const previous = this.lastState;
+    this.stateSeq += 1;
+    const seq = this.stateSeq;
+    this.lastState = state;
+    const periodic = seq % FULL_STATE_EVERY === 0 || !previous;
+    let deltaText = null;
+    if (!periodic) deltaText = JSON.stringify({ type: 'state', seq, base: seq - 1, delta: diff(previous, state) ?? { $o: {} } });
+    let fullText = null;
+    for (const member of this.members.values()) {
+      if (member.offline) continue;
+      if (periodic || member.needFull) {
+        fullText ??= `{"type":"state","seq":${seq},"full":${text}}`;
+        member.send(fullText);
+        member.needFull = false;
+      } else {
+        member.send(deltaText);
+      }
     }
   }
 
   // ---------- выход ----------
 
+  /** Гость уходит: персонаж исчезает, коробка — на пол, швабра — в кабинет (docs/03 §13). */
+  #remove(sessionId, reason) {
+    const member = this.members.get(sessionId);
+    if (!member) return;
+    this.members.delete(sessionId);
+    this.game.removeSession(sessionId);
+    this.broadcast({ type: 'player.left', playerId: sessionId, nickname: member.nickname, reason });
+  }
+
   /**
-   * Игрок вышел. Гость: персонаж исчезает, коробка — на пол, швабра — в кабинет (docs/03 §13).
-   * Host: комната закрывается, остальные отключаются (ожидание 30 с — этап 14б).
+   * Игрок сам вышел из комнаты. Гость — сразу. Host («Закрыть комнату») — комната закрывается сразу
+   * (решение пользователя 2026-12-08, S14б-4); обрыв и «Выйти» в главное меню — disconnect, 30 с.
    * @returns {boolean} комната закрыта
    */
   leave(sessionId) {
-    const member = this.members.get(sessionId);
-    if (!member) return this.closed;
+    if (!this.members.has(sessionId)) return this.closed;
     if (sessionId === this.hostId) {
       this.close('Host закрыл комнату', { notifyHost: false });
       return true;
     }
-    this.members.delete(sessionId);
-    this.game.removeSession(sessionId);
-    this.broadcast({ type: 'player.left', nickname: member.nickname });
+    this.#remove(sessionId, 'left');
     return false;
   }
 
@@ -216,6 +362,8 @@ export class Room {
     this.closed = true;
     for (const guest of this.requests.values()) guest.send({ type: 'join.rejected', reason });
     this.requests.clear();
-    for (const m of this.members.values()) if (notifyHost || m.sessionId !== this.hostId) m.send({ type: 'room.closed', reason });
+    for (const m of this.members.values()) {
+      if (!m.offline && (notifyHost || m.sessionId !== this.hostId)) m.send({ type: 'room.closed', reason });
+    }
   }
 }

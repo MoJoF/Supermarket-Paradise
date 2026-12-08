@@ -191,6 +191,43 @@ export class Game {
   }
 
   /**
+   * Связь с игроком потеряна или восстановлена (этап 14б, docs/03 §13). Пока сервер ждёт (30 с), персонаж стоит.
+   * При обрыве сразу: швабра — в кабинет, оплата на его кассе отменяется (14_EDGE_CASES §7.4), касса свободна,
+   * перекладывание прерывается. Компьютер остаётся за ним (docs/09 §8); коробка — в руках.
+   * @returns {boolean} сессия есть
+   */
+  setSessionOffline(id, offline) {
+    const session = this.sessions.get(id);
+    if (!session) return false;
+    session.offline = offline;
+    if (!offline) return true;
+    if (session.carrying?.kind === 'mop') {
+      const mop = session.carrying;
+      session.carrying = null;
+      this.#withSession(session, () => {
+        this.carrying = mop;
+        returnMop(this, GAME_CONFIG.tileSize);
+      });
+    }
+    if (session.cashier) {
+      const customer = this.customers.serviceAt(session.cashier.checkoutId);
+      if (customer) customer.scanned = 0;
+      session.cashier = null;
+    }
+    // Удержание E прерывается само: без связи ввод пустой, кнопка «отпущена».
+    session.transfer = null;
+    return true;
+  }
+
+  /** Закрыть компьютер и строительство у игрока (гостям — при отключении Host, docs/03 §15). */
+  closeComputerOf(id) {
+    const session = this.sessions.get(id);
+    if (!session) return;
+    session.computerOpen = false;
+    session.build = null;
+  }
+
+  /**
    * Игрок ушёл (docs/03 §13): швабра сразу возвращается в кабинет, коробка остаётся на полу под ним.
    * Host (первую сессию) удалить нельзя.
    */
@@ -556,7 +593,9 @@ export class Game {
     if (!this.#updateWorld(dt)) return [];
     const all = [];
     for (const session of this.sessionList) {
-      const events = this.#withSession(session, () => this.#updateSession(dt, intents.get(session.id) ?? IDLE_INTENT));
+      // Игрок без связи стоит (этап 14б): его ввод не приходит, сервер ждёт возвращения.
+      const own = session.offline ? IDLE_INTENT : intents.get(session.id) ?? IDLE_INTENT;
+      const events = this.#withSession(session, () => this.#updateSession(dt, own));
       if (intent instanceof Map) for (const e of events) all.push({ ...e, sessionId: session.id });
       else if (session === this.focusSession) all.push(...events);
     }

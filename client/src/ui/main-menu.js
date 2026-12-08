@@ -4,6 +4,8 @@
 //   «Новый магазин» — начать заново; если магазин есть — с подтверждением, старый удаляется;
 //   «Удалить магазин» — с подтверждением (вместе с достижениями и статистикой, docs/12 §8).
 //   «Присоединиться» (этап 14а) — никнейм и код комнаты; ждать, пока Host подтвердит вход.
+//   «Вернуться в комнату <код>» (этап 14б, S14б-5) — первой кнопкой, пока сервер ждёт игрока (30 с после обрыва,
+//   перезагрузки страницы или «Выйти» у Host); подтверждение Host не нужно.
 // Управление как в меню паузы: стрелки / крестовина — пункт, E / A — нажать, Esc / B — «Нет» в подтверждении.
 
 import { formatMoney } from '../rendering/hud.js';
@@ -20,12 +22,16 @@ export class MainMenu {
    * @param {{ summary: () => ({ day: number|null, balanceCents: number|null, defeat: boolean } | null),
    *   onContinue: () => { ok: boolean, reason?: string }, onNew: () => void, onDelete: () => void }} actions
    */
-  constructor(root, { summary, onContinue, onNew, onDelete, onJoin = null, onCancelJoin = () => {}, nickname = () => '' }) {
+  constructor(root, { summary, onContinue, onNew, onDelete, onJoin = null, onCancelJoin = () => {}, nickname = () => '', resumable = () => null, onResume = null }) {
     this.root = root;
+    this.resumable = resumable;
+    this.onResume = onResume;
+    /** Код комнаты, кнопка которой сейчас нарисована (перерисовка, когда ожидание сервера кончилось). */
+    this.resumeShown = null;
     this.onJoin = onJoin;
     this.onCancelJoin = onCancelJoin;
     this.nickname = nickname;
-    /** 'menu' | 'join' (ввод никнейма и кода) | 'waiting' (ждём решения Host). */
+    /** 'menu' | 'join' (ввод никнейма и кода) | 'waiting' (ждём решения Host) | 'resuming' (возвращаемся в комнату). */
     this.mode = 'menu';
     this.summary = summary;
     this.onContinue = onContinue;
@@ -75,9 +81,25 @@ export class MainMenu {
     }
   }
 
+  async #resume() {
+    this.mode = 'resuming';
+    this.message = '';
+    this.render();
+    const result = await this.onResume();
+    if (this.mode !== 'resuming') return;
+    this.mode = 'menu';
+    if (result.ok) this.hide();
+    else {
+      this.message = result.reason;
+      this.render();
+    }
+  }
+
   #onClick(action) {
     if (!action) return;
-    if (action === 'join') {
+    if (action === 'resume') {
+      this.#resume();
+    } else if (action === 'join') {
       this.mode = 'join';
       this.message = '';
       this.render();
@@ -157,6 +179,8 @@ export class MainMenu {
         </label>
         <button type="button" data-main="join-go">Войти</button>
         <button type="button" data-main="join-back">Назад</button>`;
+    } else if (this.mode === 'resuming') {
+      buttons = '<p class="main-menu-question">Возвращаемся в комнату…</p>';
     } else if (this.mode === 'waiting') {
       buttons = `<p class="main-menu-question">Ждём, пока Host подтвердит вход…</p>
         <button type="button" data-main="cancel-join">Отмена</button>`;
@@ -168,7 +192,10 @@ export class MainMenu {
         <button type="button" data-main="yes">Да</button>
         <button type="button" data-main="no">Нет</button>`;
     } else {
+      const room = this.onResume ? this.resumable() : null;
+      this.resumeShown = room?.code ?? null;
       buttons = `
+        ${room ? `<button type="button" data-main="resume">Вернуться в комнату ${escape(room.code)}</button>` : ''}
         ${save ? '<button type="button" data-main="continue">Продолжить</button>' : ''}
         <button type="button" data-main="new">Новый магазин</button>
         ${save ? '<button type="button" data-main="delete">Удалить магазин</button>' : ''}
@@ -188,6 +215,8 @@ export class MainMenu {
 
   /** Каждый кадр: меню повторяет положение и масштаб холста. */
   layout(canvasRect) {
+    // Сервер перестал ждать — кнопка «Вернуться в комнату» исчезает.
+    if (this.isOpen && this.mode === 'menu' && !this.confirm && this.onResume && (this.resumable()?.code ?? null) !== this.resumeShown) this.render();
     Object.assign(this.root.style, {
       left: `${canvasRect.left}px`,
       top: `${canvasRect.top}px`,

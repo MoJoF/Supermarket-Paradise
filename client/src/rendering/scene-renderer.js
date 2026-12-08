@@ -89,7 +89,12 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
   }
   // Другие игроки мультиплеера (этап 14а) — как сотрудники: фигурка, предмет в руках, за кассой — на стуле.
   const others = otherPlayers(game, scene, ts);
-  for (const other of others) drawables.push(staffDrawable(other.figure, other.seat, alpha, width));
+  for (const other of others) {
+    const drawable = staffDrawable(other.figure, other.seat, alpha, width);
+    // Игрок без связи — полупрозрачный (решение пользователя 2026-12-08, этап 14б).
+    if (other.offline) drawable.draw = withAlpha(drawable.draw, OFFLINE_ALPHA);
+    drawables.push(drawable);
+  }
   drawables.sort((a, b) => a.sortY - b.sortY);
   for (const item of drawables) item.draw(ctx, assets, cam);
   // Никнеймы над другими игроками; свой не показывается (docs/09).
@@ -787,21 +792,43 @@ function otherPlayers(game, scene, ts) {
       x: p.x, y: p.y, prevX: p.prevX, prevY: p.prevY, skin: p.skin, direction: p.direction,
       walkDistance: p.walkDistance, isMoving: p.isMoving, carrying: session.carrying,
     };
-    result.push({ figure, seat: seatObject ? cashierSeat(seatObject, ts) : null, nickname: session.nickname });
+    result.push({ figure, seat: seatObject ? cashierSeat(seatObject, ts) : null, nickname: session.nickname, offline: session.offline });
   }
   return result;
 }
 
 /** Никнейм над другим игроком; у несущего предмет — над иконкой. Цвет ВРЕМЕННО. */
-function drawPlayerName(ctx, assets, { figure, seat, nickname }, alpha, cam, width) {
+function drawPlayerName(ctx, assets, { figure, seat, nickname, offline }, alpha, cam, width) {
   if (!nickname) return;
-  const x = seat ? seat.x : figure.prevX + (figure.x - figure.prevX) * alpha;
-  const y = seat ? seat.footY : figure.prevY + (figure.y - figure.prevY) * alpha;
-  const lift = figure.carrying && !seat ? STAFF_CARRY_LIFT : 0;
-  drawUiLabel(ctx, assets.atlas, nickname, Math.round(x) - cam.x, Math.round(y) - cam.y - HEAD_OFFSET - lift, width, PLAYER_NAME_COLOR);
+  const x = Math.round(seat ? seat.x : figure.prevX + (figure.x - figure.prevX) * alpha) - cam.x;
+  const y = Math.round(seat ? seat.footY : figure.prevY + (figure.y - figure.prevY) * alpha) - cam.y - HEAD_OFFSET - (figure.carrying && !seat ? STAFF_CARRY_LIFT : 0);
+  if (!offline) {
+    drawUiLabel(ctx, assets.atlas, nickname, x, y, width, PLAYER_NAME_COLOR);
+    return;
+  }
+  // Под никнеймом — «нет связи» (этап 14б).
+  const below = drawUiLabel(ctx, assets.atlas, OFFLINE_LABEL, x, y, width, OFFLINE_LABEL_COLOR);
+  drawUiLabel(ctx, assets.atlas, nickname, x, below.y - 1, width, PLAYER_NAME_COLOR);
+}
+
+/** Обернуть рисование: полупрозрачно. */
+function withAlpha(draw, value) {
+  return (ctx, ...args) => {
+    const previous = ctx.globalAlpha;
+    ctx.globalAlpha = previous * value;
+    try {
+      draw(ctx, ...args);
+    } finally {
+      ctx.globalAlpha = previous;
+    }
+  };
 }
 
 const PLAYER_NAME_COLOR = '#2f855a';
+/** Игрок без связи: прозрачность и подпись. ВРЕМЕННО: значения прозрачности и цвета. */
+const OFFLINE_ALPHA = 0.5;
+const OFFLINE_LABEL = 'нет связи';
+const OFFLINE_LABEL_COLOR = '#8a8f98';
 
 /** Цвет подписи сотрудника и подъём над иконкой коробки. ВРЕМЕННО. */
 const STAFF_LABEL_COLOR = '#2b6cb0';

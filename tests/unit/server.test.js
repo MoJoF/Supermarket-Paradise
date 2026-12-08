@@ -6,6 +6,7 @@ import { startServer } from '../../server/index.mjs';
 import { Game } from '../../client/src/game/game.js';
 import { serializeGame } from '../../client/src/game/save/save-format.js';
 import { cleanIntent, cleanNickname } from '../../server/protocol.mjs';
+import { PROTOCOL_VERSION } from '../../client/src/net/protocol.js';
 
 /** Клиент-тест: ждёт сообщения нужного типа. */
 async function connect(port) {
@@ -40,7 +41,7 @@ async function connect(port) {
 }
 
 async function hello(client, nickname) {
-  client.send({ type: 'hello', nickname });
+  client.send({ type: 'hello', v: PROTOCOL_VERSION, nickname });
   return client.next('welcome');
 }
 
@@ -85,8 +86,12 @@ test('Host открывает комнату, гость входит после
   const startX = room.game.sessions.get('p2').player.x;
   for (let seq = 1; seq <= 6; seq += 1) guest.send({ type: 'input', seq, intent: { move: { x: 1, y: 0 } } });
   await new Promise((r) => setTimeout(r, 500));
+  // Изменения применяются к полному состоянию; полное — по запросу state.full.
+  guest.send({ type: 'state.full' });
   guest.drop('state');
-  const state = (await guest.next('state')).state;
+  let full;
+  do full = await guest.next('state'); while (!full.full);
+  const state = full.full;
   const me = state.sessions.find((s) => s.id === 'p2');
   assert.ok(me.player.x > startX, 'гость сдвинулся вправо');
   assert.equal(me.inputSeq, 6);

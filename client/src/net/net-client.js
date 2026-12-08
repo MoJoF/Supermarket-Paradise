@@ -1,14 +1,29 @@
-// Клиент мультиплеера (этап 14а, docs/03 §7–12). Сервер авторитетен: клиент шлёт намерения и команды,
+// Клиент мультиплеера (этапы 14а–14б, docs/03 §7–16). Сервер авторитетен: клиент шлёт намерения и команды,
 // а его Game — только копия для рисования (applyNetState).
 //
 //   - Своё движение предсказывается сразу (docs/03 §9) и поправляется по последнему обработанному
 //     сервером вводу (inputSeq): позиция сервера + повтор неподтверждённых шагов.
 //   - Чужие персонажи, покупатели и сотрудники плавно идут к присланной позиции (интерполяция).
 //   - Уведомления: новые с сервера добавляются в свои (свои — например, «запрос на вход» — не пропадают).
-// ВРЕМЕННО (этап 14б): нет ping, переподключения, повтора команд, ожидания 30 с, дельт.
+//   - 14б: состояние приходит изменениями с номером (delta.js); пропуск — один запрос полного.
+//     Ping раз в секунду, потери — по последним замерам. Обрыв или 10 с тишины — переподключение:
+//     попытки через 1, 2, 4, 8 с, потом каждые 8 с, пока сервер ждёт (30 с). Неподтверждённые команды
+//     после возвращения уходят снова с тем же commandId. Комната запоминается: после перезагрузки страницы
+//     можно вернуться (resumeInfo).
 
 import { applyNetState } from '../game/save/net-state.js';
 import { setCommandTransport } from './command-bus.js';
+import { patch } from './delta.js';
+import {
+  PING_INTERVAL_SECONDS,
+  PING_LOST_SECONDS,
+  PING_WINDOW,
+  PROTOCOL_VERSION,
+  RECONNECT_WAIT_SECONDS,
+  SERVER_WAIT_SECONDS,
+  SILENCE_RECONNECT_SECONDS,
+  reconnectDelay,
+} from './protocol.js';
 
 /** За сколько секунд чужие фигурки доходят до присланной позиции: интервал состояния 10 Гц. ВРЕМЕННО. */
 export const INTERPOLATION_SECONDS = 0.1;
@@ -19,6 +34,18 @@ export const DEFAULT_SERVER_PORT = 8081;
 
 const TOKEN_KEY = 'supermarket-paradise-net-token';
 const NICKNAME_KEY = 'supermarket-paradise-nickname';
+/** Комната, в которой игрок был: { code, playerId, role, at } — at обновляется, пока связь есть. */
+const ROOM_KEY = 'supermarket-paradise-net-room';
+
+/** Сроки соединения, с. Тесты передают меньшие. */
+const DEFAULT_TIMING = {
+  reconnectWait: RECONNECT_WAIT_SECONDS,
+  serverWait: SERVER_WAIT_SECONDS,
+  silence: SILENCE_RECONNECT_SECONDS,
+  ping: PING_INTERVAL_SECONDS,
+  pingLost: PING_LOST_SECONDS,
+  delay: reconnectDelay,
+};
 
 /** Адрес сервера: ?server=ws://… или тот же компьютер, что отдал страницу, порт 8081. */
 export function defaultServerUrl(location, params) {
@@ -36,18 +63,24 @@ function canPredict(session) {
 export class NetClient {
   /**
    * @param {{ game: import('../game/game.js').Game, storage: Storage | null, url: string,
-   *   WebSocketImpl?: typeof WebSocket, events?: object }} options
-   *   events: onRequest(request), onPlayersChanged(), onClosed(reason, role) — комната закрыта или связь потеряна
+   *   WebSocketImpl?: typeof WebSocket, events?: object, timing?: Partial<typeof DEFAULT_TIMING>, now?: () => number }} options
+   *   events: onRequest(request), onPlayersChanged(), onClosed(reason, role) — комната закрыта или вернуться не удалось
    */
-  constructor({ game, storage, url, WebSocketImpl = globalThis.WebSocket, events = {} }) {
+  constructor({ game, storage, url, WebSocketImpl = globalThis.WebSocket, events = {}, timing = {}, now = () => Date.now() }) {
     this.game = game;
     this.storage = storage;
     this.url = url;
     this.WebSocketImpl = WebSocketImpl;
     this.events = events;
+    this.timing = { ...DEFAULT_TIMING, ...timing };
+    this.now = now;
     this.ws = null;
     /** 'offline' | 'connecting' | 'ready' | 'pending' | 'room' */
     this.status = 'offline';
+    /** Связь в комнате: 'online' | 'reconnecting'. */
+    this.link = 'online';
+    /** Переподключение: { since, attempt, timer }. */
+    this.reconnect = null;
     /** 'host' | 'guest' | null */
     this.role = null;
     this.code = null;
@@ -57,12 +90,28 @@ export class NetClient {
     this.seq = 0;
     /** Шаги ввода, ещё не обработанные сервером: { seq, move, dt }. */
     this.pending = [];
+    /** Неподтверждённые команды: commandId → { command, resolve }. Повторяются после возвращения. */
     this.commands = new Map();
     this.tracks = new Map();
     this.serverNotices = new Set();
     /** Компьютер закрыт здесь, а сервер ещё не ответил: не открывать его снова запоздавшим состоянием. */
     this.closingComputer = false;
     this.waiters = [];
+    /** Последнее полное состояние (с применёнными изменениями) и его номер; ждём полное — изменения пропускаются. */
+    this.base = null;
+    this.stateSeq = null;
+    this.awaitingFull = false;
+    /** Ping: последний замер, мс (null — нет ответа), доля потерь 0…1, отправленные без ответа. */
+    this.ping = null;
+    this.loss = 0;
+    this.pingResults = [];
+    this.pings = new Map();
+    this.nextPing = 1;
+    this.lastPingAt = 0;
+    this.lastMessageAt = 0;
+    /** Host без связи: до какого времени сервер его ждёт (мс по this.now) или null. */
+    this.hostAwayUntil = null;
+    this.timer = null;
   }
 
   get active() {
@@ -75,6 +124,44 @@ export class NetClient {
 
   get nickname() {
     return this.#read(NICKNAME_KEY) ?? '';
+  }
+
+  /** Связь есть, но сервер молчит дольше 3 с: «Ожидание ответа сервера» (docs/03 §12). */
+  get waiting() {
+    return this.active && this.link === 'online' && this.now() - this.lastMessageAt > this.timing.serverWait * 1000;
+  }
+
+  /** Сколько секунд сервер ещё ждёт Host (для надписи у гостей) или null. */
+  get hostAwaySeconds() {
+    if (this.hostAwayUntil === null) return null;
+    return Math.max(0, Math.ceil((this.hostAwayUntil - this.now()) / 1000));
+  }
+
+  /**
+   * Комната, в которую можно вернуться (после перезагрузки страницы или «Выйти»), пока сервер ждёт.
+   * @returns {{ code: string, playerId: string, role: string } | null}
+   */
+  resumeInfo() {
+    if (this.status !== 'offline') return null;
+    try {
+      const info = JSON.parse(this.#read(ROOM_KEY) ?? 'null');
+      if (!info || typeof info.code !== 'string' || typeof info.playerId !== 'string') return null;
+      return this.now() - info.at < this.timing.reconnectWait * 1000 ? info : null;
+    } catch {
+      return null;
+    }
+  }
+
+  forgetRoom() {
+    try {
+      this.storage?.removeItem(ROOM_KEY);
+    } catch {
+      // хранилище недоступно
+    }
+  }
+
+  #rememberRoom() {
+    if (this.code && this.playerId) this.#write(ROOM_KEY, JSON.stringify({ code: this.code, playerId: this.playerId, role: this.role, at: this.now() }));
   }
 
   #read(key) {
@@ -113,6 +200,32 @@ export class NetClient {
     });
   }
 
+  /** Открыть соединение и представиться. @returns {Promise<{ ok: boolean, reason?: string, ws?: WebSocket }>} */
+  async #open(nickname) {
+    const ws = new this.WebSocketImpl(this.url);
+    this.ws = ws;
+    const opened = await new Promise((resolve) => {
+      ws.onopen = () => resolve(true);
+      ws.onerror = () => resolve(false);
+      ws.onclose = () => resolve(false);
+    });
+    if (!opened || this.ws !== ws) {
+      if (this.ws === ws) this.ws = null;
+      return { ok: false, reason: `Нет связи с сервером (${this.url})` };
+    }
+    ws.onmessage = (event) => this.#onMessage(ws, JSON.parse(event.data));
+    ws.onclose = () => this.#onClose(ws);
+    this.lastMessageAt = this.now();
+    this.#startTimer();
+    this.#send({ type: 'hello', v: PROTOCOL_VERSION, nickname, token: this.#read(TOKEN_KEY) ?? undefined });
+    const reply = await this.#wait(['welcome', 'error']);
+    if (this.ws !== ws) return { ok: false, reason: 'Соединение закрыто' };
+    if (reply.type !== 'welcome') return { ok: false, reason: reply.message ?? 'Сервер отказал' };
+    this.#write(TOKEN_KEY, reply.token);
+    this.#write(NICKNAME_KEY, reply.nickname);
+    return { ok: true, ws };
+  }
+
   /**
    * Подключиться и представиться. @returns {Promise<{ ok: boolean, reason?: string }>}
    * @param {string} nickname
@@ -120,27 +233,11 @@ export class NetClient {
   async connect(nickname) {
     if (this.ws) this.disconnect();
     this.status = 'connecting';
-    const ws = new this.WebSocketImpl(this.url);
-    this.ws = ws;
-    const opened = await new Promise((resolve) => {
-      ws.onopen = () => resolve(true);
-      ws.onerror = () => resolve(false);
-    });
-    if (!opened || this.ws !== ws) {
-      this.status = 'offline';
-      this.ws = null;
-      return { ok: false, reason: `Нет связи с сервером (${this.url})` };
-    }
-    ws.onmessage = (event) => this.#onMessage(JSON.parse(event.data));
-    ws.onclose = () => this.#onClose(ws);
-    this.#send({ type: 'hello', nickname, token: this.#read(TOKEN_KEY) ?? undefined });
-    const reply = await this.#wait(['welcome', 'error']);
-    if (reply.type !== 'welcome') {
+    const result = await this.#open(nickname);
+    if (!result.ok) {
       this.disconnect();
-      return { ok: false, reason: reply.message ?? 'Сервер отказал' };
+      return result;
     }
-    this.#write(TOKEN_KEY, reply.token);
-    this.#write(NICKNAME_KEY, reply.nickname);
     this.status = 'ready';
     return { ok: true };
   }
@@ -183,6 +280,23 @@ export class NetClient {
     return { ok: true, code: reply.code };
   }
 
+  /** Вернуться в комнату из главного меню (после перезагрузки страницы или «Выйти»), без подтверждения Host. */
+  async resume(nickname, info = this.resumeInfo()) {
+    if (!info) return { ok: false, reason: 'Комната уже закрыта' };
+    const connected = await this.connect(nickname);
+    if (!connected.ok) return connected;
+    this.#send({ type: 'room.resume', code: info.code, playerId: info.playerId });
+    const reply = await this.#wait(['room.resumed', 'resume.rejected', 'error']);
+    if (reply.type !== 'room.resumed') {
+      this.disconnect();
+      this.forgetRoom();
+      return { ok: false, reason: reply.reason ?? reply.message ?? 'Вернуться не удалось' };
+    }
+    this.role = reply.role;
+    this.#enterRoom(reply);
+    return { ok: true, code: reply.code };
+  }
+
   /** Host: принять или отклонить запрос на вход. */
   answer(requestId, accept) {
     this.requests = this.requests.filter((r) => r.requestId !== requestId);
@@ -190,9 +304,18 @@ export class NetClient {
     this.events.onPlayersChanged?.();
   }
 
-  /** Выйти из комнаты (Host — комната закрывается) и отключиться. */
+  /** Выйти из комнаты сразу (гость — уходит, Host — комната закрывается) и отключиться. */
   leave() {
     this.#send({ type: 'room.leave' });
+    this.forgetRoom();
+    this.disconnect();
+  }
+
+  /**
+   * Отключиться, не выходя: сервер ждёт 30 с, в главном меню — «Вернуться в комнату» (Host — «Выйти», S14б-4).
+   */
+  suspend() {
+    this.#rememberRoom();
     this.disconnect();
   }
 
@@ -205,6 +328,9 @@ export class NetClient {
 
   #reset() {
     this.status = 'offline';
+    this.link = 'online';
+    if (this.reconnect) clearTimeout(this.reconnect.timer);
+    this.reconnect = null;
     this.role = null;
     this.code = null;
     this.playerId = null;
@@ -212,28 +338,171 @@ export class NetClient {
     this.pending = [];
     this.tracks.clear();
     this.serverNotices.clear();
-    for (const resolve of this.commands.values()) resolve({ ok: false, code: 'OFFLINE', reason: 'Нет соединения с сервером' });
+    for (const { resolve } of this.commands.values()) resolve({ ok: false, code: 'OFFLINE', reason: 'Нет соединения с сервером' });
     this.commands.clear();
     for (const w of this.waiters) w.resolve({ type: 'closed', reason: 'Соединение закрыто' });
     this.waiters = [];
+    this.base = null;
+    this.stateSeq = null;
+    this.awaitingFull = false;
+    this.ping = null;
+    this.loss = 0;
+    this.pingResults = [];
+    this.pings.clear();
+    this.hostAwayUntil = null;
+    this.closingComputer = false;
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
     setCommandTransport(null);
   }
 
+  /** Связь оборвалась сама. В комнате — переподключение; иначе — как раньше, конец. */
   #onClose(ws) {
     if (this.ws !== ws) return; // закрыли сами
-    const wasActive = this.active;
-    const role = this.role;
     this.ws = null;
+    if (this.active) {
+      this.#lost();
+      return;
+    }
+    // Ожидание входа или подключение: ждущий ответа (join, connect) получит «Соединение закрыто».
     this.#reset();
-    if (wasActive) this.events.onClosed?.('Соединение с сервером потеряно', role);
   }
+
+  // ---------- переподключение (docs/03 §12) ----------
+
+  /** Начать переподключение: мир затемнён, команды ждут, попытки по расписанию. */
+  #lost() {
+    if (this.link === 'reconnecting') return;
+    const ws = this.ws;
+    this.ws = null;
+    if (ws) {
+      ws.onclose = null;
+      ws.close();
+    }
+    this.link = 'reconnecting';
+    this.reconnect = { since: this.now(), attempt: 0, timer: null };
+    for (const p of this.pings.keys()) this.pings.delete(p);
+    this.ping = null;
+    this.#scheduleAttempt();
+    this.events.onPlayersChanged?.();
+  }
+
+  #scheduleAttempt() {
+    const r = this.reconnect;
+    if (!r) return;
+    r.attempt += 1;
+    const delay = this.timing.delay(r.attempt) * 1000;
+    const left = this.timing.reconnectWait * 1000 - (this.now() - r.since);
+    if (left <= 0) {
+      this.#giveUp('Связь с комнатой потеряна');
+      return;
+    }
+    r.timer = setTimeout(() => this.#attempt(), Math.min(delay, left));
+  }
+
+  async #attempt() {
+    const r = this.reconnect;
+    if (!r || this.link !== 'reconnecting') return;
+    if (this.now() - r.since >= this.timing.reconnectWait * 1000) {
+      this.#giveUp('Связь с комнатой потеряна');
+      return;
+    }
+    const opened = await this.#open(this.nickname);
+    if (this.reconnect !== r) return;
+    if (!opened.ok) {
+      if (this.ws) {
+        const ws = this.ws;
+        this.ws = null;
+        ws.onclose = null;
+        ws.close();
+      }
+      this.#scheduleAttempt();
+      return;
+    }
+    this.#send({ type: 'room.resume', code: this.code, playerId: this.playerId });
+    const reply = await this.#wait(['room.resumed', 'resume.rejected', 'room.closed', 'error']);
+    if (this.reconnect !== r) return;
+    if (reply.type === 'room.resumed') {
+      this.link = 'online';
+      this.reconnect = null;
+      this.#enterRoom(reply);
+      // Неподтверждённые команды — снова, с теми же ID: выполненные сервер не повторит (docs/03 §10).
+      for (const { command } of this.commands.values()) this.#send({ type: 'command', ...command });
+      return;
+    }
+    if (reply.type === 'error' && reply.message === 'Сервер не отвечает') {
+      this.#scheduleAttempt();
+      return;
+    }
+    this.#giveUp(reply.reason ?? reply.message ?? 'Связь с комнатой потеряна');
+  }
+
+  #giveUp(reason) {
+    const role = this.role;
+    const ws = this.ws;
+    this.ws = null;
+    if (ws) {
+      ws.onclose = null;
+      ws.close();
+    }
+    this.forgetRoom();
+    this.#reset();
+    this.events.onClosed?.(reason, role);
+  }
+
+  // ---------- ping и тишина ----------
+
+  #startTimer() {
+    if (this.timer) return;
+    this.timer = setInterval(() => this.#tick(), 250);
+  }
+
+  #tick() {
+    if (!this.ws || this.link !== 'online') return;
+    const now = this.now();
+    // Ответа нет дольше PING_LOST_SECONDS — пакет потерян.
+    for (const [id, sentAt] of this.pings) {
+      if (now - sentAt > this.timing.pingLost * 1000) {
+        this.pings.delete(id);
+        this.#pingResult(false);
+        this.ping = null;
+      }
+    }
+    if (now - this.lastPingAt >= this.timing.ping * 1000) {
+      this.lastPingAt = now;
+      const id = this.nextPing;
+      this.nextPing += 1;
+      this.pings.set(id, now);
+      this.#send({ type: 'ping', id, rtt: this.ping ?? undefined });
+    }
+    if (this.active) {
+      this.#rememberRoom();
+      if (now - this.lastMessageAt > this.timing.silence * 1000) this.#lost();
+    }
+  }
+
+  #pingResult(ok) {
+    this.pingResults.push(ok);
+    if (this.pingResults.length > PING_WINDOW) this.pingResults.shift();
+    this.loss = this.pingResults.filter((x) => !x).length / this.pingResults.length;
+  }
+
+  // ---------- комната ----------
 
   #enterRoom(reply) {
     this.status = 'room';
+    this.link = 'online';
     this.code = reply.code;
     this.playerId = reply.playerId;
     this.pending = [];
+    this.tracks.clear();
+    // Первое состояние — для показа сразу; изменения начнутся после полного, которое сервер пришлёт следом.
+    this.base = null;
+    this.stateSeq = null;
+    this.awaitingFull = true;
     this.#applyState(reply.state);
+    this.hostAwayUntil = reply.hostAwaySeconds ? this.now() + reply.hostAwaySeconds * 1000 : null;
+    this.#rememberRoom();
     setCommandTransport((command) => this.#command(command));
     this.events.onPlayersChanged?.();
   }
@@ -241,19 +510,25 @@ export class NetClient {
   #command(command) {
     if (command.action === 'computer.close') this.closingComputer = true;
     return new Promise((resolve) => {
-      if (!this.ws) {
+      if (!this.active) {
         resolve({ ok: false, code: 'OFFLINE', reason: 'Нет соединения с сервером' });
         return;
       }
-      this.commands.set(command.commandId, (result) => {
-        if (command.action === 'computer.close') this.closingComputer = false;
-        resolve(result);
+      // Без связи команда ждёт возвращения и уйдёт тогда (docs/03 §12: очередь неподтверждённых команд).
+      this.commands.set(command.commandId, {
+        command,
+        resolve: (result) => {
+          if (command.action === 'computer.close') this.closingComputer = false;
+          resolve(result);
+        },
       });
-      this.#send({ type: 'command', ...command });
+      if (this.link === 'online') this.#send({ type: 'command', ...command });
     });
   }
 
-  #onMessage(m) {
+  #onMessage(ws, m) {
+    if (ws !== this.ws) return;
+    this.lastMessageAt = this.now();
     const waiter = this.waiters.find((w) => w.types.includes(m.type));
     if (waiter) {
       this.waiters = this.waiters.filter((w) => w !== waiter);
@@ -261,16 +536,26 @@ export class NetClient {
       return;
     }
     switch (m.type) {
+      case 'pong': {
+        const sentAt = this.pings.get(m.id);
+        if (sentAt !== undefined) {
+          this.pings.delete(m.id);
+          this.ping = Math.round(this.now() - sentAt);
+          this.#pingResult(true);
+        }
+        break;
+      }
       case 'state':
-        if (this.active) this.#applyState(m.state);
+        if (this.active) this.#onState(m);
         break;
       case 'command.result': {
-        const resolve = this.commands.get(m.commandId);
+        const entry = this.commands.get(m.commandId);
         this.commands.delete(m.commandId);
-        resolve?.(m.result);
+        entry?.resolve(m.result);
         break;
       }
       case 'join.request':
+        if (this.requests.some((r) => r.requestId === m.requestId)) break;
         this.requests.push({ requestId: m.requestId, nickname: m.nickname });
         this.events.onRequest?.(m);
         break;
@@ -278,20 +563,31 @@ export class NetClient {
         this.requests = this.requests.filter((r) => r.requestId !== m.requestId);
         this.events.onPlayersChanged?.();
         break;
+      // ВРЕМЕННО: уведомлениями, пока нет чата (S14б-7; в 14в — в чат, docs/09 §11).
       case 'player.joined':
         this.game.notifications.push(`${m.nickname} вошёл в комнату`, 'info');
         this.events.onPlayersChanged?.();
         break;
       case 'player.left':
-        this.game.notifications.push(`${m.nickname} вышел из комнаты`, 'info');
+        this.game.notifications.push(m.reason === 'timeout' ? `${m.nickname} не вернулся` : `${m.nickname} вышел из комнаты`, 'info');
+        this.events.onPlayersChanged?.();
+        break;
+      case 'player.offline':
+        if (m.host) this.hostAwayUntil = this.now() + m.seconds * 1000;
+        this.game.notifications.push(`${m.nickname}: связь потеряна`, 'warning');
+        this.events.onPlayersChanged?.();
+        break;
+      case 'player.online':
+        if (m.host) this.hostAwayUntil = null;
+        this.game.notifications.push(`${m.nickname} восстановил соединение`, 'info');
         this.events.onPlayersChanged?.();
         break;
       case 'room.closed': {
-        const ws = this.ws;
         const role = this.role;
         this.ws = null;
+        this.forgetRoom();
         this.#reset();
-        ws?.close();
+        ws.close();
         this.events.onClosed?.(m.reason, role);
         break;
       }
@@ -301,6 +597,26 @@ export class NetClient {
       default:
         break;
     }
+  }
+
+  /** Состояние: полное — новая база; изменение — к базе, если номер подряд; иначе один запрос полного (docs/03 §11). */
+  #onState(m) {
+    if (m.full) {
+      this.base = m.full;
+      this.stateSeq = m.seq;
+      this.awaitingFull = false;
+      this.#applyState(this.base);
+      return;
+    }
+    if (this.awaitingFull) return;
+    if (m.base !== this.stateSeq) {
+      this.awaitingFull = true;
+      this.#send({ type: 'state.full' });
+      return;
+    }
+    this.base = patch(this.base, m.delta);
+    this.stateSeq = m.seq;
+    this.#applyState(this.base);
   }
 
   // ---------- состояние ----------
@@ -388,9 +704,11 @@ export class NetClient {
   step(dt, intent) {
     const game = this.game;
     this.seq += 1;
-    this.#send({ type: 'input', seq: this.seq, intent });
+    const online = this.link === 'online';
+    if (online) this.#send({ type: 'input', seq: this.seq, intent });
     const own = game.sessions.get(this.playerId);
-    if (own && canPredict(own)) {
+    // Без связи свой персонаж стоит: сервер ввод не получит.
+    if (own && online && canPredict(own)) {
       const move = { x: intent.move.x, y: intent.move.y };
       this.pending.push({ seq: this.seq, move, dt });
       game.asSession(own.id, () => own.player.update(dt, move, game.scenes));

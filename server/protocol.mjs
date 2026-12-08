@@ -1,19 +1,25 @@
-// Сетевой протокол (этап 14а, docs/03, API_CONTRACTS §3–4). Сообщения — JSON { type, ...поля }.
+// Сетевой протокол (этапы 14а–14б, docs/03, API_CONTRACTS §3–4, §14–19). Сообщения — JSON { type, ...поля }.
 //
 // Клиент → сервер:
-//   hello        { nickname, token? }            — представиться; сервер отвечает welcome { token }
+//   hello        { v, nickname, token? }         — представиться (v — PROTOCOL_VERSION); ответ welcome { token }
+//   ping         { id, rtt? }                    — раз в секунду; ответ pong { id }; rtt — свой прошлый замер, мс
 //   room.open    { save }                        — Host открывает комнату со своим магазином (снимок save-format)
 //   room.join    { code }                        — запрос на вход; ждать решения Host
+//   room.resume  { code, playerId }              — вернуться после обрыва (токен из hello должен быть этого игрока)
 //   join.answer  { requestId, accept }           — Host принимает или отклоняет запрос
 //   input        { seq, intent }                 — намерение игрока на шаг (движение, кнопки)
 //   command      { commandId, action, payload }  — команда интерфейса (game/commands.js)
-//   room.leave   {}                              — выйти (Host — комната закрывается)
+//   state.full   {}                              — пропущено изменение: прислать полное состояние
+//   room.leave   {}                              — выйти (Host — комната закрывается сразу)
 //
 // Сервер → клиент:
-//   welcome, error { code, message }, room.opened { code, playerId, state }, join.pending, join.request
-//   { requestId, nickname }, join.accepted { code, playerId, state }, join.rejected { reason },
-//   join.cancelled { requestId }, state { state }, command.result { commandId, result },
-//   player.joined / player.left { nickname }, room.closed { reason }
+//   welcome, pong, error { code, message }, room.opened { code, playerId, state }, join.pending,
+//   join.request { requestId, nickname }, join.accepted { code, playerId, state }, join.rejected { reason },
+//   join.cancelled { requestId }, room.resumed { code, playerId, role, state, hostAwaySeconds },
+//   resume.rejected { reason }, state { seq, full } | { seq, base, delta } (net/delta.js),
+//   command.result { commandId, result }, player.joined / player.online { playerId, nickname, host? },
+//   player.offline { playerId, nickname, host, seconds }, player.left { playerId, nickname, reason: left | timeout },
+//   room.closed { reason }
 //
 // Сервер не доверяет полям клиента: игрок и комната определяются соединением.
 

@@ -38,6 +38,7 @@ import { LofiMusic } from './audio/lofi-music.js';
 import { NetClient, defaultServerUrl } from './net/net-client.js';
 import { sendCommand } from './net/command-bus.js';
 import { RoomScreen } from './ui/room-screen.js';
+import { INDICATOR_SIZE, drawConnectionDetails, drawConnectionState, drawPingIndicator } from './ui/connection-indicator.js';
 import { restoreGame, serializeGame } from './game/save/save-format.js';
 
 installGlobalErrorHandlers(window);
@@ -130,8 +131,9 @@ let lastCam = null;
 const game = new Game();
 // Отладочные параметры (?debug, ?start, ?time, ?sprites…): без главного меню и без автосохранения —
 // проверки не затирают настоящий магазин (этап 13). ?pad= (подписи кнопок) и ?debug=expose (доступ из консоли)
-// мир не меняют — с ними игра обычная.
-const devSession = [...params.keys()].some((key) => key !== 'pad' && key !== 'debug') || [...debug].some((flag) => flag !== 'expose');
+// и ?server= (адрес сервера мультиплеера) мир не меняют — с ними игра обычная.
+const NORMAL_PARAMS = new Set(['pad', 'debug', 'server']);
+const devSession = [...params.keys()].some((key) => !NORMAL_PARAMS.has(key)) || [...debug].some((flag) => flag !== 'expose');
 
 // Dev-параметры для проверки:
 //   ?start=street|shop|warehouse — игрок на тротуаре, в зале или на складе;
@@ -342,8 +344,8 @@ const pauseMenu = new PauseMenu({
       return;
     }
     if (net.active) {
-      // Host выходит — комната закрывается (docs/03 §14; ожидание 30 с — этап 14б).
-      net.leave();
+      // «Выйти» у Host — не закрытие: сервер ждёт 30 с, в главном меню — «Вернуться в комнату» (docs/03 §14, S14б-4).
+      net.suspend();
       toSolo();
     }
     saveNow();
@@ -417,6 +419,19 @@ const mainMenu = new MainMenu(document.getElementById('main-menu'), {
     return net.join(nickname, code);
   },
   onCancelJoin: () => net.disconnect(),
+  // «Вернуться в комнату» (этап 14б): пока сервер ждёт; состояние комнаты придёт от сервера.
+  resumable: () => net.resumeInfo(),
+  // Сохранять здесь нечего: Host сохранил магазин при «Выйти», у гостя сохранения нет.
+  onResume: async () => {
+    replaceGame(new Game());
+    const result = await net.resume(net.nickname);
+    if (!result.ok) {
+      // Не вышло — прежний магазин (у Host — сохранённый) снова на месте.
+      const saved = readSave(storage).game;
+      replaceGame(saved ?? new Game());
+    }
+    return result;
+  },
 });
 /** Открывает паузу; старые нажатия не должны сработать в меню или после него. */
 /** Открыт компьютер, режим строительства, итоги дня, экран поражения или меню паузы. */
@@ -442,6 +457,21 @@ overlayCtx.imageSmoothingEnabled = false;
 const fpsMonitor = new FpsMonitor();
 const computerClose = document.getElementById('computer-close');
 
+// Индикатор соединения (этап 14б): слева от часов; нажатие — подробности (docs/03 §16).
+const pingButton = document.getElementById('ping-button');
+let showConnectionDetails = false;
+pingButton.addEventListener('click', () => {
+  pingButton.blur();
+  showConnectionDetails = !showConnectionDetails;
+});
+
+/** Место индикатора в пикселях мира: слева от часов (ширины панелей часов и статуса — как в hud.js). */
+function indicatorBox() {
+  const clockLeft = GAME_CONFIG.width - 6 - uiPanelSize(6 * 8).w - 4 - uiPanelSize(5 * 8).w;
+  const panelH = uiPanelSize(5 * 8).h;
+  return { x: clockLeft - 4 - INDICATOR_SIZE.w, y: 6 + Math.round((panelH - INDICATOR_SIZE.h) / 2), ...INDICATOR_SIZE };
+}
+
 /** Каждый кадр: меню, верхний холст и кнопка «||» повторяют положение и масштаб холста мира. */
 function layoutOverlays() {
   const rect = view.canvas.getBoundingClientRect();
@@ -457,6 +487,15 @@ function layoutOverlays() {
     fontSize: `${8 * k}px`,
   });
   pauseButton.hidden = anyMenuOpen();
+  const box = indicatorBox();
+  Object.assign(pingButton.style, {
+    left: `${rect.left + box.x * k}px`,
+    top: `${rect.top + box.y * k}px`,
+    width: `${box.w * k}px`,
+    height: `${box.h * k}px`,
+  });
+  pingButton.hidden = !net.active || game.computerOpen || mainMenu.isOpen;
+  if (!net.active) showConnectionDetails = false;
 }
 
 /** Уведомления и FPS — на верхнем холсте: видны поверх меню паузы и компьютера (docs/09 §10). */
@@ -468,6 +507,7 @@ function drawOverlay(assets) {
     // Ширины панелей часов (5 знаков) и статуса (6 знаков) — как в hud.js.
     const text = `${fpsMonitor.current} FPS`;
     let right = GAME_CONFIG.width - 6 - uiPanelSize(6 * 8).w - 4 - uiPanelSize(5 * 8).w - 6;
+    if (net.active) right = indicatorBox().x - 4;
     // y = 9: над верхней рамкой экрана настроек (панель начинается на 6% высоты).
     let y = 9;
     if (game.computerOpen) {
@@ -479,6 +519,16 @@ function drawOverlay(assets) {
       y = (close.top - canvasRect.top) / k + (close.height / k - 8) / 2;
     }
     drawPixelText(overlayCtx, text, right - text.length * 8, y);
+  }
+  if (net.active) {
+    // Соединение (этап 14б): затемнение при переподключении, надписи, ping у часов (поверх компьютера — нет:
+    // там своя верхняя полоса).
+    drawConnectionState(overlayCtx, assets.atlas, net, GAME_CONFIG.width, GAME_CONFIG.height);
+    if (!game.computerOpen) {
+      const box = indicatorBox();
+      drawPingIndicator(overlayCtx, net.link === 'online' ? net.ping : null, box.x, box.y);
+      if (showConnectionDetails) drawConnectionDetails(overlayCtx, assets.atlas, net, box.x + box.w, box.y + box.h + 4);
+    }
   }
   if (debug.has('pad')) drawPadDebug();
 }

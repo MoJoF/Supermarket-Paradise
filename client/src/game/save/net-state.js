@@ -4,7 +4,7 @@
 //   encodeNetState(game) — сервер: обычные данные для JSON (Map и Set упакованы);
 //   applyNetState(game, state, { ownId }) — клиент: переносит данные в свою копию Game, которая только рисуется.
 //
-// ВРЕМЕННО: полное состояние каждый раз; дельты и Sequence ID — этап 14б.
+// Сервер шлёт изменения этих данных (net/delta.js), полное состояние — периодически и по запросу (этап 14б).
 
 import { EQUIPMENT_TYPES, objectTiles } from '../world/equipment-catalog.js';
 import { growScene } from '../building/expansion.js';
@@ -61,6 +61,10 @@ function encodeSession(s) {
     interaction: pack(s.interaction),
     /** Последний обработанный ввод этого игрока — для поправки предсказания движения. */
     inputSeq: s.inputSeq ?? 0,
+    /** Связь потеряна, сервер ждёт (этап 14б). */
+    offline: s.offline === true,
+    /** Ping игрока, мс (сообщает его клиент); null — неизвестен. */
+    ping: s.ping ?? null,
   };
 }
 
@@ -92,11 +96,14 @@ function applySession(game, data, own) {
   let session = game.sessions.get(data.id) ?? game.addSession({ id: data.id, nickname: data.nickname, order: data.order });
   session.nickname = data.nickname;
   // Своё движение клиент предсказывает сам; позицию поправляет net-client по inputSeq.
+  // Копии: клиент меняет присланные данные на месте, применяя изменения (net/delta.js).
   if (!own) Object.assign(session.player, data.player);
-  session.serverPlayer = data.player;
+  session.serverPlayer = { ...data.player };
   session.inputSeq = data.inputSeq;
+  session.offline = data.offline === true;
+  session.ping = data.ping ?? null;
   session.carrying = unpack(data.carrying);
-  session.transfer = data.transfer;
+  session.transfer = data.transfer ? { ...data.transfer } : null;
   session.cashier = unpack(data.cashier);
   session.computerOpen = data.computerOpen;
   session.build = data.build ? Object.assign(Object.create(BuildMode.prototype), unpack(data.build)) : null;

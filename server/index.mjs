@@ -1,5 +1,6 @@
-// Игровой сервер мультиплеера (этап 14а, ADR-006: Node.js + ws). Запуск: npm run server [-- --port 8081].
+// Игровой сервер мультиплеера (этапы 14а–14б, ADR-006: Node.js + ws). Запуск: npm run server [-- --port 8081].
 // Соединения, игроки (никнейм + токен, SECURITY §16), реестр комнат по коду и шаг всех комнат 20 Гц.
+// 14б: версия протокола в hello, ping, возвращение в комнату (room.resume), обрыв = 30 с ожидания.
 
 import { createServer } from 'node:http';
 import { randomBytes, randomInt } from 'node:crypto';
@@ -7,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { MAX_MESSAGE_BYTES, cleanIntent, cleanNickname, parseMessage } from './protocol.mjs';
 import { MAX_CATCH_UP_STEPS, Room, TICK_SECONDS } from './room.mjs';
+import { PROTOCOL_VERSION, RECONNECT_WAIT_SECONDS, SILENCE_RECONNECT_SECONDS } from '../client/src/net/protocol.js';
 
 /** Порт по умолчанию. ВРЕМЕННО. */
 export const DEFAULT_PORT = 8081;
@@ -27,10 +29,17 @@ function newCode(rooms) {
 }
 
 /**
- * @param {{ port?: number, host?: string, log?: (text: string) => void }} [options]  port 0 — любой свободный (тесты)
+ * @param {{ port?: number, host?: string, log?: (text: string) => void, reconnectSeconds?: number, silenceSeconds?: number }} [options]
+ *   port 0 — любой свободный (тесты); reconnectSeconds, silenceSeconds — меньше в тестах
  * @returns {Promise<{ port: number, close: () => Promise<void>, rooms: Map<string, Room> }>}
  */
-export function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', log = console.log } = {}) {
+export function startServer({
+  port = DEFAULT_PORT,
+  host = '0.0.0.0',
+  log = console.log,
+  reconnectSeconds = RECONNECT_WAIT_SECONDS,
+  silenceSeconds = SILENCE_RECONNECT_SECONDS,
+} = {}) {
   /** @type {Map<string, Room>} */
   const rooms = new Map();
   /** Игроки по токену: никнейм; токен знает только его владелец. */
@@ -41,13 +50,20 @@ export function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', log = conso
     res.end(`Supermarket Paradise server: ${rooms.size} rooms\n`);
   });
   const wss = new WebSocketServer({ server: http, maxPayload: MAX_MESSAGE_BYTES });
+  /** Соединение → его состояние (для проверки тишины). */
+  const conns = new Map();
+  /** send соединения → закрыть его (когда игрок вернулся по новому, а старое ещё числится живым). */
+  const kickers = new WeakMap();
 
   wss.on('connection', (ws) => {
     /** Состояние соединения: кто это и где. */
-    const conn = { token: null, nickname: null, room: null, sessionId: null, request: null, bad: 0 };
+    const conn = { token: null, nickname: null, room: null, sessionId: null, request: null, bad: 0, lastMessageAt: performance.now() };
+    conns.set(ws, conn);
+    /** Сообщение — объект или готовый текст (состояние собирается один раз на всю комнату). */
     const send = (message) => {
-      if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(message));
+      if (ws.readyState === ws.OPEN) ws.send(typeof message === 'string' ? message : JSON.stringify(message));
     };
+    kickers.set(send, () => ws.terminate());
     const fail = (code, message) => {
       send({ type: 'error', code, message });
       conn.bad += 1;
@@ -74,10 +90,25 @@ export function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', log = conso
     };
 
     ws.on('message', (data) => {
+      conn.lastMessageAt = performance.now();
+      if (conn.room?.closed) {
+        conn.room = null;
+        conn.sessionId = null;
+      }
       const parsed = parseMessage(data);
       if (!parsed.ok) return fail(parsed.code, 'Неверное сообщение');
       const m = parsed.message;
+      if (m.type === 'ping') {
+        // Ответ сразу; свой ping клиент сообщает сам (rtt) — его видит Host (docs/03 §16).
+        if (Number.isFinite(m.rtt) && conn.room) conn.room.setPing(conn.sessionId, Math.max(0, Math.min(60000, Math.round(m.rtt))));
+        if (Number.isInteger(m.id)) send({ type: 'pong', id: m.id });
+        return undefined;
+      }
       if (m.type === 'hello') {
+        if (m.v !== PROTOCOL_VERSION) {
+          send({ type: 'error', code: 'VERSION', message: 'Версия игры не совпадает с сервером. Обновите страницу' });
+          return ws.close(1008, 'Protocol version');
+        }
         const nickname = cleanNickname(m.nickname);
         if (!nickname) return fail('BAD_NICKNAME', 'Неверный никнейм');
         // Свой прежний токен клиент предъявляет снова; чужой или неизвестный — выдаётся новый.
@@ -93,7 +124,7 @@ export function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', log = conso
           if (conn.room || conn.request) return fail('IN_ROOM', 'Уже в комнате');
           let room;
           try {
-            room = new Room({ code: newCode(rooms), save: m.save, host: { nickname: conn.nickname, send } });
+            room = new Room({ code: newCode(rooms), save: m.save, host: { nickname: conn.nickname, token: conn.token, send }, reconnectSeconds });
           } catch (error) {
             return fail('BAD_SAVE', `Магазин не принят: ${error.message}`);
           }
@@ -110,6 +141,7 @@ export function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', log = conso
           if (!room) return send({ type: 'join.rejected', reason: 'Комната не найдена' });
           const result = room.requestJoin({
             nickname: conn.nickname,
+            token: conn.token,
             send,
             onAccept: (sessionId) => {
               conn.request = null;
@@ -121,6 +153,22 @@ export function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', log = conso
           conn.request = { room, id: result.requestId };
           return send({ type: 'join.pending', code });
         }
+        case 'room.resume': {
+          // Возвращение после обрыва или перезагрузки страницы: подтверждение Host не нужно (S14б-5).
+          if (conn.room || conn.request) return fail('IN_ROOM', 'Уже в комнате');
+          const code = typeof m.code === 'string' ? m.code.trim().toUpperCase() : '';
+          const room = rooms.get(code);
+          if (!room || typeof m.playerId !== 'string') return send({ type: 'resume.rejected', reason: 'Комната закрыта' });
+          const result = room.resume({ token: conn.token, playerId: m.playerId, send, kick: (old) => kickers.get(old)?.() });
+          if (!result.ok) return send({ type: 'resume.rejected', reason: result.reason });
+          conn.room = room;
+          conn.sessionId = m.playerId;
+          log(`Комната ${room.code}: ${conn.nickname} вернулся`);
+          return undefined;
+        }
+        case 'state.full':
+          if (conn.room) conn.room.requestFull(conn.sessionId);
+          return undefined;
         case 'join.answer': {
           const room = conn.room;
           if (!room || conn.sessionId !== room.hostId) return fail('NOT_HOST', 'Только Host');
@@ -150,10 +198,27 @@ export function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', log = conso
       }
     });
 
-    // Отключение = выход (ожидание 30 с и reconnect — этап 14б).
-    ws.on('close', leaveRoom);
+    // Обрыв — не выход: сервер ждёт игрока 30 с (docs/03 §13–14). Ждущий решения Host просто уходит.
+    ws.on('close', () => {
+      conns.delete(ws);
+      if (conn.request) {
+        conn.request.room.cancelRequest(conn.request.id);
+        conn.request = null;
+      }
+      if (conn.room && !conn.room.closed) {
+        conn.room.disconnect(conn.sessionId, send);
+        log(`Комната ${conn.room.code}: связь с ${conn.nickname} потеряна`);
+      }
+      conn.room = null;
+    });
     ws.on('error', (error) => log(`Ошибка соединения: ${error.message}`));
   });
+
+  // Тишина: соединение, от которого silenceSeconds нет сообщений (клиент шлёт ping раз в секунду), — обрыв.
+  const silenceTimer = setInterval(() => {
+    const now = performance.now();
+    for (const [ws, conn] of conns) if (now - conn.lastMessageAt > silenceSeconds * 1000) ws.terminate();
+  }, 250);
 
   // Шаг всех комнат: фиксированный 20 Гц с ограниченным catch-up (ADR-007).
   let last = performance.now();
@@ -177,6 +242,13 @@ export function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', log = conso
       acc -= TICK_SECONDS;
       steps += 1;
     }
+    // Комнаты, закрытые сами (Host не вернулся).
+    for (const [code, room] of rooms) {
+      if (room.closed) {
+        rooms.delete(code);
+        log(`Комната ${code} закрыта`);
+      }
+    }
     if (steps === MAX_CATCH_UP_STEPS) acc = 0;
   }, TICK_SECONDS * 1000);
 
@@ -190,6 +262,7 @@ export function startServer({ port = DEFAULT_PORT, host = '0.0.0.0', log = conso
         close: () =>
           new Promise((done) => {
             clearInterval(timer);
+            clearInterval(silenceTimer);
             for (const ws of wss.clients) ws.terminate();
             wss.close(() => http.close(() => done()));
           }),

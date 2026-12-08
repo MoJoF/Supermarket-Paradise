@@ -621,8 +621,36 @@ body {
 #achievements-screen[hidden],
 #room-screen[hidden],
 #touch-editor[hidden],
-#pause-button[hidden] {
+#pause-button[hidden],
+#ping-button[hidden] {
   display: none;
+}
+
+/* Ping игрока в списке комнаты (этап 14б). ВРЕМЕННО: цвета. */
+.room-ping {
+  margin-left: 0.5em;
+  color: #9bd45a;
+}
+
+.room-ping[data-bars='0'],
+.room-ping[data-bars='1'] {
+  color: #ff9a9a;
+}
+
+.room-ping[data-bars='2'],
+.room-ping[data-bars='3'] {
+  color: #e8d44d;
+}
+
+/* Прозрачная кнопка над индикатором ping (этап 14б): сам индикатор — на верхнем холсте. */
+#ping-button {
+  position: fixed;
+  z-index: 45;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
 .menu-panel {

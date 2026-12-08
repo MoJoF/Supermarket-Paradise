@@ -44,5 +44,7 @@ export class PlayerSession {
     this.menuOpen = false;
     /** Последнее событие взаимодействия (для отладки). */
     this.lastInteractionEvent = null;
+    /** Связь потеряна, сервер ждёт возвращения (этап 14б). */
+    this.offline = false;
   }
 }

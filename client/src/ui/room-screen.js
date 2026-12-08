@@ -3,12 +3,21 @@
 //   Вне комнаты: никнейм и «Открыть комнату» — магазин уходит на сервер, игрок становится Host.
 //   Host: код комнаты, игроки, запросы на вход «Принять / Отклонить», «Закрыть комнату» (магазин остаётся у Host).
 //   Гость: код комнаты, игроки, «Выйти из комнаты».
+// Этап 14б: у каждого игрока — ping (деления и мс; Host видит ping игроков, docs/03 §16) или «нет связи».
 // Управление как в меню паузы: стрелки / крестовина — пункт, E / A — нажать, Esc / B — назад.
 
 import { ensureFocus, handleMenuInput } from './menu-navigation.js';
 import { MAX_NICKNAME } from './main-menu.js';
+import { pingBars } from '../net/protocol.js';
 
 const escape = (text) => String(text).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+
+/** Ping игрока для списка: мс, цвет — по делениям индикатора; «нет связи» — сервер его ждёт. */
+function pingText(session) {
+  if (session.offline) return '<span class="room-ping" data-bars="0">нет связи</span>';
+  if (session.ping === null || session.ping === undefined) return '';
+  return `<span class="room-ping" data-bars="${pingBars(session.ping)}">${session.ping} мс</span>`;
+}
 
 export class RoomScreen {
   /**
@@ -80,7 +89,7 @@ export class RoomScreen {
   update() {
     if (!this.visible) return;
     const net = this.net;
-    const key = JSON.stringify([net.status, net.code, net.requests, this.game.sessionList.map((s) => s.nickname), this.message, this.busy]);
+    const key = JSON.stringify([net.status, net.link, net.code, net.requests, this.game.sessionList.map((s) => [s.nickname, s.offline, s.ping]), this.message, this.busy]);
     if (key === this.renderedKey) return;
     this.renderedKey = key;
     this.#render();
@@ -98,7 +107,7 @@ export class RoomScreen {
         <button type="button" data-room="open" ${this.busy ? 'disabled' : ''}>Открыть комнату</button>`;
     } else {
       const host = net.role === 'host';
-      const players = this.game.sessionList.map((s, i) => `<li>${escape(s.nickname)}${i === 0 ? ' (Host)' : ''}${s.id === net.playerId ? ' — вы' : ''}</li>`).join('');
+      const players = this.game.sessionList.map((s, i) => `<li>${escape(s.nickname)}${i === 0 ? ' (Host)' : ''}${s.id === net.playerId ? ' — вы' : ''} ${pingText(s)}</li>`).join('');
       const requests = host && net.requests.length > 0
         ? `<p class="menu-note">Просятся войти:</p>${net.requests.map((r) => `
             <div class="room-request"><span>${escape(r.nickname)}</span>
