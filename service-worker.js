@@ -5,7 +5,7 @@
 // а без сети работает кэшированная версия. Версия кэша меняется при изменении списка файлов.
 // Локальные сохранения (IndexedDB) этот файл не затрагивает.
 
-const CACHE_NAME = 'supermarket-paradise-v52';
+const CACHE_NAME = 'supermarket-paradise-v53';
 
 const PRECACHE = [
   './',

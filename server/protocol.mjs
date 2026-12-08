@@ -1,16 +1,20 @@
-// Сетевой протокол (этапы 14а–14в, docs/03, API_CONTRACTS §3–4, §14–19). Сообщения — JSON { type, ...поля }.
+// Сетевой протокол (этапы 14а–14г, docs/03, API_CONTRACTS §3–4, §14–19). Сообщения — JSON { type, ...поля }.
 //
 // Клиент → сервер:
 //   hello        { v, nickname, token? }         — представиться (v — PROTOCOL_VERSION); ответ welcome { token }
 //   ping         { id, rtt? }                    — раз в секунду; ответ pong { id }; rtt — свой прошлый замер, мс
 //   rooms.list   { query?, freeOnly?, sort? }     — список публичных комнат (можно до hello); ответ rooms.list { rooms }
-//   room.open    { save, settings? }             — Host открывает комнату со своим магазином (снимок save-format);
-//                                                  settings { name?, visibility?, password? }
-//   room.join    { code, password? }             — запрос на вход; ждать решения Host
+//   room.open    { save, saveAgeMs?, settings? } — Host открывает комнату со своим магазином (снимок save-format);
+//                                                  settings { name?, visibility?, password? (не задан — прежний) };
+//                                                  saveAgeMs — сколько мс назад записано локальное сохранение
+//                                                  (14г: сервер берёт его или свой снимок — что новее)
+//   room.join    { code, password? }             — запрос на вход; ждать решения Host (прежний игрок
+//                                                  восстановленной комнаты — сразу join.accepted)
 //   room.settings { settings }                   — Host: { name?, visibility?, password? (null — убрать), accepting? }
 //   room.kick    { playerId, reason? }           — Host исключает игрока
 //   chat.send    { text }                        — сообщение в чат
-//   room.resume  { code, playerId }              — вернуться после обрыва (токен из hello должен быть этого игрока)
+//   room.resume  { code, playerId }              — вернуться после обрыва или перезапуска сервера (токен из hello
+//                                                  должен быть этого игрока)
 //   join.answer  { requestId, accept }           — Host принимает или отклоняет запрос
 //   input        { seq, intent }                 — намерение игрока на шаг (движение, кнопки)
 //   command      { commandId, action, payload }  — команда интерфейса (game/commands.js)
@@ -18,17 +22,20 @@
 //   room.leave   {}                              — выйти (Host — комната закрывается сразу)
 //
 // Сервер → клиент:
-//   welcome, pong, error { code, message }, room.opened { code, playerId, state, settings, chat }, join.pending,
-//   join.request { requestId, nickname }, join.accepted { code, playerId, state, settings, chat },
+//   welcome, pong, error { code, message }, room.opened { code, playerId, state, settings, chat, paused, restored },
+//   restored { source: server | local, day } | null, join.pending,
+//   join.request { requestId, nickname }, join.accepted { code, playerId, state, settings, chat, paused },
 //   join.rejected { code?, reason }, join.cancelled { requestId },
-//   room.resumed { code, playerId, role, state, hostAwaySeconds, settings, chat },
+//   room.resumed { code, playerId, role, state, hostAwaySeconds, settings, chat, paused: host | overload | null },
 //   resume.rejected { reason }, state { seq, full } | { seq, base, delta } (net/delta.js),
 //   command.result { commandId, result }, player.joined / player.online { playerId, nickname, host? },
 //   player.offline { playerId, nickname, host, seconds }, player.left { playerId, nickname, reason: left | timeout | kicked },
-//   room.closed { reason }, room.settings { settings { name, customName, visibility, hasPassword, accepting } },
+//   room.closed { reason, broken? } (broken — критическая ошибка, S14г-8), room.settings { settings { name, customName, visibility, hasPassword, accepting } },
 //   room.kicked { reason }, chat { message { id, kind: player | system, playerId?, nickname?, text, at } },
 //   rooms.list { rooms: [{ code, name, host, players, max, day, locked }] | null, reason? },
-//   chat.rejected / settings.rejected / kick.rejected { reason }
+//   chat.rejected / settings.rejected / kick.rejected { reason },
+//   room.paused { reason: host | overload } / room.unpaused {} — время комнаты стоит (14г),
+//   server.restart {} — сервер перезапускается, соединение закроется кодом 1012 (14г)
 //
 // Сервер не доверяет полям клиента: игрок и комната определяются соединением.
 

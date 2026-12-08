@@ -189,8 +189,8 @@ test('пароль: без него и неверный — отказ; 5 оши
 
   // Лимит попыток — на Room со своими часами.
   let now = 0;
-  const room = new Room({ code: 'TEST01', save: serializeGame(new Game()), host: { nickname: 'H', token: 't', send: () => {} }, settings: { password: 'ключ1' }, now: () => now });
-  const ask = (password, address = '1.1.1.1') => room.requestJoin({ nickname: 'G', token: 'g', send: () => {}, onAccept: () => {}, password, address });
+  const room = new Room({ code: 'TEST01', save: serializeGame(new Game()), host: { nickname: 'H', tokenHash: 't', send: () => {} }, settings: { password: 'ключ1' }, now: () => now });
+  const ask = (password, address = '1.1.1.1') => room.requestJoin({ nickname: 'G', tokenHash: 'g', send: () => {}, onAccept: () => {}, password, address });
   for (let i = 0; i < 4; i += 1) assert.equal(ask('нет').code, 'PASSWORD');
   assert.equal(ask('нет').code, 'PASSWORD_LOCKED');
   assert.equal(ask('ключ1').code, 'PASSWORD_LOCKED', 'и верный пароль ждёт минуту');

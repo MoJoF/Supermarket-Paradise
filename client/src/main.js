@@ -40,7 +40,7 @@ import { sendCommand } from './net/command-bus.js';
 import { RoomScreen } from './ui/room-screen.js';
 import { RoomBrowser } from './ui/room-browser.js';
 import { ChatBox, isChatOpenKey } from './ui/chat.js';
-import { INDICATOR_SIZE, drawConnectionDetails, drawConnectionState, drawPingIndicator } from './ui/connection-indicator.js';
+import { INDICATOR_SIZE, RESTART_BUTTON_Y, drawConnectionDetails, drawConnectionState, drawPingIndicator } from './ui/connection-indicator.js';
 import { restoreGame, serializeGame } from './game/save/save-format.js';
 
 installGlobalErrorHandlers(window);
@@ -254,8 +254,13 @@ const net = new NetClient({
       replaceGame(new Game());
       mainMenu.showKicked(reason);
     },
-    onClosed: (reason, role) => {
-      if (role === 'host') {
+    onClosed: (reason, role, { broken = false } = {}) => {
+      if (role === 'host' && broken) {
+        // Критическая ошибка комнаты (14г, S14г-8): присланное состояние могло испортиться — не переносится и не
+        // сохраняется; загружается последнее локальное сохранение Host.
+        restoreLocalSave();
+        game.notifications.push(`${reason}. Загружено последнее сохранение`, 'warning');
+      } else if (role === 'host') {
         // Связь потеряна или сервер закрыл комнату: магазин Host продолжается в одиночной игре.
         toSolo();
         game.notifications.push(`${reason}. Игра продолжается без комнаты`, 'warning');
@@ -283,6 +288,27 @@ function toSolo() {
   // Меню паузы могло остаться открытым: персонаж стоит, пока оно на экране.
   if (pauseMenu.isOpen) game.openMenu({ force: true });
   saveNow();
+}
+
+/** Host после «Ошибки сервера»: своё последнее целое сохранение (повреждённое не загружается, docs/11 §11). */
+function restoreLocalSave() {
+  const result = readSave(storage);
+  if (!result.game) reportError('save', new Error(`Сохранение не загружается: ${result.problems.join('; ')}`));
+  replaceGame(result.game ?? new Game());
+  if (pauseMenu.isOpen) game.openMenu({ force: true });
+}
+
+/** «В главное меню» во время перезапуска сервера (S14г-6): не ждать; Host — магазин в одиночную игру. */
+function leaveRestartWait() {
+  if (net.isGuest) {
+    net.leave();
+    leaveAsGuest('Вы вышли из комнаты');
+    return;
+  }
+  net.leave();
+  toSolo();
+  pauseMenu.close();
+  mainMenu.show('Магазин сохранён');
 }
 
 /** Гость вышел или комната закрылась: у гостя ничего не сохраняется (пользователь 2026-12-08). */
@@ -324,8 +350,11 @@ const pauseMenu = new PauseMenu({
     net,
     game,
     onOpen: async (nickname, roomSettings) => {
+      // Возраст локального сохранения — до записи: сервер сравнит его со своим снимком (14г, docs/11 §11).
+      const savedAt = saveSummary(storage).savedAt;
+      const saveAgeMs = Number.isFinite(savedAt) ? Math.max(0, Date.now() - savedAt) : null;
       saveNow();
-      const result = await net.openRoom(nickname, serializeGame(game), roomSettings);
+      const result = await net.openRoom(nickname, serializeGame(game), roomSettings, saveAgeMs);
       // Меню паузы открыто: персонаж стоит и на сервере.
       if (result.ok) sendCommand(game, 'menu.open');
       return result;
@@ -500,6 +529,13 @@ pingButton.addEventListener('click', () => {
   showConnectionDetails = !showConnectionDetails;
 });
 
+// Перезапуск сервера (этап 14г, S14г-6): «В главное меню», не дожидаясь возвращения сервера.
+const restartButton = document.getElementById('restart-menu-button');
+restartButton.addEventListener('click', () => {
+  restartButton.blur();
+  leaveRestartWait();
+});
+
 /** Место индикатора в пикселях мира: слева от часов (ширины панелей часов и статуса — как в hud.js). */
 function indicatorBox() {
   const clockLeft = GAME_CONFIG.width - 6 - uiPanelSize(6 * 8).w - 4 - uiPanelSize(5 * 8).w;
@@ -533,6 +569,14 @@ function layoutOverlays() {
   });
   pingButton.hidden = !net.active || game.computerOpen || mainMenu.isOpen;
   if (!net.active) showConnectionDetails = false;
+  restartButton.hidden = !(net.active && net.restarting && net.link === 'reconnecting');
+  if (!restartButton.hidden) {
+    Object.assign(restartButton.style, {
+      left: `${rect.left + (GAME_CONFIG.width / 2) * k}px`,
+      top: `${rect.top + (GAME_CONFIG.height / 2 + RESTART_BUTTON_Y) * k}px`,
+      fontSize: `${8 * k}px`,
+    });
+  }
 }
 
 /** Уведомления и FPS — на верхнем холсте: видны поверх меню паузы и компьютера (docs/09 §10). */

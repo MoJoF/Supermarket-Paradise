@@ -2,6 +2,8 @@
 //   - Индикатор ping рядом с часами — 5 делений (S14б-6), без ответа — красный крестик; нажатие — подробности.
 //   - Переподключение: мир затемнён, «Переподключение…» (docs/03 §12).
 //   - Сервер молчит 3 с — «Ожидание ответа сервера»; Host без связи — «Host отключился, ожидание N с» (S14б-2).
+//   - 14г: перезапуск сервера — «Сервер перезапускается, переподключение…» и сколько ещё пробовать (S14г-6);
+//     время комнаты стоит — «Пауза: ждём Host» / «Пауза: сервер перегружен» (docs/03 §18–19).
 // Рисуется на верхнем холсте (поверх меню и компьютера). ВРЕМЕННО: вид делений и цвета — до графики этапа 15.
 
 import { pingBars } from '../net/protocol.js';
@@ -52,6 +54,9 @@ export function drawConnectionDetails(ctx, atlas, net, right, top) {
   }
 }
 
+/** Где под надписью перезапуска стоит кнопка «В главное меню», пиксели мира от верха. */
+export const RESTART_BUTTON_Y = 22;
+
 /** Надпись по центру сверху. */
 function banner(ctx, atlas, text, width, y) {
   const size = uiPanelSize(text.length * 8);
@@ -68,8 +73,19 @@ export function drawConnectionState(ctx, atlas, net, width, height) {
   if (net.link === 'reconnecting') {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
     ctx.fillRect(0, 0, width, height);
-    const text = 'Переподключение…';
-    drawPixelText(ctx, text, Math.round((width - text.length * 8) / 2), Math.round(height / 2) - 4, '#ffffff', null);
+    const lines = net.restarting
+      ? ['Сервер перезапускается, переподключение…', `Ещё до ${net.restartSecondsLeft ?? 0} с`]
+      : ['Переподключение…'];
+    if (net.restarting) {
+      // Окно перезапуска — плашка под текстом и кнопкой «В главное меню» (она DOM, RESTART_BUTTON_Y ниже центра):
+      // надпись читается и поверх меню паузы.
+      const w = Math.max(...lines.map((t) => t.length * 8)) + 24;
+      ctx.fillStyle = 'rgba(16, 20, 26, 0.92)';
+      ctx.fillRect(Math.round((width - w) / 2), Math.round(height / 2) - 26, w, RESTART_BUTTON_Y + 50);
+    }
+    lines.forEach((text, i) => {
+      drawPixelText(ctx, text, Math.round((width - text.length * 8) / 2), Math.round(height / 2) - 4 - (lines.length - 1) * 6 + i * 12, '#ffffff', null);
+    });
     return;
   }
   // Ниже подробностей ping (они справа сверху под индикатором) и кнопки «||».
@@ -79,5 +95,9 @@ export function drawConnectionState(ctx, atlas, net, width, height) {
     y += 26;
   }
   const away = net.role === 'guest' ? net.hostAwaySeconds : null;
-  if (away !== null) banner(ctx, atlas, `Host отключился, ожидание ${away} с`, width, y);
+  if (away !== null) {
+    banner(ctx, atlas, `Host отключился, ожидание ${away} с`, width, y);
+    y += 26;
+  }
+  if (net.paused) banner(ctx, atlas, net.paused === 'host' ? 'Пауза: ждём Host' : 'Пауза: сервер перегружен', width, y);
 }

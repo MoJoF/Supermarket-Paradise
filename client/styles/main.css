@@ -624,6 +624,7 @@ body {
 #room-browser[hidden],
 #chat[hidden],
 #chat-button[hidden],
+#restart-menu-button[hidden],
 #touch-editor[hidden],
 #pause-button[hidden],
 #ping-button[hidden] {
@@ -1276,6 +1277,22 @@ body {
   background: #0d1219;
   color: #e9f1d8;
   border: 0.15em solid #f5d76e;
+}
+
+/* Перезапуск сервера (этап 14г): кнопка под надписью на затемнённом мире. ВРЕМЕННО: вид — до графики этапа 15. */
+#restart-menu-button {
+  position: fixed;
+  z-index: 71;
+  box-sizing: border-box;
+  padding: 0.5em 0.8em;
+  border: 0.15em solid #5b6b4f;
+  background: #e9f1d8;
+  color: #2f3b2f;
+  font-family: 'Press Start 2P', monospace;
+  line-height: 1;
+  cursor: pointer;
+  transform: translateX(-50%);
+  touch-action: manipulation;
 }
 
 #chat-button {

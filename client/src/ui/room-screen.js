@@ -8,6 +8,8 @@
 // Этап 14б: у каждого игрока — ping (деления и мс; Host видит ping игроков, docs/03 §16) или «нет связи».
 // Этап 14в (S14в): название (по умолчанию «Магазин <никнейм>»), приватная по умолчанию, пароль для любой
 //   комнаты, «Принимать новых игроков», исключение с причиной из списка или своей — с подтверждением.
+// Этап 14г (S14г-3): комната восстанавливается сама — форма открытия показывает прежнюю видимость, а при прежнем
+//   пароле — «Оставить прежний пароль» (пароль не отправляется — сервер оставит свой хеш).
 // Управление как в меню паузы: стрелки / крестовина — пункт, E / A — нажать, Esc / B — назад.
 
 import { ensureFocus, handleMenuInput } from './menu-navigation.js';
@@ -103,10 +105,12 @@ export class RoomScreen {
         this.message = 'Введите никнейм';
       } else {
         // Поля — до перерисовки «Подключение…».
+        const typed = this.#field('password')?.value ?? '';
         const settings = {
           name: this.#field('name')?.value.trim() ?? '',
           visibility: this.#field('visibility')?.value === 'public' ? 'public' : 'private',
-          password: this.#field('password')?.value || null,
+          // Новый пароль — задать; пусто и «Оставить прежний» — не отправлять (останется прежний); иначе — без пароля.
+          password: typed || (this.#field('keep-password')?.checked ? undefined : null),
         };
         this.busy = true;
         this.message = 'Подключение…';
@@ -114,6 +118,9 @@ export class RoomScreen {
         const result = await this.onOpen(nickname, settings);
         this.busy = false;
         this.message = result.ok ? '' : result.reason;
+        // Пароль не остаётся в поле (иначе перерисовка перенесёт его в «Задать пароль» и в форму после закрытия).
+        const passwordInput = this.#field('password');
+        if (result.ok && passwordInput) passwordInput.value = '';
       }
     }
     if (action === 'accept' || action === 'reject') this.net.answer(button.dataset.id, action === 'accept');
@@ -182,6 +189,8 @@ export class RoomScreen {
   #openForm() {
     const net = this.net;
     const nickname = net.nickname;
+    const last = net.lastRoomSettings();
+    const visibility = last?.visibility ?? 'private';
     return `
       <p class="menu-note">Откройте комнату — до 8 игроков смогут вместе управлять этим магазином. Каждый вход подтверждаете вы.</p>
       <label class="room-field">Никнейм
@@ -193,13 +202,14 @@ export class RoomScreen {
       </label>
       <label class="room-field">Видимость
         <select data-field="visibility">
-          <option value="private" selected>Приватная — вход по коду</option>
-          <option value="public">Публичная — видна в списке</option>
+          <option value="private" ${visibility === 'private' ? 'selected' : ''}>Приватная — вход по коду</option>
+          <option value="public" ${visibility === 'public' ? 'selected' : ''}>Публичная — видна в списке</option>
         </select>
       </label>
-      <label class="room-field">Пароль (необязательно)
+      <label class="room-field">${last?.hasPassword ? 'Новый пароль (необязательно)' : 'Пароль (необязательно)'}
         <input type="text" data-field="password" maxlength="${PASSWORD_MAX}" autocomplete="off">
       </label>
+      ${last?.hasPassword ? '<label class="room-check"><input type="checkbox" data-field="keep-password" checked> Оставить прежний пароль</label>' : ''}
       <button type="button" data-room="open" ${this.busy ? 'disabled' : ''}>Открыть комнату</button>`;
   }
 
@@ -276,6 +286,8 @@ export class RoomScreen {
     else body = this.#roomView();
     // Перерисовка не должна стирать то, что игрок печатает или выбрал (причина исключения), и сбивать фокус.
     const typed = new Map([...this.root.querySelectorAll('input[type="text"][data-field], select[data-field]')].map((el) => [el.dataset.field, el.value]));
+    // «Оставить прежний пароль» — выбор игрока, тоже не сбрасывается («Принимать новых» — от сервера).
+    const keep = this.#field('keep-password')?.checked;
     const active = document.activeElement;
     const focusedRoom = active?.dataset?.room;
     const focusedId = active?.dataset?.id;
@@ -291,6 +303,8 @@ export class RoomScreen {
       const el = this.#field(field);
       if (el && (el.type === 'text' || el.tagName === 'SELECT')) el.value = value;
     }
+    const keepBox = this.#field('keep-password');
+    if (keepBox && keep !== undefined) keepBox.checked = keep;
     const again = (focusedField && this.#field(focusedField))
       || (focusedRoom && this.root.querySelector(`[data-room="${focusedRoom}"]${focusedId ? `[data-id="${CSS.escape(focusedId)}"]` : ''}`));
     if (again) again.focus({ preventScroll: true });

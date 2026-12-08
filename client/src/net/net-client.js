@@ -27,6 +27,8 @@ import {
   PING_WINDOW,
   PROTOCOL_VERSION,
   RECONNECT_WAIT_SECONDS,
+  RESTART_RETRY_SECONDS,
+  RESTART_WAIT_SECONDS,
   SERVER_WAIT_SECONDS,
   SILENCE_RECONNECT_SECONDS,
   cleanText,
@@ -44,6 +46,8 @@ const TOKEN_KEY = 'supermarket-paradise-net-token';
 const NICKNAME_KEY = 'supermarket-paradise-nickname';
 /** Комната, в которой игрок был: { code, playerId, role, at } — at обновляется, пока связь есть. */
 const ROOM_KEY = 'supermarket-paradise-net-room';
+/** Прежние настройки своей комнаты Host: { visibility, hasPassword } — форма открытия (14г). Пароль не хранится. */
+const LAST_ROOM_KEY = 'supermarket-paradise-net-last-room';
 
 /** Сроки соединения, с. Тесты передают меньшие. */
 const DEFAULT_TIMING = {
@@ -53,7 +57,13 @@ const DEFAULT_TIMING = {
   ping: PING_INTERVAL_SECONDS,
   pingLost: PING_LOST_SECONDS,
   delay: reconnectDelay,
+  /** Перезапуск сервера (14г, S14г-6): попытки каждые restartRetry с, всего restartWait с. */
+  restartRetry: RESTART_RETRY_SECONDS,
+  restartWait: RESTART_WAIT_SECONDS,
 };
+
+/** Код закрытия соединения сервером при перезапуске (WebSocket 1012 Service Restart). */
+const CLOSE_RESTART = 1012;
 
 /** Адрес сервера: ?server=ws://… или тот же компьютер, что отдал страницу, порт 8081. */
 export function defaultServerUrl(location, params) {
@@ -73,7 +83,8 @@ export class NetClient {
    * @param {{ game: import('../game/game.js').Game, storage: Storage | null, url: string,
    *   WebSocketImpl?: typeof WebSocket, events?: object, timing?: Partial<typeof DEFAULT_TIMING>, now?: () => number }} options
    *   events: onRequest(request), onPlayersChanged(), onClosed(reason, role) — комната закрыта или вернуться не удалось,
-   *   onKicked(reason) — Host исключил (14в), onChat(message) — новое сообщение чата
+   *   onKicked(reason) — Host исключил (14в), onChat(message) — новое сообщение чата;
+   *   onClosed получает третьим { broken } — комната закрыта критической ошибкой (14г)
    */
   constructor({ game, storage, url, WebSocketImpl = globalThis.WebSocket, events = {}, timing = {}, now = () => Date.now() }) {
     this.game = game;
@@ -131,6 +142,10 @@ export class NetClient {
     this.nextLocalChat = 1;
     /** Соединение для списка комнат (без входа): { ws, ready, waiters }. */
     this.lister = null;
+    /** Время комнаты стоит (14г): 'host' — ждём Host после перезапуска, 'overload' — сервер перегружен; null — идёт. */
+    this.paused = null;
+    /** Сервер перезапускается (14г): переподключение дольше и реже, окно «Сервер перезапускается». */
+    this.restarting = false;
   }
 
   get active() {
@@ -148,6 +163,12 @@ export class NetClient {
   /** Связь есть, но сервер молчит дольше 3 с: «Ожидание ответа сервера» (docs/03 §12). */
   get waiting() {
     return this.active && this.link === 'online' && this.now() - this.lastMessageAt > this.timing.serverWait * 1000;
+  }
+
+  /** Сколько секунд ещё идут попытки вернуться после перезапуска сервера или null. */
+  get restartSecondsLeft() {
+    if (!this.restarting || !this.reconnect) return null;
+    return Math.max(0, Math.ceil((this.timing.restartWait * 1000 - (this.now() - this.reconnect.since)) / 1000));
   }
 
   /** Сколько секунд сервер ещё ждёт Host (для надписи у гостей) или null. */
@@ -168,6 +189,26 @@ export class NetClient {
       return this.now() - info.at < this.timing.reconnectWait * 1000 ? info : null;
     } catch {
       return null;
+    }
+  }
+
+  /**
+   * Прежние настройки своей комнаты (Host): сервер восстановит её с ними (14г), форма открытия показывает их.
+   * @returns {{ visibility: 'private' | 'public', hasPassword: boolean } | null}
+   */
+  lastRoomSettings() {
+    try {
+      const value = JSON.parse(this.#read(LAST_ROOM_KEY) ?? 'null');
+      if (!value || typeof value !== 'object') return null;
+      return { visibility: value.visibility === 'public' ? 'public' : 'private', hasPassword: value.hasPassword === true };
+    } catch {
+      return null; // запись испорчена — как будто её нет
+    }
+  }
+
+  #rememberSettings() {
+    if (this.role === 'host' && this.settings) {
+      this.#write(LAST_ROOM_KEY, JSON.stringify({ visibility: this.settings.visibility, hasPassword: this.settings.hasPassword }));
     }
   }
 
@@ -233,7 +274,7 @@ export class NetClient {
       return { ok: false, reason: `Нет связи с сервером (${this.url})` };
     }
     ws.onmessage = (event) => this.#onMessage(ws, JSON.parse(event.data));
-    ws.onclose = () => this.#onClose(ws);
+    ws.onclose = (event) => this.#onClose(ws, event?.code);
     this.lastMessageAt = this.now();
     this.#startTimer();
     this.#send({ type: 'hello', v: PROTOCOL_VERSION, nickname, token: this.#read(TOKEN_KEY) ?? undefined });
@@ -264,11 +305,15 @@ export class NetClient {
   /**
    * Host: открыть комнату со своим магазином (снимок save-format).
    * @param {{ name?: string, visibility?: 'private' | 'public', password?: string | null }} [settings]
+   *   password не задан — у восстановленной комнаты остаётся прежний (14г)
+   * @param {number | null} [saveAgeMs]  сколько мс назад записано локальное сохранение (null — его нет):
+   *   сервер сравнит со своим снимком и возьмёт более новое (docs/11 §11)
+   * @returns {Promise<{ ok: boolean, reason?: string, code?: string, restored?: { source: string, day: number } | null }>}
    */
-  async openRoom(nickname, save, settings = {}) {
+  async openRoom(nickname, save, settings = {}, saveAgeMs = null) {
     const connected = await this.connect(nickname);
     if (!connected.ok) return connected;
-    this.#send({ type: 'room.open', save, settings });
+    this.#send({ type: 'room.open', save, settings, saveAgeMs: saveAgeMs ?? undefined });
     const reply = await this.#wait(['room.opened', 'error']);
     if (reply.type !== 'room.opened') {
       this.disconnect();
@@ -277,7 +322,7 @@ export class NetClient {
     this.role = 'host';
     this.chat = [];
     this.#enterRoom(reply);
-    return { ok: true, code: reply.code };
+    return { ok: true, code: reply.code, restored: reply.restored ?? null };
   }
 
   /** Гость: попросить вход по коду (и паролю, если он есть); ответ — после решения Host. */
@@ -285,7 +330,14 @@ export class NetClient {
     const connected = await this.connect(nickname);
     if (!connected.ok) return connected;
     this.#send({ type: 'room.join', code, password: password || undefined });
-    const first = await this.#wait(['join.pending', 'join.rejected', 'error']);
+    const first = await this.#wait(['join.pending', 'join.accepted', 'join.rejected', 'error']);
+    // Прежний игрок восстановленной комнаты входит сразу, без решения Host (14г, S14г-4).
+    if (first.type === 'join.accepted') {
+      this.role = 'guest';
+      this.chat = [];
+      this.#enterRoom(first);
+      return { ok: true, code: first.code };
+    }
     if (first.type !== 'join.pending') {
       this.disconnect();
       return { ok: false, code: first.code, reason: first.reason ?? first.message ?? 'Вход не удался' };
@@ -483,6 +535,8 @@ export class NetClient {
     this.pings.clear();
     this.hostAwayUntil = null;
     this.closingComputer = false;
+    this.paused = null;
+    this.restarting = false;
     // История чата не сохраняется после выхода из комнаты (docs/09 §12).
     this.settings = null;
     this.chat = [];
@@ -492,10 +546,11 @@ export class NetClient {
     setCommandTransport(null);
   }
 
-  /** Связь оборвалась сама. В комнате — переподключение; иначе — как раньше, конец. */
-  #onClose(ws) {
+  /** Связь оборвалась сама. В комнате — переподключение; иначе — как раньше, конец. 1012 — сервер перезапускается. */
+  #onClose(ws, code) {
     if (this.ws !== ws) return; // закрыли сами
     this.ws = null;
+    if (code === CLOSE_RESTART) this.restarting = true;
     if (this.active) {
       this.#lost();
       return;
@@ -523,14 +578,23 @@ export class NetClient {
     this.events.onPlayersChanged?.();
   }
 
+  /** Сколько пытаться вернуться, мс: обрыв — пока сервер ждёт (30 с); перезапуск сервера — 5 мин (S14г-6). */
+  #reconnectWindow() {
+    return (this.restarting ? this.timing.restartWait : this.timing.reconnectWait) * 1000;
+  }
+
+  #lostReason() {
+    return this.restarting ? 'Сервер не вернулся после перезапуска' : 'Связь с комнатой потеряна';
+  }
+
   #scheduleAttempt() {
     const r = this.reconnect;
     if (!r) return;
     r.attempt += 1;
-    const delay = this.timing.delay(r.attempt) * 1000;
-    const left = this.timing.reconnectWait * 1000 - (this.now() - r.since);
+    const delay = (this.restarting ? this.timing.restartRetry : this.timing.delay(r.attempt)) * 1000;
+    const left = this.#reconnectWindow() - (this.now() - r.since);
     if (left <= 0) {
-      this.#giveUp('Связь с комнатой потеряна');
+      this.#giveUp(this.#lostReason());
       return;
     }
     r.timer = setTimeout(() => this.#attempt(), Math.min(delay, left));
@@ -539,8 +603,8 @@ export class NetClient {
   async #attempt() {
     const r = this.reconnect;
     if (!r || this.link !== 'reconnecting') return;
-    if (this.now() - r.since >= this.timing.reconnectWait * 1000) {
-      this.#giveUp('Связь с комнатой потеряна');
+    if (this.now() - r.since >= this.#reconnectWindow()) {
+      this.#giveUp(this.#lostReason());
       return;
     }
     const opened = await this.#open(this.nickname);
@@ -561,6 +625,7 @@ export class NetClient {
     if (reply.type === 'room.resumed') {
       this.link = 'online';
       this.reconnect = null;
+      this.restarting = false;
       this.#enterRoom(reply);
       // Неподтверждённые команды — снова, с теми же ID: выполненные сервер не повторит (docs/03 §10).
       for (const { command } of this.commands.values()) this.#send({ type: 'command', ...command });
@@ -639,6 +704,7 @@ export class NetClient {
     this.#applyState(reply.state);
     this.hostAwayUntil = reply.hostAwaySeconds ? this.now() + reply.hostAwaySeconds * 1000 : null;
     this.settings = reply.settings ?? null;
+    this.#rememberSettings();
     // История чата: уже виденные сообщения сохраняют время получения; пропущенные за обрыв — новые для экрана,
     // история при первом входе — старая (не всплывает на 10 с).
     const seen = new Map(this.chat.filter((m) => m.kind !== 'local').map((m) => [m.id, m.receivedAt]));
@@ -673,6 +739,8 @@ export class NetClient {
   #onMessage(ws, m) {
     if (ws !== this.ws) return;
     this.lastMessageAt = this.now();
+    // Пауза из ответа о входе — сразу: room.unpaused может прийти следом раньше, чем ответ разберёт ждущий (14г).
+    if (m.type === 'room.opened' || m.type === 'join.accepted' || m.type === 'room.resumed') this.paused = m.paused ?? null;
     const waiter = this.waiters.find((w) => w.types.includes(m.type));
     if (waiter) {
       this.waiters = this.waiters.filter((w) => w !== waiter);
@@ -730,6 +798,7 @@ export class NetClient {
       case 'room.settings':
         if (this.active) {
           this.settings = m.settings;
+          this.#rememberSettings();
           this.events.onPlayersChanged?.();
         }
         break;
@@ -752,9 +821,19 @@ export class NetClient {
         this.forgetRoom();
         this.#reset();
         ws.close();
-        this.events.onClosed?.(m.reason, role);
+        this.events.onClosed?.(m.reason, role, { broken: m.broken === true });
         break;
       }
+      // Этап 14г: время комнаты стоит / идёт; сервер перезапускается — соединение сейчас закроется.
+      case 'room.paused':
+        if (this.active) this.paused = m.reason === 'host' ? 'host' : 'overload';
+        break;
+      case 'room.unpaused':
+        this.paused = null;
+        break;
+      case 'server.restart':
+        this.restarting = true;
+        break;
       case 'error':
         console.warn('Сервер:', m.code, m.message);
         break;
@@ -827,7 +906,7 @@ export class NetClient {
     this.pending = this.pending.filter((p) => p.seq > own.inputSeq);
     const p = own.player;
     const fresh = !known.has(own.id);
-    if (fresh || !canPredict(own)) {
+    if (fresh || !canPredict(own) || this.paused) {
       Object.assign(p, server);
       p.prevX = p.x;
       p.prevY = p.y;
@@ -872,7 +951,7 @@ export class NetClient {
     if (online) this.#send({ type: 'input', seq: this.seq, intent });
     const own = game.sessions.get(this.playerId);
     // Без связи свой персонаж стоит: сервер ввод не получит.
-    if (own && online && canPredict(own)) {
+    if (own && online && canPredict(own) && !this.paused) {
       const move = { x: intent.move.x, y: intent.move.y };
       this.pending.push({ seq: this.seq, move, dt });
       game.asSession(own.id, () => own.player.update(dt, move, game.scenes));

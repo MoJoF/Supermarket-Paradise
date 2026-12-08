@@ -1,8 +1,9 @@
 // Общие для клиента и сервера правила соединения (этап 14б, docs/03 §10–16, API_CONTRACTS §17, §19)
-// и комнаты (этап 14в: название, пароль, исключение, чат — docs/03 §3–5, §20, docs/09 §12, S14в).
+// и комнаты (этап 14в: название, пароль, исключение, чат — docs/03 §3–5, §20, docs/09 §12, S14в),
+// снимки и восстановление (этап 14г: docs/03 §14, §18–19, docs/11 §9–12, S14г).
 
 /** Версия протокола: клиент и сервер разных версий не играют вместе (API_CONTRACTS §19). */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
 /** Сколько сервер ждёт отключившегося игрока или Host (docs/03 §13–14). */
 export const RECONNECT_WAIT_SECONDS = 30;
@@ -94,3 +95,29 @@ export function cleanText(value, { min = 1, max, trim = true }) {
 export function defaultShopName(hostNickname) {
   return `Магазин ${hostNickname}`;
 }
+
+// ---------- снимки, восстановление, перезапуск, перегрузка (этап 14г, S14г) ----------
+
+/** Снимок магазина открытой комнаты пишется так часто (а также при закрытии и перед перезапуском). ВРЕМЕННО (S14г-1). */
+export const SNAPSHOT_INTERVAL_SECONDS = 30;
+
+/** Сколько последних снимков магазина хранит сервер (S14г-2). ВРЕМЕННО. */
+export const SNAPSHOT_KEEP = 3;
+
+/** Сколько дней после закрытия комнаты хранятся её снимки (S14г-2). ВРЕМЕННО. */
+export const SNAPSHOT_KEEP_DAYS = 7;
+
+/** Восстановленная комната ждёт прежних игроков и (после перезапуска) Host столько секунд (S14г-4, S14г-5). ВРЕМЕННО. */
+export const RESTORE_WAIT_SECONDS = 300;
+
+/** Перезапуск сервера: клиент пробует вернуться с такой паузой и столько всего (S14г-6). ВРЕМЕННО. */
+export const RESTART_RETRY_SECONDS = 3;
+export const RESTART_WAIT_SECONDS = 300;
+
+/** Перегрузка (S14г-7): шаг комнаты в среднем дольше OVERLOAD_STEP_MS за OVERLOAD_WINDOW_SECONDS — пауза на OVERLOAD_PAUSE_SECONDS. ВРЕМЕННО. */
+export const OVERLOAD_STEP_MS = 50;
+export const OVERLOAD_WINDOW_SECONDS = 10;
+export const OVERLOAD_PAUSE_SECONDS = 10;
+
+/** Ключ игрока (токен), который выдаёт сервер: 24 случайных байта в base64url. Прежний принимается и после перезапуска. */
+export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{32}$/;
