@@ -852,14 +852,16 @@ body {
 
 .settings-warning {
   margin: 0;
-  font-size: 0.75em;
+  /* Полный размер шрифта: 0.75em (6 px мира) плохо читается (этап 15г, пользователь 2026-12-08). */
+  font-size: 1em;
   color: #f5a623;
 }
 
 .settings-note,
 .settings-message {
   margin: 0;
-  font-size: 0.75em;
+  font-size: 1em;
+  line-height: 1.4;
   color: #9fb0c4;
 }
 

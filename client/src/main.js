@@ -27,7 +27,7 @@ import { DAY_END_MINUTES, DAY_START_MINUTES } from './game/economy/day-cycle.js'
 import { defaultSettings, loadSettings, saveProfile } from './settings/settings-store.js';
 import { FpsMonitor } from './settings/fps-monitor.js';
 import { browserDevice, detectPreset } from './settings/graphics-presets.js';
-import { drawNotifications } from './rendering/hud.js';
+import { drawNotifications, levelPanelBox } from './rendering/hud.js';
 import { uiPanelSize } from './rendering/ui-container.js';
 import { EXTRA_SHEET_SIZE, EXTRA_SPRITES, SHEET_FILES } from './rendering/sprite-catalog.js';
 import { PauseMenu } from './ui/pause-menu.js';
@@ -158,10 +158,12 @@ let lastCam = null;
  */
 const game = new Game();
 // Отладочные параметры (?debug, ?start, ?time, ?sprites…): без главного меню и без автосохранения —
-// проверки не затирают настоящий магазин (этап 13). ?pad= (подписи кнопок) и ?debug=expose (доступ из консоли)
+// проверки не затирают настоящий магазин (этап 13). ?pad= (подписи кнопок), ?debug=expose (доступ из консоли),
+// ?debug=coords (подпись сцены и клетки игрока)
 // и ?server= (адрес сервера мультиплеера) мир не меняют — с ними игра обычная.
 const NORMAL_PARAMS = new Set(['pad', 'debug', 'server']);
-const devSession = [...params.keys()].some((key) => !NORMAL_PARAMS.has(key)) || [...debug].some((flag) => flag !== 'expose');
+const NORMAL_DEBUG = new Set(['expose', 'coords']);
+const devSession = [...params.keys()].some((key) => !NORMAL_PARAMS.has(key)) || [...debug].some((flag) => !NORMAL_DEBUG.has(flag));
 
 // Dev-параметры для проверки:
 //   ?start=street|shop|warehouse — игрок на тротуаре, в зале или на складе;
@@ -522,11 +524,10 @@ window.addEventListener('keydown', (event) => {
   event.preventDefault();
   chatBox.show();
 });
-/** Кнопка «Чат» в пикселях мира: справа от панели уровня внизу слева (размеры панелей — как в hud.js). */
+/** Кнопка «Чат» в пикселях мира: справа от панели уровня (на сенсорном экране она в верхнем ряду, hud.js). */
 function chatButtonBox() {
-  const rep = uiPanelSize('100/100'.length * 8);
-  const level = uiPanelSize(`Уровень ${game.progression.level}`.length * 8);
-  return { x: 6 + rep.w + 4 + level.w + 4, y: GAME_CONFIG.height - 6 - 22 - 6, w: 0, h: rep.h };
+  const level = levelPanelBox(game, GAME_CONFIG.height, { touch: isTouchUi() });
+  return { x: level.x + level.w + 4, y: level.y, w: 0, h: level.h };
 }
 
 /** Открывает паузу; старые нажатия не должны сработать в меню или после него. */
@@ -844,6 +845,10 @@ async function start() {
           // Тени под персонажами и декор (этап 15в): только отображение, симуляцию не меняют (docs/10 §3).
           shadows: settings.graphics.shadows,
           decor: settings.graphics.decor,
+          // Сенсорное управление: репутация и уровень — в верхнем ряду HUD (этап 15г).
+          touch: isTouchUi(),
+          // ?debug=coords — подпись сцены и клетки игрока (этап 15г; раньше была видна всегда).
+          debugCoords: debug.has('coords'),
           // Облачко чата над отправителем на 3 с (этап 14в).
           bubbleFor: net.active ? (id) => net.bubbleFor(id) : null,
         });

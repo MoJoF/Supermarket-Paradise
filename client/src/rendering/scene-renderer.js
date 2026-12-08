@@ -25,7 +25,7 @@ import { drawWallDecor, groundDecorDrawables, sceneDecor } from './decor.js';
 import { atlasSpriteSize, drawAtlasSprite, drawCharacter, drawGoodsSprite, drawSheetRect, goodsSpriteSize } from './sprite-draw.js';
 
 
-// ВРЕМЕННО: подпись сцены для отладки. Настоящий HUD — этап 12.
+// Подпись сцены для отладки (?debug=coords).
 const SCENE_LABELS = { hall: 'ТОРГОВЫЙ ЗАЛ', office: 'КАБИНЕТ', warehouse: 'СКЛАД' };
 
 /** Тень под персонажем: нижний край тени чуть ниже линии ног. */
@@ -35,8 +35,10 @@ const SHADOW_OFFSET_Y = 10;
 let shadowsOn = true;
 
 /**
- * @param {{ interactLabel?: string, bubbleFor?: (playerId: string) => string | null, shadows?: boolean, decor?: boolean }} [ui]
+ * @param {{ interactLabel?: string, bubbleFor?: (playerId: string) => string | null, shadows?: boolean, decor?: boolean,
+ *           touch?: boolean, debugCoords?: boolean }} [ui]
  *   shadows, decor — настройки графики (этап 15в); не заданы — включены.
+ *   touch — сенсорное управление (HUD без нижнего левого угла); debugCoords — подпись сцены и клетки игрока (?debug=coords).
  */
 export function renderScene(ctx, game, alpha, assets, ui = {}) {
   shadowsOn = ui.shadows !== false;
@@ -138,17 +140,18 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
   if (build) {
     drawBuildOverlay(ctx, assets, game, build, scene, cam, ts, width, height);
     drawPopups(ctx, game, scene, cam, ts);
-    drawHud(ctx, assets, game, width, height);
+    drawHud(ctx, assets, game, width, height, { touch: ui.touch });
     return cam;
   }
 
-  // Название сцены и клетка игрока — под подсказками, чтобы UI-панели их перекрывали.
-  // Над HUD слева снизу (верх занят балансом и днём).
-  drawPixelText(ctx, SCENE_LABELS[scene.id], 6, height - 64);
-  // Клетка игрока (X — колонка, Y — ряд) для указания позиций при расстановке. ВРЕМЕННО, отладка.
-  const tileX = Math.floor(player.x / ts);
-  const tileY = Math.floor((player.y - player.config.footprintHeight / 2) / ts);
-  drawPixelText(ctx, `X: ${tileX}  Y: ${tileY}`, 6, height - 52);
+  // Отладка (?debug=coords, этап 15г): название сцены и клетка игрока (X — колонка, Y — ряд) для указания
+  // позиций при расстановке. Под подсказками, чтобы UI-панели их перекрывали; над HUD слева снизу.
+  if (ui.debugCoords) {
+    drawPixelText(ctx, SCENE_LABELS[scene.id], 6, height - 64);
+    const tileX = Math.floor(player.x / ts);
+    const tileY = Math.floor((player.y - player.config.footprintHeight / 2) / ts);
+    drawPixelText(ctx, `X: ${tileX}  Y: ${tileY}`, 6, height - 52);
+  }
 
   // Подсказки над головой — от того места, где персонаж нарисован (сидя за кассой — от стула).
   const footX = Math.round(seat ? seat.x : px) - cam.x;
@@ -190,7 +193,7 @@ export function renderScene(ctx, game, alpha, assets, ui = {}) {
   });
   if (game.cashier) drawCashierHints(ctx, assets, game, footX, footY, ui, width);
   drawPopups(ctx, game, scene, cam, ts);
-  drawHud(ctx, assets, game, width, height);
+  drawHud(ctx, assets, game, width, height, { touch: ui.touch });
   // Уведомления — на отдельном холсте поверх меню паузы и компьютера (docs/09 §10, этап 12а): main.js.
   if (game.daySummary) drawDaySummary(ctx, game.daySummary, width, height);
   if (game.defeat) drawDefeat(ctx, game.defeat, width, height);

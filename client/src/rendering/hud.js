@@ -1,7 +1,8 @@
 // HUD (docs/09 §2): всегда на экране, скрыть нельзя.
 //   слева сверху — баланс и «День N»;
 //   справа сверху — время (24 ч; пока магазин закрыт — 08:00) и статус «ОТКРЫТ» (зелёный) / «ЗАКРЫТ» (красный);
-//   слева снизу — репутация (значение и шкала) и «Уровень N»;
+//   слева снизу — репутация (значение и шкала) и «Уровень N»; на сенсорном экране — в верхнем ряду после «День N»,
+//   иначе их закрывает джойстик (этап 15г, решение пользователя 2026-12-08);
 //   справа снизу — уведомления (docs/09 §10). Ping — этап 14.
 // Плюс итоги дня (5 с) и экран поражения поверх мира.
 // Иконки монеты, календаря, часов, звезды и типов уведомлений — лист extra.png (этап 15б, ВРЕМЕННО нарисованы Claude).
@@ -38,15 +39,33 @@ export function reputationColor(value) {
   return '#4caf50';
 }
 
+/**
+ * Где панель «Уровень N»: справа от репутации — внизу слева, а на сенсорном экране — в верхнем ряду после «День N».
+ * Нужна кнопке «Чат» (main.js), которая стоит справа от этой панели.
+ * @returns {{ x: number, y: number, w: number, h: number }}
+ */
+export function levelPanelBox(game, height, { touch = false } = {}) {
+  const rep = Math.max(0, Math.min(100, Math.round(game.reputation)));
+  const panelW = (text, withIcon) => uiPanelSize(uiContentWidth(text, withIcon)).w;
+  const repX = touch
+    ? MARGIN + panelW(formatMoney(game.balanceCents), true) + GAP + panelW(`День ${game.day.day}`, true) + GAP
+    : MARGIN;
+  const size = uiPanelSize(uiContentWidth(`Уровень ${game.progression.level}`));
+  return { x: repX + panelW(`${rep}/100`, true) + GAP, y: touch ? MARGIN : height - MARGIN - 22 - 6, w: size.w, h: size.h };
+}
+
 /** Иконка листа extra.png для панели HUD. */
 const icon = (assets, id) => ({ image: assets.extra, rect: EXTRA_SPRITES[id] });
 
-/** @returns {number} нижний край HUD слева сверху (под ним — отладочные строки) */
-export function drawHud(ctx, assets, game, width, height) {
+/**
+ * @param {{ touch?: boolean }} [options]  touch — сенсорное управление: репутация и уровень в верхнем ряду
+ * @returns {number} нижний край HUD слева сверху (под ним — отладочные строки)
+ */
+export function drawHud(ctx, assets, game, width, height, { touch = false } = {}) {
   const atlas = assets.atlas;
   // Слева сверху: баланс и день.
   const balance = drawUiPanel(ctx, atlas, formatMoney(game.balanceCents), MARGIN, MARGIN, { icon: icon(assets, 'icon-coin') });
-  drawUiPanel(ctx, atlas, `День ${game.day.day}`, balance.x + balance.w + GAP, MARGIN, { icon: icon(assets, 'icon-calendar') });
+  const dayPanel = drawUiPanel(ctx, atlas, `День ${game.day.day}`, balance.x + balance.w + GAP, MARGIN, { icon: icon(assets, 'icon-calendar') });
   // Каждое изменение баланса — отдельной строкой под ним (docs/09 §2), гаснет через пару секунд.
   let y = MARGIN + balance.h + 2;
   for (const change of game.balanceChanges) {
@@ -65,19 +84,21 @@ export function drawHud(ctx, assets, game, width, height) {
 
   // Слева снизу: репутация со шкалой и уровень.
   const rep = Math.max(0, Math.min(100, Math.round(game.reputation)));
-  const repPanel = drawUiPanel(ctx, atlas, `${rep}/100`, MARGIN, height - MARGIN - 22 - 6, { icon: icon(assets, 'icon-star') });
+  const repX = touch ? dayPanel.x + dayPanel.w + GAP : MARGIN;
+  const repPanel = drawUiPanel(ctx, atlas, `${rep}/100`, repX, touch ? MARGIN : height - MARGIN - 22 - 6, { icon: icon(assets, 'icon-star') });
   const barW = repPanel.w;
   ctx.fillStyle = '#1b1f26';
-  ctx.fillRect(MARGIN, repPanel.y + repPanel.h + 1, barW, 4);
+  ctx.fillRect(repX, repPanel.y + repPanel.h + 1, barW, 4);
   ctx.fillStyle = reputationColor(rep);
-  ctx.fillRect(MARGIN + 1, repPanel.y + repPanel.h + 2, Math.round(((barW - 2) * rep) / 100), 2);
+  ctx.fillRect(repX + 1, repPanel.y + repPanel.h + 2, Math.round(((barW - 2) * rep) / 100), 2);
   drawUiPanel(ctx, atlas, `Уровень ${game.progression.level}`, repPanel.x + repPanel.w + GAP, repPanel.y);
-  // Изменение репутации — короткая надпись над шкалой (docs/09 §5), гаснет через пару секунд.
-  let repY = repPanel.y - 11;
+  // Изменение репутации — короткая надпись у шкалы (docs/09 §5), гаснет через пару секунд:
+  // над панелью, а в верхнем ряду — под шкалой.
+  let repY = touch ? repPanel.y + repPanel.h + 7 : repPanel.y - 11;
   for (const change of game.rep?.changes ?? []) {
     const label = (change.delta > 0 ? '+' : '') + change.delta;
-    drawPixelText(ctx, label, MARGIN + 4, repY, change.delta > 0 ? PLUS_COLOR : MINUS_COLOR);
-    repY -= 11;
+    drawPixelText(ctx, label, repX + 4, repY, change.delta > 0 ? PLUS_COLOR : MINUS_COLOR);
+    repY += touch ? 11 : -11;
   }
 
   return y;
