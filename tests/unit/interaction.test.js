@@ -155,12 +155,13 @@ test('при движении выбирается ближайшая цель �
   assert.equal(controller.selected.id, 'a');
 });
 
-test('одновременные переключение и E игнорируются; E при движении игнорируется', () => {
+test('одновременные переключение и E игнорируются; E работает на ходу', () => {
   const { controller, run } = makeScene([target('a', 160, 170), target('b', 160, 180)]);
   run();
   assert.deepEqual(run({ switchDir: 1, pressed: true, held: true }), []);
   assert.equal(controller.selected.id, 'b');
-  assert.deepEqual(run({ pressed: true, held: true }, { isMoving: true }), []);
+  // На ходу выбирается ближайшая цель, и нажатие E срабатывает (пользователь 2026-12-08).
+  assert.deepEqual(run({ pressed: true, held: true }, { isMoving: true }), [{ type: 'interact', targetId: 'a' }]);
 });
 
 test('недоступная цель: причина показывается только после нажатия и исчезает по времени', () => {

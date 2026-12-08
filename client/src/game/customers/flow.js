@@ -5,7 +5,11 @@
 //   Распределение: 08–12 — 25%, 12–17 — 30%, 17–22 — 45%. Внутри отрезка — равномерно с небольшим
 //   случайным сдвигом (пользователь 2026-12-07).
 // Решения пользователя 2026-12-07: 1 клетка = 1 м; A — клетки пола зала без улицы и проёмов.
-// ВРЕМЕННО: сдвиг — до ±25% шага между покупателями; доли отрезков — floor(25%), floor(30%), остаток.
+// ВРЕМЕННО: сдвиг — до ±25% шага между приходами; доли отрезков — floor(25%), floor(30%), остаток.
+//
+// Группы (пользователь 2026-12-08): покупатели приходят группами по 1–N человек, план дня тот же.
+//   N = 4 + 1 за каждое купленное расширение + 1 за каждые 5 разных товаров на полках зала, не больше 10.
+//   Люди группы идут друг за другом с интервалом GROUP_GAP_MINUTES (ВРЕМЕННО, предложено Claude).
 
 import { DAY_END_MINUTES, DAY_START_MINUTES } from '../economy/day-cycle.js';
 
@@ -16,6 +20,46 @@ export const CATEGORY_BONUS = 0.05;
 export const MAX_CUSTOMERS_INSIDE = 100;
 /** Сдвиг времени прихода — доля шага между покупателями в обе стороны. ВРЕМЕННО. */
 export const ARRIVAL_JITTER = 0.25;
+
+/** Размер группы: от 1 до N (пользователь 2026-12-08). */
+export const GROUP_BASE_MAX = 4;
+export const GROUP_PRODUCTS_STEP = 5;
+export const GROUP_MAX_LIMIT = 10;
+/** Интервал между людьми одной группы, игровых минут (0,5 с). ВРЕМЕННО. */
+export const GROUP_GAP_MINUTES = 0.5;
+
+/** Наибольший размер группы: 4 + расширения + каждые 5 видов товара на полках зала, не больше 10. */
+export function groupMax({ expansions = 0, productsOnShelves = 0 } = {}) {
+  return Math.min(GROUP_MAX_LIMIT, GROUP_BASE_MAX + expansions + Math.floor(productsOnShelves / GROUP_PRODUCTS_STEP));
+}
+
+/** Делит count человек на группы случайного размера 1..max (последняя может быть меньше). */
+export function splitGroups(count, max, rng) {
+  const sizes = [];
+  let left = count;
+  while (left > 0) {
+    const size = max <= 1 ? 1 : Math.min(left, 1 + Math.floor(rng() * max));
+    sizes.push(size);
+    left -= size;
+  }
+  return sizes;
+}
+
+/**
+ * Минуты прихода count человек группами на отрезке [from, to): группы — равномерно со сдвигом,
+ * люди группы — друг за другом.
+ */
+export function groupTimes(count, from, to, max, rng, jitter = ARRIVAL_JITTER) {
+  const sizes = splitGroups(count, max, rng);
+  const step = (to - from) / Math.max(1, sizes.length);
+  const times = [];
+  sizes.forEach((size, k) => {
+    const shift = jitter > 0 ? (rng() * 2 - 1) * jitter * step : 0;
+    const start = Math.max(from, from + (k + 0.5) * step + shift);
+    for (let m = 0; m < size; m += 1) times.push(Math.min(to - 0.01, start + m * GROUP_GAP_MINUTES));
+  });
+  return times;
+}
 
 /** Отрезки дня и их доли (docs/04 §11). */
 export const FLOW_PERIODS = Object.freeze([
@@ -69,16 +113,12 @@ export function periodCounts(total) {
   return [first, second, total - first - second];
 }
 
-/** Минуты прихода покупателей, по возрастанию. */
-export function arrivalSchedule(total, rng) {
+/** Минуты прихода покупателей, по возрастанию; max — наибольший размер группы (1 — по одному). */
+export function arrivalSchedule(total, rng, max = 1) {
   const times = [];
   periodCounts(total).forEach((count, i) => {
     const { from, to } = FLOW_PERIODS[i];
-    const step = (to - from) / Math.max(1, count);
-    for (let k = 0; k < count; k += 1) {
-      const jitter = (rng() * 2 - 1) * ARRIVAL_JITTER * step;
-      times.push(Math.min(to - 0.01, Math.max(from, from + (k + 0.5) * step + jitter)));
-    }
+    times.push(...groupTimes(count, from, to, max, rng));
   });
   return times.sort((a, b) => a - b);
 }

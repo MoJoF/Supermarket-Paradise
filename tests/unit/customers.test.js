@@ -7,13 +7,17 @@ import {
   areaMultiplier,
   arrivalSchedule,
   dailyPlan,
+  GROUP_GAP_MINUTES,
+  groupMax,
   periodCounts,
+  splitGroups,
   reputationMultiplier,
 } from '../../client/src/game/customers/flow.js';
 import {
   CUSTOMER_SKINS,
   createShoppingList,
   customerAreaM2,
+  customerGroupMax,
   customerPassable,
   queueSpots,
   tileOf,
@@ -115,6 +119,37 @@ test('поток: распределение 25% / 30% / остаток по о�
   assert.equal(times.filter((t) => t < 720).length, 10);
   assert.equal(times.filter((t) => t >= 720 && t < 1020).length, 12);
   assert.ok(times.every((t, i) => t >= 480 && t < DAY_END_MINUTES && (i === 0 || t >= times[i - 1])));
+});
+
+test('группы: N = 4 + расширения + каждые 5 видов товара на полках, не больше 10', () => {
+  assert.equal(groupMax(), 4);
+  assert.equal(groupMax({ expansions: 2, productsOnShelves: 4 }), 6);
+  assert.equal(groupMax({ expansions: 1, productsOnShelves: 10 }), 7);
+  assert.equal(groupMax({ expansions: 5, productsOnShelves: 22 }), 10);
+  const rng = seeded(7);
+  for (let i = 0; i < 100; i += 1) {
+    const sizes = splitGroups(37, 6, rng);
+    assert.equal(sizes.reduce((a, b) => a + b, 0), 37);
+    assert.ok(sizes.every((n) => n >= 1 && n <= 6));
+  }
+  assert.deepEqual(splitGroups(3, 1, rng), [1, 1, 1]);
+});
+
+test('группы: план тот же, приходы пачками внутри отрезков', () => {
+  const times = arrivalSchedule(40, seeded(4), 4);
+  assert.equal(times.length, 40);
+  assert.equal(times.filter((t) => t < 720).length, 10);
+  assert.equal(times.filter((t) => t >= 720 && t < 1020).length, 12);
+  assert.ok(times.every((t, i) => t >= 480 && t < DAY_END_MINUTES && (i === 0 || t >= times[i - 1])));
+  // Есть люди, пришедшие вслед за предыдущим через интервал группы.
+  assert.ok(times.some((t, i) => i > 0 && Math.abs(t - times[i - 1] - GROUP_GAP_MINUTES) < 1e-9));
+});
+
+test('группы: размер растёт с товарами на полках и расширениями', () => {
+  const game = new Game();
+  const before = customerGroupMax(game, game.hall);
+  game.expansions += 2;
+  assert.equal(customerGroupMax(game, game.hall), Math.min(10, before + 2));
 });
 
 // ---------- список ----------
@@ -277,7 +312,7 @@ test('приход: по расписанию, после 22:00 новые не 
   game.startWorkDay();
   game.customers.plan.schedule = [480.5, 481, DAY_END_MINUTES + 1];
   step(game, 1.2);
-  assert.equal(game.customers.customers.length, 2);
+  assert.equal(game.customers.customers.filter((c) => !c.thief).length, 2); // вор может прийти вместе с покупателем
   game.day.minutes = DAY_END_MINUTES;
   step(game, 2);
   assert.equal(game.customers.plan.spawned, 2);

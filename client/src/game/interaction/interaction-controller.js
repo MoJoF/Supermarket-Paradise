@@ -143,9 +143,8 @@ export class InteractionController {
 
     if (pressed && !this.requireRelease) {
       // Одновременное переключение и нажатие E игнорируются (docs/08 §6).
-      // Нажатие E во время движения игнорируется, кроме подбора: «предмет можно подобрать на ходу» (§2).
-      const onTheMove = player.isMoving && this.selected?.kind !== 'pickup';
-      if (!switched && !onTheMove) this.#press(events);
+      // E работает и на ходу — для всех действий (пользователь 2026-12-08; было: только подбор).
+      if (!switched) this.#press(events);
     }
     return events;
   }

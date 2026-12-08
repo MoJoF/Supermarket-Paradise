@@ -26,7 +26,7 @@ import { sellItems } from '../economy/sales.js';
 import { DAY_END_MINUTES, DAY_START_MINUTES } from '../economy/day-cycle.js';
 import { facingFromVector } from '../player/walk-animation.js';
 import { placeAt, tileOf, walkTo } from '../npc/walker.js';
-import { MAX_CUSTOMERS_INSIDE, areaMultiplier, arrivalSchedule, dailyPlanParts } from './flow.js';
+import { MAX_CUSTOMERS_INSIDE, areaMultiplier, arrivalSchedule, dailyPlanParts, groupMax, groupTimes } from './flow.js';
 import {
   ALARM_SECONDS,
   SCATTER_RADIUS,
@@ -93,6 +93,22 @@ export function categoriesOnShelves(scene) {
   }
   categories.delete(undefined);
   return categories.size;
+}
+
+/** Разных товаров, выставленных на полки (размер групп покупателей, пользователь 2026-12-08). */
+export function productsOnShelves(scene) {
+  const products = new Set();
+  for (const object of scene.objects) {
+    for (const slot of object.slots ?? []) {
+      if (slot.count > 0 && slot.productId) products.add(slot.productId);
+    }
+  }
+  return products.size;
+}
+
+/** Наибольший размер группы покупателей сейчас. */
+export function customerGroupMax(game, hall) {
+  return groupMax({ expansions: game.expansions ?? 0, productsOnShelves: productsOnShelves(hall) });
 }
 
 /** Где можно стоять покупателю: 'inside' — пол зала; 'in' / 'out' — тротуар и проём входа / выхода. */
@@ -194,22 +210,24 @@ export class CustomerSystem {
       categoriesOnShelves: categoriesOnShelves(hall),
       areaM2: customerAreaM2(hall),
     });
-    this.plan = { total, schedule: arrivalSchedule(total, this.rng), spawned: 0, served: 0, leftEmpty: 0, factor };
+    const groupMax = customerGroupMax(game, hall);
+    this.plan = { total, schedule: arrivalSchedule(total, this.rng, groupMax), spawned: 0, served: 0, leftEmpty: 0, factor, groupMax };
   }
 
   /**
    * Площадь зала изменилась в рабочий день (docs/07 §3): план пересчитывается сразу с новой площадью
    * (остальные множители — как утром). Добавка распределяется равномерно до 22:00; пришедшие не исчезают.
+   * Добавка приходит группами; размер групп пересчитывается (расширение добавляет +1).
    */
   replanArea(game, hall) {
     const plan = this.plan;
     if (!plan.factor) return;
     const total = Math.max(0, Math.floor(plan.factor * areaMultiplier(customerAreaM2(hall))));
+    plan.groupMax = customerGroupMax(game, hall);
     const extra = total - plan.total;
     if (extra <= 0) return;
     const from = Math.min(DAY_END_MINUTES, Math.max(game.day.minutes, DAY_START_MINUTES));
-    const step = (DAY_END_MINUTES - from) / extra;
-    for (let k = 0; k < extra; k += 1) plan.schedule.push(Math.min(DAY_END_MINUTES - 0.01, from + (k + 0.5) * step));
+    plan.schedule.push(...groupTimes(extra, from, DAY_END_MINUTES, plan.groupMax, this.rng, 0));
     // Ещё не пришедшие — по времени; пришедшие (первые spawned) не трогаются.
     const pending = plan.schedule.splice(plan.spawned).sort((a, b) => a - b);
     plan.schedule.push(...pending);
