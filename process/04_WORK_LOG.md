@@ -2,6 +2,12 @@
 
 Новые записи добавляются сверху.
 
+## 2026-12-10 — Этап 17д, часть 2: сервер на Kamatera
+
+- S17д-2 изменён пользователем: команды на сервере выполняет он сам (пароль в чат не передаётся). Дал 5 шагов (DEPLOYMENT_GUIDE §0): порты 80/443, Docker, ufw (22, 80, 443), `git clone` в `/opt/supermarket-paradise` + `docker compose up -d --build`, cron резервной копии. Пользователь выполнил.
+- Проверка отсюда: `node tools/check/wss.mjs wss://market.aurora-friend.store` — 5/5 (HTTPS, сертификат Let's Encrypt на 90 дн., HTTP → HTTPS 308, hello → welcome со страницы Pages, 403 чужому). Порт 8081 снаружи закрыт. `npm run build:pages` — f76d151f, 120 файлов, 1117 КБ; эта сборка в headless Edge (localhost) подключилась к wss://market.aurora-friend.store → welcome, ошибок страницы нет.
+- Ждёт пользователя: содержимое `dist/` → `minoyo-games/supermarket-paradise/`, коммит; потом проверка https://minoyo-games.pages.dev/supermarket-paradise/.
+
 ## 2026-12-10 — Этап 17д, часть 1: клиент для Pages, Docker, проверки (план одобрен)
 
 - **Клиент.** `npm run build:pages` — `--server wss://market.aurora-friend.store` в `build-info.js` (`BUILD.server`), адрес входит в версию кэша; `defaultServerUrl`: `?server=` → `BUILD.server` → тот же компьютер:8081. Service worker удаляет только свои кэши (`CACHE_PREFIX`) — раньше на общем домене стёр бы кэши других игр. Новая проверка `npm run check:pages` (сайт «как Pages»: /supermarket-paradise без «/», соседняя игра со своим кэшем и localStorage, сервер пускает свой сайт и не пускает чужой, без сети, обновление) — 13/13; со старым удалением кэшей — 11/13 (ловит).
