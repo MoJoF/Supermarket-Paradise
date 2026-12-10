@@ -114,10 +114,23 @@ try {
     mkdirSync(SHOTS, { recursive: true });
     await browser.shot(join(SHOTS, 'update-offer.png'));
     await browser.js("document.querySelector('[data-main=\"update\"]').click()");
-    await sleep(3000);
-    const keys2 = await browser.js('caches.keys()');
-    check('после «Обновить»: кэш только новой версии', JSON.stringify(keys2) === JSON.stringify([`supermarket-paradise-${nextVersion}`]), JSON.stringify(keys2));
-    check('после «Обновить»: надписи нет, главное меню', await browser.waitFor("!document.getElementById('main-menu').hidden && !document.querySelector('[data-main=\"update\"]')", 5000));
+    // Ждём перезагрузку и смену кэша до 15 с: фиксированных 3 с под нагрузкой не хватало (этап 17г).
+    const want = JSON.stringify([`supermarket-paradise-${nextVersion}`]);
+    let keys2 = null;
+    for (const until = Date.now() + 15000; Date.now() < until; ) {
+      await sleep(250);
+      try {
+        keys2 = await browser.js('caches.keys()');
+      } catch {
+        continue; // страница перезагружается
+      }
+      if (JSON.stringify(keys2) === want) break;
+    }
+    const swState = JSON.stringify(keys2) === want ? '' : await browser.js(
+      "navigator.serviceWorker.getRegistration().then((r) => ({ active: r?.active?.state, waiting: r?.waiting?.state, installing: r?.installing?.state, controller: navigator.serviceWorker.controller?.state, update: Boolean(document.querySelector('[data-main=\"update\"]')) }))",
+    ).catch((e) => String(e));
+    check('после «Обновить»: кэш только новой версии', JSON.stringify(keys2) === want, `${JSON.stringify(keys2)} ${JSON.stringify(swState)}`);
+    check('после «Обновить»: надписи нет, главное меню', await browser.waitFor("!document.getElementById('main-menu').hidden && !document.querySelector('[data-main=\"update\"]')", 10000));
   }
   check('ошибок страницы нет', browser.errors.length === 0, browser.errors.slice(0, 3).join(' | '));
 } finally {

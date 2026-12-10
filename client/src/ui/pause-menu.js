@@ -3,6 +3,8 @@
 //   Открытие: Esc, кнопка паузы геймпада (Menu / Options), экранная кнопка «||».
 //   Мир не останавливается; персонаж стоит (game.menuOpen). Нельзя открыть во время уборки (game.menuBlockReason).
 //   Пункты: «Продолжить», «Настройки», «Достижения», «Выйти из супермаркета» (сохранить и в главное меню, этап 13).
+//   Выход — после подтверждения «Выйти в главное меню? Да / Нет» (docs/09 «Выход», S17г-5а): фокус на «Нет»,
+//   Esc / B — назад к паузе; под вопросом — что будет при выходе (exitNote).
 //   «Мультиплеер» (этап 14а): комната, код, игроки, запросы на вход — заменяет меню, как настройки.
 //   Достижения (docs/12), как и настройки, полностью заменяют меню.
 //   Настройки полностью заменяют меню; Esc / X / «назад» — к паузе (docs/09 §7).
@@ -26,9 +28,14 @@ export class PauseMenu {
    * @param {import('../game/game.js').Game} parts.game
    * @param {(text: string) => void} parts.notify  сообщение, почему меню не открылось
    * @param {() => void} [parts.onClose]  меню закрыто
+   * @param {() => void} [parts.onExit]  выход подтверждён
+   * @param {() => string} [parts.exitNote]  что будет при выходе (под вопросом подтверждения)
    */
-  constructor({ root, settings, touchEditor, achievements, room = null, game, notify, onClose = () => {}, onExit = () => {} }) {
+  constructor({ root, settings, touchEditor, achievements, room = null, game, notify, onClose = () => {}, onExit = () => {}, exitNote = () => '' }) {
     this.onExit = onExit;
+    this.exitNote = exitNote;
+    this.main = root.querySelector('.pause-main');
+    this.confirm = root.querySelector('.pause-confirm');
     this.room = room;
     this.achievements = achievements;
     this.onClose = onClose;
@@ -38,7 +45,7 @@ export class PauseMenu {
     this.touchEditor = touchEditor;
     this.game = game;
     this.notify = notify;
-    /** 'closed' | 'pause' | 'settings' | 'touch' | 'achievements' | 'room' */
+    /** 'closed' | 'pause' | 'confirm-exit' | 'settings' | 'touch' | 'achievements' | 'room' */
     this.state = 'closed';
     /** Мир стоит (возврат на вкладку), пока не нажали «Продолжить». */
     this.frozen = false;
@@ -50,7 +57,9 @@ export class PauseMenu {
       if (action === 'settings') this.showSettings();
       if (action === 'achievements') this.showAchievements();
       if (action === 'room') this.showRoom();
-      if (action === 'exit') this.onExit();
+      if (action === 'exit') this.showExitConfirm();
+      if (action === 'exit-yes') this.onExit();
+      if (action === 'exit-no') this.showPause({ focus: 'exit' });
     });
     achievements.onBack = () => this.showPause();
     if (room) room.onBack = () => this.showPause();
@@ -107,13 +116,16 @@ export class PauseMenu {
     else this.open();
   }
 
-  showPause({ animate = false } = {}) {
+  /** @param {{ animate?: boolean, focus?: string }} [options]  focus — data-menu пункта, на который поставить фокус */
+  showPause({ animate = false, focus = '' } = {}) {
     clearTimeout(this.closeTimer);
     this.touchEditor.stop();
     this.settings.hide();
     this.achievements.hide();
     this.room?.hide();
     this.state = 'pause';
+    this.main.hidden = false;
+    this.confirm.hidden = true;
     this.root.hidden = false;
     this.panel.classList.remove('menu-closing');
     if (animate) {
@@ -122,7 +134,17 @@ export class PauseMenu {
       void this.panel.offsetWidth;
       this.panel.classList.add('menu-opening');
     }
+    if (focus) this.root.querySelector(`[data-menu="${focus}"]`)?.focus({ preventScroll: true });
     ensureFocus(this.root);
+  }
+
+  /** «Выйти из супермаркета» — сначала вопрос (docs/09 «Выход»). Фокус на «Нет»: случайное нажатие не выводит. */
+  showExitConfirm() {
+    this.state = 'confirm-exit';
+    this.confirm.querySelector('[data-exit-note]').textContent = this.exitNote();
+    this.main.hidden = true;
+    this.confirm.hidden = false;
+    this.confirm.querySelector('[data-menu="exit-no"]').focus({ preventScroll: true });
   }
 
   showSettings() {
@@ -156,6 +178,7 @@ export class PauseMenu {
     else if (this.state === 'settings') this.settings.back();
     else if (this.state === 'achievements') this.achievements.back();
     else if (this.state === 'room') this.room.back();
+    else if (this.state === 'confirm-exit') this.showPause({ focus: 'exit' });
     else if (this.state === 'pause') this.close();
   }
 

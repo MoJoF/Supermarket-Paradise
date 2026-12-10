@@ -718,6 +718,17 @@ body {
   min-width: 22em;
 }
 
+/* Обёртки пунктов паузы и подтверждения выхода не меняют раскладку панели (S17г-5а). */
+.pause-main,
+.pause-confirm {
+  display: contents;
+}
+
+.pause-main[hidden],
+.pause-confirm[hidden] {
+  display: none;
+}
+
 .menu-panel button {
   font: inherit;
   color: inherit;

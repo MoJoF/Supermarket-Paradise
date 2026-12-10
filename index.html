@@ -102,12 +102,21 @@
   <button id="ping-button" type="button" aria-label="Соединение с сервером" hidden></button>
   <div id="pause-menu" hidden>
     <div class="menu-panel pause-panel">
-      <p class="menu-title">Пауза</p>
-      <button type="button" data-menu="continue">Продолжить</button>
-      <button type="button" data-menu="settings">Настройки</button>
-      <button type="button" data-menu="achievements">Достижения</button>
-      <button type="button" data-menu="room">Мультиплеер</button>
-      <button type="button" data-menu="exit">Выйти из супермаркета</button>
+      <div class="pause-main">
+        <p class="menu-title">Пауза</p>
+        <button type="button" data-menu="continue">Продолжить</button>
+        <button type="button" data-menu="settings">Настройки</button>
+        <button type="button" data-menu="achievements">Достижения</button>
+        <button type="button" data-menu="room">Мультиплеер</button>
+        <button type="button" data-menu="exit">Выйти из супермаркета</button>
+      </div>
+      <!-- Подтверждение выхода (docs/09 «Выход», S17г-5а). -->
+      <div class="pause-confirm" hidden>
+        <p class="menu-title">Выйти в главное меню?</p>
+        <p class="menu-note" data-exit-note></p>
+        <button type="button" data-menu="exit-yes">Да</button>
+        <button type="button" data-menu="exit-no">Нет</button>
+      </div>
     </div>
   </div>
   <!-- Настройки (docs/10): полностью заменяют меню паузы; содержимое строит settings-screen.js. -->

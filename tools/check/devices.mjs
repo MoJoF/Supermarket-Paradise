@@ -492,7 +492,15 @@ async function padPart() {
     await b.waitFor(`__vis(document.getElementById('pause-menu'))`, 1500);
     await focusOn('Выйти из супермаркета', 10);
     await press(B.A);
-    check('pad', 'Пауза: «Выйти из супермаркета» — главное меню', await b.waitFor(`__vis(document.getElementById('main-menu'))`, 2000));
+    // Подтверждение выхода (S17г-5а): фокус на «Нет», B — назад к паузе, «Да» — главное меню.
+    check('pad', 'Выход: вопрос «Выйти в главное меню?», выбор на «Нет»', (await b.waitFor(`__vis(document.querySelector('#pause-menu [data-menu="exit-yes"]'))`, 1500)) && (await focused()).startsWith('Нет'), await focused());
+    await press(B.B);
+    check('pad', 'Выход: B — назад к паузе, выбор на «Выйти из супермаркета»', (await b.waitFor(`__vis(document.querySelector('#pause-menu [data-menu="continue"]'))`, 1500)) && (await focused()).startsWith('Выйти из супермаркета'), await focused());
+    await press(B.A);
+    await b.waitFor(`__vis(document.querySelector('#pause-menu [data-menu="exit-yes"]'))`, 1500);
+    await focusOn('Да', 4);
+    await press(B.A);
+    check('pad', 'Пауза: «Выйти из супермаркета» → «Да» — главное меню', await b.waitFor(`__vis(document.getElementById('main-menu'))`, 2000));
     await focusOn('Продолжить', 10);
     await press(B.A);
     check('pad', 'Главное меню: «Продолжить» кнопкой A', await b.waitFor(`!__vis(document.getElementById('main-menu'))`, 2000));
