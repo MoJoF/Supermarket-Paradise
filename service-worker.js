@@ -8,7 +8,8 @@
 // Версию кэша в сборке ставит tools/build.mjs (хеш содержимого); в исходниках — вручную при изменении списка.
 // Сохранения (localStorage) этот файл не затрагивает.
 
-const CACHE_NAME = 'supermarket-paradise-v75';
+const CACHE_PREFIX = 'supermarket-paradise-';
+const CACHE_NAME = 'supermarket-paradise-v77';
 const RELEASE = false;
 
 const PRECACHE = [
@@ -149,7 +150,8 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
+      // Только свои старые кэши: на общем домене (Cloudflare Pages, 17д) рядом кэши других игр.
+      .then((keys) => Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
 });
@@ -166,7 +168,8 @@ self.addEventListener('fetch', (event) => {
 
 // «Обновить» в главном меню (service-worker-register.js → applyUpdate).
 self.addEventListener('message', (event) => {
-  if (event.data?.type === 'skip-waiting') self.skipWaiting();
+  // waitUntil — worker не останавливается, пока переключение не принято (17д).
+  if (event.data?.type === 'skip-waiting') event.waitUntil(self.skipWaiting());
 });
 
 /** Сборка: файл своей версии из кэша; навигация — index.html; чего нет в кэше — из сети без записи. */

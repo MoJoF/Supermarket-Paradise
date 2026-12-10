@@ -1,0 +1,48 @@
+# Игровой сервер + Caddy (HTTPS) на VPS (этап 17д). Запуск из корня репозитория:
+#   docker compose -f deploy/docker-compose.yml up -d --build
+# Настройки — deploy/.env (пример — deploy/.env.example): DOMAIN, ALLOWED_ORIGINS.
+name: supermarket-paradise
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
+services:
+  game:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: supermarket-paradise-server
+    restart: unless-stopped
+    init: true
+    environment:
+      # Сайты, с которых можно подключаться (S17д-4а): Pages и localhost для разработки.
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://minoyo-games.pages.dev,http://localhost:*,http://127.0.0.1:*}
+    volumes:
+      - game-data:/data
+    # Снимки всех комнат при остановке успевают записаться.
+    stop_grace_period: 30s
+    logging: *logging
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - game
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      DOMAIN: ${DOMAIN:-market.aurora-friend.store}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    logging: *logging
+
+volumes:
+  game-data:
+  caddy-data:
+  caddy-config:

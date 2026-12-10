@@ -1,0 +1,13 @@
+# В образ сервера — только package*.json, server/*.mjs и client/src (см. Dockerfile).
+.git
+node_modules
+dist
+docs
+process
+tests
+tools
+deploy
+client/assets
+server/data
+server/shops
+*.md

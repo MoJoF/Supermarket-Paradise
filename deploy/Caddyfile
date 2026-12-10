@@ -1,0 +1,5 @@
+# Caddy (этап 17д, S17д-3а): HTTPS для игрового сервера. Сертификат Let's Encrypt — сам, продление — сам.
+# HTTP → HTTPS — сам. WebSocket проходит как есть.
+{$DOMAIN} {
+	reverse_proxy game:8081
+}

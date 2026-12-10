@@ -91,3 +91,18 @@ test('папка сборки не может быть корнем проект
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('17д: адрес сервера в build-info и в версии; неверный адрес — ошибка сборки', () => {
+  const root = miniProject();
+  try {
+    const plain = build({ root, outDir: join(root, 'dist') });
+    assert.match(readFileSync(join(root, 'dist/client/src/core/build-info.js'), 'utf8'), /server: ''/);
+    const pages = build({ root, outDir: join(root, 'dist'), server: 'wss://market.example.store' });
+    assert.match(readFileSync(join(root, 'dist/client/src/core/build-info.js'), 'utf8'), /server: 'wss:\/\/market\.example\.store'/);
+    assert.notEqual(pages.version, plain.version, 'другой адрес — другая версия кэша');
+    assert.throws(() => build({ root, outDir: join(root, 'dist'), server: 'https://market.example.store' }), BuildError);
+    assert.throws(() => build({ root, outDir: join(root, 'dist'), server: "wss://x'+alert(1)+'" }), BuildError);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

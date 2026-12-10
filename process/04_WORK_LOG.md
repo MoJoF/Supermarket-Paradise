@@ -2,6 +2,20 @@
 
 Новые записи добавляются сверху.
 
+## 2026-12-10 — Этап 17д, часть 1: клиент для Pages, Docker, проверки (план одобрен)
+
+- **Клиент.** `npm run build:pages` — `--server wss://market.aurora-friend.store` в `build-info.js` (`BUILD.server`), адрес входит в версию кэша; `defaultServerUrl`: `?server=` → `BUILD.server` → тот же компьютер:8081. Service worker удаляет только свои кэши (`CACHE_PREFIX`) — раньше на общем домене стёр бы кэши других игр. Новая проверка `npm run check:pages` (сайт «как Pages»: /supermarket-paradise без «/», соседняя игра со своим кэшем и localStorage, сервер пускает свой сайт и не пускает чужой, без сети, обновление) — 13/13; со старым удалением кэшей — 11/13 (ловит).
+- **Сервер.** `isAllowedOrigin` / `parseOrigins`, `allowedOrigins` в `startServer`, `--origins` / `ALLOWED_ORIGINS`; чужой сайт — 403 (`verifyClient`). Без Origin (не браузер) — пускает.
+- **Docker.** `Dockerfile` (node:24-alpine, только `server/*.mjs`, `client/src`, `ws`; пользователь node; том /data; проверка здоровья), `.dockerignore`, `deploy/docker-compose.yml` (сервер + Caddy 2, тома, перезапуск, логи 3×10 МБ, `stop_grace_period` 30 с), `deploy/Caddyfile`, `deploy/.env.example`, `deploy/update.sh` (обновление и откат), `deploy/backup.sh` (архив тома, 7 дней); `.gitattributes` — LF для скриптов. Локально (DOMAIN=localhost): образ 249 МБ, healthy; `tools/check/wss.mjs wss://localhost` 4/4 (HTTPS, HTTP → HTTPS, hello → welcome со страницы Pages, 403 чужому); комната открыта → `restart game` → снимок записан, игрок получил server.restart (1012), комната восстановлена и ждёт Host. Стенд удалён (`down -v`).
+- **check:pwa.** Первая установка: страница иногда открывается раньше, чем service worker стал активным (под ним — со следующего открытия, как у игрока) — проверка открывает страницу ещё раз. «Обновить»: пойман сбой с подробностями — skip-waiting дошло до новой версии (метка в кэше), но Chromium её не включил; незавершённых запросов страницы нет. В игре оставлено `event.waitUntil(self.skipWaiting())` (стандартная форма). Пробовал повтор просьбы каждые 2 с до 5 раз — не помогает (5 сообщений получены, активации нет; 2 сбоя из ~75 прогонов) — убран. Причина не найдена; записано KNOWN_ISSUES KI-001, проверка в настоящем браузере — п. 7 ручного чек-листа 17г. В `check:pwa` при сбое — состояние до нажатия, отправленные сообщения и версии service worker (CDP ServiceWorker).
+- Docs: DEPLOYMENT_GUIDE §0 (фактическая выкладка, команды, обновление, откат, копии, восстановление), ADR-047…049, BACKUP_POLICY §9. Тесты 515/515. SW v77.
+
+## 2026-12-10 — План 17д и ответы S17д-1…4
+
+- Данные: сервер 79.108.166.4 (Ubuntu 24.04, root), домен market.aurora-friend.store (DNS указывает на сервер — проверено nslookup), клиент — minoyo-games.pages.dev (репозиторий MoJoF/minoyo-games, игры в папках). Docker на этом компьютере — 29.6.2.
+- Найдено: service worker при обновлении удаляет все кэши домена — на общем minoyo-games.pages.dev это кэши других игр; в плане исправить.
+- Ответы: папка `/supermarket-paradise/`; команды на сервере — Claude (вход по ключу после того, как пользователь добавит ключ; пароль в чат не передаётся); SSL — Caddy; подключения — только с Pages и localhost. План — `03`, ждёт одобрения.
+
 ## 2026-12-10 — Ответы S17г-5а, S17г-6б; разделение клиента и сервера
 
 - S17г-5а: подтверждение выхода. `index.html` — пункты паузы в `.pause-main`, вопрос в `.pause-confirm` (обёртки `display: contents`, раскладка панели та же); `ui/pause-menu.js` — состояние `confirm-exit`, `showExitConfirm()` (фокус на «Нет»), «Нет» / Esc / B — к паузе с фокусом на «Выйти из супермаркета»; `main.js` — `exitNote` (одиночная, Host в комнате, гость). `check:devices` — шаг 9 геймпадом через подтверждение: `pad screens` 257 / 257 (временные серверы 8080 / 8081, данные в scratchpad, остановлены по порту). Снимок `17g_shots/exit-confirm.png`. SW v75. `npm test` 510/510.

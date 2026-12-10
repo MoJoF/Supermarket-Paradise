@@ -71,10 +71,36 @@ function newCode(rooms) {
 }
 
 /**
+ * Можно ли подключиться со страницы этого сайта (17д, S17д-4а: только Cloudflare Pages и localhost).
+ * allowed — список адресов сайтов; 'http://localhost:*' — любой порт. null — без проверки (разработка, тесты).
+ * Без заголовка Origin (не браузер: боты замеров) — пускаем: подделать Origin может любая программа,
+ * проверка защищает от чужих сайтов, которые открыли бы игру с этим сервером в браузере игрока.
+ * @param {string | undefined} origin
+ * @param {string[] | null} allowed
+ */
+export function isAllowedOrigin(origin, allowed) {
+  if (!allowed || !origin) return true;
+  return allowed.some((rule) => {
+    if (rule.endsWith(':*')) {
+      const base = rule.slice(0, -2);
+      return origin === base || (origin.startsWith(`${base}:`) && /^\d+$/.test(origin.slice(base.length + 1)));
+    }
+    return origin === rule;
+  });
+}
+
+/** Список сайтов из строки «адрес,адрес» (переменная ALLOWED_ORIGINS, --origins); пусто — без проверки. */
+export function parseOrigins(text) {
+  const list = String(text ?? '').split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean);
+  return list.length ? list : null;
+}
+
+/**
  * @param {{ port?: number, host?: string, log?: (text: string) => void, reconnectSeconds?: number, silenceSeconds?: number,
  *   dataDir?: string | null, restoreSeconds?: number, snapshotSeconds?: number, clock?: () => number, measure?: () => number }} [options]
  *   port 0 — любой свободный (тесты); reconnectSeconds, silenceSeconds, restoreSeconds, snapshotSeconds — меньше в тестах;
- *   dataDir — папка снимков (null — без снимков); clock — время записи снимков (мс с 1970); measure — часы замера шага.
+ *   dataDir — папка снимков (null — без снимков); clock — время записи снимков (мс с 1970); measure — часы замера шага;
+ *   allowedOrigins — с каких сайтов можно подключаться (isAllowedOrigin), null — с любых.
  * @returns {Promise<{ port: number, close: () => Promise<void>, shutdown: () => Promise<void>, rooms: Map<string, Room>,
  *   store: ShopStore | null, snapshotAll: () => Promise<unknown> }>}
  */
@@ -89,6 +115,7 @@ export function startServer({
   snapshotSeconds = SNAPSHOT_INTERVAL_SECONDS,
   clock = () => Date.now(),
   measure = () => performance.now(),
+  allowedOrigins = null,
 } = {}) {
   /** @type {Map<string, Room>} */
   const rooms = new Map();
@@ -175,7 +202,16 @@ export function startServer({
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'access-control-allow-origin': '*' });
     res.end(`Supermarket Paradise server: ${rooms.size} rooms\n`);
   });
-  const wss = new WebSocketServer({ server: http, maxPayload: MAX_MESSAGE_BYTES });
+  const wss = new WebSocketServer({
+    server: http,
+    maxPayload: MAX_MESSAGE_BYTES,
+    // Чужой сайт — отказ 403 до соединения (S17д-4а).
+    verifyClient: ({ origin }, done) => {
+      const ok = isAllowedOrigin(origin, allowedOrigins);
+      if (!ok) log(`Отказ: подключение с сайта ${origin}`);
+      done(ok, 403, 'Forbidden');
+    },
+  });
   /** Соединение → его состояние (для проверки тишины). */
   const conns = new Map();
   /** send соединения → закрыть его (когда игрок вернулся по новому, а старое ещё числится живым). */
@@ -565,8 +601,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   };
   const port = arg('--port') !== undefined ? Number(arg('--port')) : DEFAULT_PORT;
   const dataDir = arg('--data') ?? fileURLToPath(new URL('./data', import.meta.url));
-  startServer({ port, dataDir }).then((server) => {
+  // Сайты, с которых можно подключаться (17д): --origins или ALLOWED_ORIGINS; не заданы — с любых.
+  const allowedOrigins = parseOrigins(arg('--origins') ?? process.env.ALLOWED_ORIGINS);
+  startServer({ port, dataDir, allowedOrigins }).then((server) => {
     console.log(`Сервер Supermarket Paradise: ws://localhost:${server.port} (данные: ${dataDir})`);
+    console.log(`Сайты: ${allowedOrigins ? allowedOrigins.join(', ') : 'любые'}`);
     let stopping = false;
     const stop = (signal) => {
       // Второй сигнал — выйти сразу, не дожидаясь снимков.

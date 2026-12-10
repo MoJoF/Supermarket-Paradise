@@ -10,6 +10,8 @@
 //
 //   npm run build                 — в dist/
 //   node tools/build.mjs --out <папка>
+//   npm run build:pages           — для Cloudflare Pages: адрес сервера wss://market.aurora-friend.store (17д)
+//   node tools/build.mjs --server wss://… — адрес игрового сервера в build-info.js (и в версии)
 
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -69,8 +71,10 @@ export function checkFiles(root, files) {
 }
 
 /** Версия — хеш путей и содержимого всех файлов сборки (порядок не важен). */
-export function contentVersion(root, files) {
+export function contentVersion(root, files, server = '') {
   const hash = createHash('sha256');
+  // Адрес сервера тоже часть версии: другой адрес — другой build-info.js у игроков (17д).
+  if (server) hash.update('server:').update(server).update('\0');
   for (const file of [...files, SW_FILE].sort()) {
     hash.update(file).update('\0').update(readFileSync(join(root, file))).update('\0');
   }
@@ -86,7 +90,9 @@ function replaceOnce(text, pattern, replacement, what) {
  * Собирает игру в outDir (папка очищается).
  * @returns {{ version: string, files: string[], bytes: number }}
  */
-export function build({ root = PROJECT_ROOT, outDir = join(PROJECT_ROOT, 'dist') } = {}) {
+export function build({ root = PROJECT_ROOT, outDir = join(PROJECT_ROOT, 'dist'), server = '' } = {}) {
+  // Адрес игрового сервера (17д): клиент на Cloudflare Pages, сервер — на своём домене.
+  if (server && !/^wss?:\/\/[^\s'\\]+$/.test(server)) throw new BuildError(`адрес сервера должен начинаться с ws:// или wss://: ${server}`);
   const out = resolve(outDir);
   if (out === resolve(root) || resolve(root).startsWith(out + '\\') || resolve(root).startsWith(out + '/')) {
     throw new BuildError(`папка сборки не может быть корнем проекта: ${out}`);
@@ -95,7 +101,7 @@ export function build({ root = PROJECT_ROOT, outDir = join(PROJECT_ROOT, 'dist')
   const files = precacheList(swSource);
   const errors = checkFiles(root, files);
   if (errors.length > 0) throw new BuildError(`сборка остановлена:\n  ${errors.join('\n  ')}`);
-  const version = contentVersion(root, files);
+  const version = contentVersion(root, files, server);
 
   rmSync(out, { recursive: true, force: true });
   let bytes = 0;
@@ -113,17 +119,20 @@ export function build({ root = PROJECT_ROOT, outDir = join(PROJECT_ROOT, 'dist')
   const info = readFileSync(join(root, BUILD_INFO), 'utf8');
   writeFileSync(
     join(out, BUILD_INFO),
-    replaceOnce(info, /export const BUILD = Object\.freeze\(\{[^}]*\}\);/, `export const BUILD = Object.freeze({ release: true, version: '${version}' });`, 'BUILD в build-info.js'),
+    replaceOnce(info, /export const BUILD = Object\.freeze\(\{[^}]*\}\);/, `export const BUILD = Object.freeze({ release: true, version: '${version}', server: '${server}' });`, 'BUILD в build-info.js'),
   );
-  return { version, files: [...files, SW_FILE], bytes };
+  return { version, files: [...files, SW_FILE], bytes, server };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const outIndex = process.argv.indexOf('--out');
   const outDir = outIndex > 0 ? resolve(process.argv[outIndex + 1]) : join(PROJECT_ROOT, 'dist');
+  const serverIndex = process.argv.indexOf('--server');
+  const server = serverIndex > 0 ? process.argv[serverIndex + 1] ?? '' : '';
   try {
-    const result = build({ outDir });
+    const result = build({ outDir, server });
     console.log(`Сборка ${result.version}: ${result.files.length} файлов, ${(result.bytes / 1024).toFixed(0)} КБ → ${relative(process.cwd(), outDir) || outDir}`);
+    console.log(`Сервер: ${result.server || 'тот же компьютер, порт 8081'}`);
   } catch (error) {
     console.error(error instanceof BuildError ? `Ошибка сборки: ${error.message}` : error);
     process.exit(1);

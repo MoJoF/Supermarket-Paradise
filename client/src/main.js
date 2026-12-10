@@ -319,7 +319,7 @@ game.balanceChanges = [];
 const net = new NetClient({
   game,
   storage,
-  url: defaultServerUrl(window.location, params),
+  url: defaultServerUrl(window.location, params, BUILD.server),
   events: {
     onRequest: (request) => game.notifications.push(`Просится войти: ${request.nickname} (Пауза → Мультиплеер)`, 'info'),
     // Чужое сообщение или сообщение сервера — звук интерфейса (этап 15а); своё и свои ошибки — без звука.

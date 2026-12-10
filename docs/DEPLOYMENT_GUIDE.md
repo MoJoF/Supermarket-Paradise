@@ -17,6 +17,52 @@
 
 Конкретный серверный стек, VPS-провайдер, операционная система и инструменты развёртывания пока не утверждены.
 
+## 0. Как устроено сейчас (этап 17д, решения пользователя 2026-12-10)
+
+Ниже — фактическая выкладка. Остальные разделы документа — общий план; где они расходятся с этим разделом, действует этот раздел.
+
+| Часть | Где | Как обновляется |
+|---|---|---|
+| Клиент (front-end): HTML, CSS, JS, ресурсы, PWA | Cloudflare Pages, https://minoyo-games.pages.dev/supermarket-paradise/ (репозиторий MoJoF/minoyo-games, папка `supermarket-paradise/`) | `npm run build:pages` → содержимое `dist/` в папку `supermarket-paradise/` репозитория minoyo-games → коммит; Pages выкладывает сам |
+| Игровой сервер (back-end): Node.js + ws, снимки магазинов | VPS Kamatera 79.108.166.4, Ubuntu 24.04, `/opt/supermarket-paradise`, Docker | `sh /opt/supermarket-paradise/deploy/update.sh` |
+| HTTPS для сервера | Caddy в Docker рядом с сервером (S17д-3а), https://market.aurora-friend.store, сертификат Let's Encrypt — сам | сам |
+
+**Клиент.** `npm run build:pages` — сборка с адресом сервера `wss://market.aurora-friend.store` (`BUILD.server`). Игра открывается в папке общего сайта: service worker работает только в своей папке и удаляет только свои старые кэши; ключи localStorage — с префиксом `supermarket-paradise`. Проверка раскладки — `npm run check:pages`.
+
+**Сервер.** Файлы: `Dockerfile` (только `server/*.mjs`, `client/src` и `ws`), `deploy/docker-compose.yml` (сервер + Caddy, тома `game-data` — снимки, `caddy-data` — сертификаты), `deploy/Caddyfile`, `deploy/.env.example`. Подключаться можно только со страниц https://minoyo-games.pages.dev и localhost (S17д-4а, `ALLOWED_ORIGINS`); чужой сайт — отказ 403. Открыты порты 22, 80, 443 (ufw).
+
+**Первая установка** (root):
+
+```sh
+apt-get update && apt-get -y upgrade
+curl -fsSL https://get.docker.com | sh
+ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443/tcp && ufw --force enable
+git clone https://github.com/MoJoF/Supermarket-Paradise.git /opt/supermarket-paradise
+cd /opt/supermarket-paradise && cp deploy/.env.example deploy/.env
+docker compose -f deploy/docker-compose.yml up -d --build
+echo '30 4 * * * root sh /opt/supermarket-paradise/deploy/backup.sh >> /var/log/supermarket-paradise-backup.log 2>&1' > /etc/cron.d/supermarket-paradise-backup
+```
+
+**Проверка** (с компьютера разработки): `node tools/check/wss.mjs wss://market.aurora-friend.store` — HTTPS, сертификат, HTTP → HTTPS, WebSocket со страницы Pages, отказ чужому сайту.
+
+**Обновление сервера:** `sh /opt/supermarket-paradise/deploy/update.sh` — последняя версия main с GitHub, пересборка, перезапуск. При остановке сервер сохраняет комнаты, игроки возвращаются сами (технический перезапуск, 14г).
+
+**Откат:** `sh /opt/supermarket-paradise/deploy/update.sh <коммит>`; вернуться на main — без аргумента. Клиент — откатить коммит в minoyo-games.
+
+**Журналы:** `docker compose -f /opt/supermarket-paradise/deploy/docker-compose.yml logs --tail 100 game` (до 3 файлов по 10 МБ на контейнер).
+
+**Резервные копии:** `deploy/backup.sh` по cron в 04:30 — архив тома снимков в `/opt/backups/supermarket-paradise/`, хранится 7 дней.
+
+**Восстановление снимков:**
+
+```sh
+cd /opt/supermarket-paradise
+docker compose -f deploy/docker-compose.yml stop game
+docker run --rm -v supermarket-paradise_game-data:/data -v /opt/backups/supermarket-paradise:/backup alpine \
+  sh -c 'rm -rf /data/* && tar xzf /backup/shops-ГГГГ-ММ-ДД.tar.gz -C /data && chown -R 1000:1000 /data'
+docker compose -f deploy/docker-compose.yml start game
+```
+
 ## 2. Архитектура развёртывания
 
 Supermarket Paradise состоит из нескольких логических компонентов.

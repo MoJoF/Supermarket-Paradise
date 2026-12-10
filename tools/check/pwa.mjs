@@ -83,8 +83,16 @@ try {
 
   // 1. Первое посещение.
   await browser.go(URL_, 2000);
-  const controlled = await browser.waitFor('Boolean(navigator.serviceWorker.controller)', 10000);
-  check('service worker установлен, страница под ним', controlled);
+  let controlled = await browser.waitFor('Boolean(navigator.serviceWorker.controller)', 10000);
+  let swInfo = '';
+  if (!controlled) {
+    // Первая установка: страница могла открыться раньше, чем service worker стал активным, — тогда она под ним
+    // со следующего открытия (как у игрока). Открываем ещё раз (17д).
+    swInfo = `с первого открытия нет: ${JSON.stringify(await browser.js('navigator.serviceWorker.getRegistration().then((r) => r?.active?.state ?? null)'))}`;
+    await browser.go(URL_, 2000);
+    controlled = await browser.waitFor('Boolean(navigator.serviceWorker.controller)', 10000);
+  }
+  check('service worker установлен, страница под ним', controlled, swInfo);
   const keys1 = await browser.js('caches.keys()');
   check('кэш своей версии', JSON.stringify(keys1) === JSON.stringify([`supermarket-paradise-${first.version}`]), JSON.stringify(keys1));
   check('главное меню при запуске', await browser.waitFor("!document.getElementById('main-menu').hidden", 5000));
@@ -107,12 +115,30 @@ try {
   const infoPath = join(out, 'client/src/core/build-info.js');
   writeFileSync(infoPath, readFileSync(infoPath, 'utf8').replace(first.version, nextVersion));
   server = await startServer(out);
+  // Диагностика сбоя «Обновить» (17д, KNOWN_ISSUES): версии service worker глазами Chromium.
+  const versions = new Map();
+  browser.on('ServiceWorker.workerVersionUpdated', (p) => { for (const v of p.versions) versions.set(v.versionId, `${v.versionId}:${v.status}/${v.runningStatus}/clients=${v.controlledClients?.length ?? 0}`); });
+  browser.on('ServiceWorker.workerErrorReported', (p) => versions.set('err', p.errorMessage?.errorMessage));
+  await browser.call('ServiceWorker.enable');
   await browser.go(URL_, 2500);
   const offered = await browser.waitFor("Boolean(document.querySelector('[data-main=\"update\"]'))", 15000);
   check('новая версия: в главном меню «Доступна новая версия» и «Обновить»', offered);
   if (offered) {
     mkdirSync(SHOTS, { recursive: true });
     await browser.shot(join(SHOTS, 'update-offer.png'));
+    // Диагностика сбоя «Обновить» (17д): состояние до нажатия, отправлено ли skip-waiting, сменился ли controller.
+    const before = await browser.js(`(async () => {
+      const log = (text) => sessionStorage.setItem('sp-diag', (sessionStorage.getItem('sp-diag') ?? '') + text + '; ');
+      const send = ServiceWorker.prototype.postMessage;
+      ServiceWorker.prototype.postMessage = function (message) {
+        log('post ' + this.state + ' ' + JSON.stringify(message));
+        return send.apply(this, arguments);
+      };
+      navigator.serviceWorker.addEventListener('controllerchange', () => log('controllerchange'));
+      const r = await navigator.serviceWorker.getRegistration();
+      return { waiting: r?.waiting?.state ?? null, installing: r?.installing?.state ?? null, active: r?.active?.state ?? null };
+    })()`);
+    before.versions = [...versions.values()];
     await browser.js("document.querySelector('[data-main=\"update\"]').click()");
     // Ждём перезагрузку и смену кэша до 15 с: фиксированных 3 с под нагрузкой не хватало (этап 17г).
     const want = JSON.stringify([`supermarket-paradise-${nextVersion}`]);
@@ -127,9 +153,9 @@ try {
       if (JSON.stringify(keys2) === want) break;
     }
     const swState = JSON.stringify(keys2) === want ? '' : await browser.js(
-      "navigator.serviceWorker.getRegistration().then((r) => ({ active: r?.active?.state, waiting: r?.waiting?.state, installing: r?.installing?.state, controller: navigator.serviceWorker.controller?.state, update: Boolean(document.querySelector('[data-main=\"update\"]')) }))",
+      "navigator.serviceWorker.getRegistration().then(async (r) => ({ active: r?.active?.state, waiting: r?.waiting?.state, installing: r?.installing?.state, controller: navigator.serviceWorker.controller?.state, update: Boolean(document.querySelector('[data-main=\"update\"]')), diag: sessionStorage.getItem('sp-diag') }))",
     ).catch((e) => String(e));
-    check('после «Обновить»: кэш только новой версии', JSON.stringify(keys2) === want, `${JSON.stringify(keys2)} ${JSON.stringify(swState)}`);
+    check("после «Обновить»: кэш только новой версии", JSON.stringify(keys2) === want, `${JSON.stringify(keys2)} до: ${JSON.stringify(before)} после: ${JSON.stringify(swState)} версии: ${JSON.stringify([...versions.values()])}`);
     check('после «Обновить»: надписи нет, главное меню', await browser.waitFor("!document.getElementById('main-menu').hidden && !document.querySelector('[data-main=\"update\"]')", 10000));
   }
   check('ошибок страницы нет', browser.errors.length === 0, browser.errors.slice(0, 3).join(' | '));

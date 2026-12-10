@@ -580,6 +580,23 @@ Ping, reconnect, 30 с ожидания, повтор неподтверждён
 
 ---
 
+## Этап 17д — Разделение клиента и сервера, Docker, выкладка (ОДОБРЕН 2026-12-10, в работе; ответы S17д-1…4 — `02`: папка /supermarket-paradise/, Claude по SSH-ключу, Caddy, только Pages)
+
+Решения пользователя 2026-12-10: клиент — Cloudflare Pages (minoyo-games, кладёт пользователь), сервер — Kamatera 79.108.166.4 (Ubuntu 24.04, root), домен market.aurora-friend.store с SSL; коммиты на GitHub делает Claude. Ниже — по рекомендованным ответам.
+
+1. **Клиент для общего домена.** `npm run build -- --server wss://market.aurora-friend.store` — адрес сервера записывается в `build-info.js` (`BUILD.server`); `defaultServerUrl`: `?server=` → `BUILD.server` → как сейчас (тот же компьютер, порт 8081, для разработки). Service worker удаляет при обновлении только свои кэши `supermarket-paradise-*` — сейчас удаляет все кэши домена, а на minoyo-games.pages.dev это кэши других игр. Ключи localStorage уже с префиксом игры. Проверка — сборка под подпапкой (`check:pwa` с адресом `/supermarket-paradise/`). Готовая папка — `dist/`, её содержимое пользователь кладёт в `minoyo-games/supermarket-paradise/` (и карточку на главную страницу — по желанию).
+2. **Сервер в Docker.** `Dockerfile` (Node 24, только `server/` + общий код игры из `client/src/`, `npm ci --omit=dev`, пользователь не root), `deploy/docker-compose.yml` — игровой сервер + Caddy (порты 80, 443; сертификат сам), тома для снимков магазинов и сертификатов, перезапуск при падении, ограничение размера логов, проверка здоровья. `deploy/Caddyfile`. Сервер принимает WebSocket только с разрешённых сайтов (S17д-4; список — в переменной окружения). Остановка контейнера — как Ctrl+C сейчас: снимки, «технический перезапуск», игроки возвращаются (14г).
+3. **Проверка на этом компьютере** (Docker есть): сборка образа, запуск, тесты подключения, `bench-net` к контейнеру.
+4. **Выкладка** (S17д-2): на сервере — обновление пакетов, Docker, брандмауэр (открыты только 22, 80, 443), код — `git clone` публичного репозитория в `/opt/supermarket-paradise`, `docker compose up -d --build`. Проверка: https://market.aurora-friend.store отвечает, сертификат действителен, игра с Pages подключается по wss.
+5. **Обновление, резервные копии, откат.** `deploy/update.sh` — `git pull` и пересборка (снимки остаются в томе). Резервная копия снимков раз в сутки, хранить 7 дней (BACKUP_POLICY). Откат — предыдущий коммит и пересборка. Всё — командами в DEPLOYMENT_GUIDE.
+6. **Замер на сервере** — `bench-net` (коротко, 8 ботов) с этого компьютера: сколько комнат выдержит сервер.
+7. **Docs и process:** DEPLOYMENT, DEPLOYMENT_GUIDE (команды), ARCHITECTURE_DECISIONS (ADR: Caddy, Docker), BACKUP_POLICY, CHANGELOG, `00`, `04`, `06`; коммит и push.
+
+Новые: `Dockerfile`, `.dockerignore`, `deploy/docker-compose.yml`, `deploy/Caddyfile`, `deploy/update.sh`, `deploy/backup.sh`. Изменяемые: `tools/build.mjs`, `client/src/core/build-info.js`, `client/src/net/net-client.js`, `service-worker.js`, `server/index.mjs` (проверка сайта), `tools/check/pwa.mjs`, тесты.
+Не делается: изменения игры и баланса; домен для клиента на Pages (остаётся minoyo-games.pages.dev).
+
+---
+
 ## Этап 17г — Браузеры и финальное тестирование (СДЕЛАН 2026-12-10, отчёт `17G_FINAL_REPORT.md`; ОДОБРЕН 2026-12-10; ответы S17г-1…4 — «а», `02`; Firefox 162 установлен пользователем)
 
 Источник: DEVELOPMENT_PLAN §19 («проверить совместимость браузеров», «провести финальное тестирование»); PROJECT_SPEC §3 (Chrome, Firefox, Edge; мобильные — PWA, горизонтально); TESTING_PLAN §21, §25; QA_CHECKLIST (419 пунктов); RELEASE_PLAN; решение S17-4а (автопроверка в headless Edge / Chrome и Firefox, если установлен, + чек-лист пользователю).

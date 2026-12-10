@@ -66,10 +66,14 @@ const DEFAULT_TIMING = {
 /** Код закрытия соединения сервером при перезапуске (WebSocket 1012 Service Restart). */
 const CLOSE_RESTART = 1012;
 
-/** Адрес сервера: ?server=ws://… или тот же компьютер, что отдал страницу, порт 8081. */
-export function defaultServerUrl(location, params) {
+/**
+ * Адрес сервера: ?server=ws://…, иначе адрес из сборки (17д: клиент на Cloudflare Pages, сервер — отдельно),
+ * иначе тот же компьютер, что отдал страницу, порт 8081 (разработка).
+ */
+export function defaultServerUrl(location, params, buildServer = '') {
   const custom = params.get('server');
   if (custom) return custom;
+  if (buildServer) return buildServer;
   const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
   return `${scheme}://${location.hostname}:${DEFAULT_SERVER_PORT}`;
 }
