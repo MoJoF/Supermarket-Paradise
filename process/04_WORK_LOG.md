@@ -2,6 +2,11 @@
 
 Новые записи добавляются сверху.
 
+## 2026-12-10 — Этап 17д, часть 3: клиент на Pages
+
+- Пользователь выложил сборку f76d151f в https://minoyo-games.pages.dev/supermarket/ (папка `supermarket/`, не `supermarket-paradise/` — записано в docs, `check:pages` переведён на эту папку, 13/13).
+- Проверка живого сайта (headless Edge): /supermarket → 308 на папку; главное меню, «Версия f76d151f»; service worker — scope /supermarket/; кэш `supermarket-paradise-f76d151f`; со страницы Pages — wss://market.aurora-friend.store, hello → welcome; без сети — главное меню из кэша; «Новый магазин» — игра идёт (снимок `17g_shots/live-pages.png`, швабра на новом месте); ошибок страницы нет.
+
 ## 2026-12-10 — Этап 17д, часть 2: сервер на Kamatera
 
 - S17д-2 изменён пользователем: команды на сервере выполняет он сам (пароль в чат не передаётся). Дал 5 шагов (DEPLOYMENT_GUIDE §0): порты 80/443, Docker, ufw (22, 80, 443), `git clone` в `/opt/supermarket-paradise` + `docker compose up -d --build`, cron резервной копии. Пользователь выполнил.

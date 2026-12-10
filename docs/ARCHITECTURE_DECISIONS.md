@@ -425,7 +425,7 @@ HUD всегда видим.
 
 **Статус:** APPROVED (пользователь 2026-12-10).
 
-Клиент — статические файлы на Cloudflare Pages пользователя (https://minoyo-games.pages.dev/supermarket-paradise/, S17д-1а), сборка `npm run build:pages` с адресом сервера. Игровой сервер — на VPS Kamatera (market.aurora-friend.store). Сервер использует общий код игры из `client/src` (ADR-006), но в образ сервера попадают только `server/*.mjs`, `client/src` и `ws`.
+Клиент — статические файлы на Cloudflare Pages пользователя (https://minoyo-games.pages.dev/supermarket/, S17д-1а), сборка `npm run build:pages` с адресом сервера. Игровой сервер — на VPS Kamatera (market.aurora-friend.store). Сервер использует общий код игры из `client/src` (ADR-006), но в образ сервера попадают только `server/*.mjs`, `client/src` и `ws`.
 
 ### ADR-048 — Docker и Caddy на сервере
 

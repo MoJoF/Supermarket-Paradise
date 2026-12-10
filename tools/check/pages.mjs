@@ -1,4 +1,4 @@
-// Проверка выкладки на Cloudflare Pages (этап 17д, S17д-1а): игра в папке /supermarket-paradise/ общего сайта,
+// Проверка выкладки на Cloudflare Pages (этап 17д): игра в папке /supermarket/ общего сайта,
 // рядом — другая игра со своим кэшем и localStorage. Сервер страниц ведёт себя как Pages: /папка → /папка/,
 // /папка/ → index.html. Сборка — с адресом игрового сервера (как build:pages, но локальным).
 //   npm run check:pages
@@ -19,7 +19,7 @@ import { launchBrowser, sleep } from './cdp.mjs';
 const PAGES_PORT = 8098;
 const GAME_PORT = 8099;
 const STRICT_PORT = 8100;
-const FOLDER = 'supermarket-paradise';
+const FOLDER = 'supermarket'; // папка игры на minoyo-games (выложена пользователем 2026-12-10)
 const SITE = `http://localhost:${PAGES_PORT}`;
 const GAME_URL = `${SITE}/${FOLDER}/`;
 

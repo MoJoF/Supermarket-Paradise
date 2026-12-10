@@ -23,7 +23,7 @@
 
 | Часть | Где | Как обновляется |
 |---|---|---|
-| Клиент (front-end): HTML, CSS, JS, ресурсы, PWA | Cloudflare Pages, https://minoyo-games.pages.dev/supermarket-paradise/ (репозиторий MoJoF/minoyo-games, папка `supermarket-paradise/`) | `npm run build:pages` → содержимое `dist/` в папку `supermarket-paradise/` репозитория minoyo-games → коммит; Pages выкладывает сам |
+| Клиент (front-end): HTML, CSS, JS, ресурсы, PWA | Cloudflare Pages, https://minoyo-games.pages.dev/supermarket/ (репозиторий MoJoF/minoyo-games, папка `supermarket/`) | `npm run build:pages` → содержимое `dist/` в папку `supermarket/` репозитория minoyo-games → коммит; Pages выкладывает сам |
 | Игровой сервер (back-end): Node.js + ws, снимки магазинов | VPS Kamatera 79.108.166.4, Ubuntu 24.04, `/opt/supermarket-paradise`, Docker | `sh /opt/supermarket-paradise/deploy/update.sh` |
 | HTTPS для сервера | Caddy в Docker рядом с сервером (S17д-3а), https://market.aurora-friend.store, сертификат Let's Encrypt — сам | сам |
 
