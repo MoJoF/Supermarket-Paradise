@@ -16,6 +16,7 @@
 
 import { SAVE_VERSION, SaveError, restoreGame, serializeGame } from './save-format.js';
 import { CARDS } from '../achievements/achievements.js';
+import { USER_MESSAGES, storageFailureText } from '../../core/user-messages.js';
 
 export const SAVE_KEYS = Object.freeze({
   main: 'supermarket-paradise.save.main',
@@ -96,10 +97,10 @@ export function makeRecord(game, now = Date.now()) {
 
 /**
  * Сохраняет магазин. rotate — начало нового дня: резервные копии сдвигаются, backup.1 — это сохранение.
- * @returns {{ ok: true } | { ok: false, reason: string }}
+ * @returns {{ ok: true } | { ok: false, reason: string, message: string }} reason — для журнала, message — для игрока (этап 17в)
  */
 export function writeSave(storage, game, { rotate = false, now } = {}) {
-  if (!storage) return { ok: false, reason: 'Хранилище браузера недоступно' };
+  if (!storage) return { ok: false, reason: 'Хранилище браузера недоступно', message: USER_MESSAGES.saveBlocked };
   try {
     const record = makeRecord(game, now);
     storage.setItem(SAVE_KEYS.main, record);
@@ -114,7 +115,7 @@ export function writeSave(storage, game, { rotate = false, now } = {}) {
     writeEarned(storage, game);
     return { ok: true };
   } catch (error) {
-    return { ok: false, reason: error?.name === 'QuotaExceededError' ? 'Не хватает места в браузере' : String(error?.message ?? error) };
+    return { ok: false, reason: `${error?.name ?? 'Error'}: ${error?.message ?? error}`, message: storageFailureText(error) };
   }
 }
 

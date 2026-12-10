@@ -13,6 +13,7 @@
     "check:devices": "node tools/check/devices.mjs",
     "check:chaos": "node tools/check/chaos.mjs",
     "check:pwa": "node tools/check/pwa.mjs",
+    "check:browsers": "node tools/check/browsers.mjs",
     "balance": "node tools/balance/autoplay.mjs && node tools/balance/summary.mjs"
   },
   "dependencies": {

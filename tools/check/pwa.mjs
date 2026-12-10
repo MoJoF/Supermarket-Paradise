@@ -121,7 +121,7 @@ try {
   }
   check('ошибок страницы нет', browser.errors.length === 0, browser.errors.slice(0, 3).join(' | '));
 } finally {
-  browser?.close();
+  await browser?.close();
   if (server) await stopServer(server);
   await sleep(500);
   rmSync(out, { recursive: true, force: true });

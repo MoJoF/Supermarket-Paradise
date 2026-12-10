@@ -149,7 +149,10 @@ export async function launchBrowser({ port = 9381, browser = process.env.EDGE ||
       const r = await call('Page.captureScreenshot', { format: 'png' });
       writeFileSync(file, Buffer.from(r.data, 'base64'));
     },
-    close() {
+    async close() {
+      // В Windows proc.kill() не закрывает Edge (запущенный процесс передаёт работу другому): оставшийся браузер
+      // держал порт отладки, и следующий прогон подключался к нему со старым кэшем (17в). Просим браузер закрыться сам.
+      await Promise.race([call('Browser.close').catch(() => {}), sleep(2000)]);
       ws.close();
       proc.kill();
       setTimeout(() => {

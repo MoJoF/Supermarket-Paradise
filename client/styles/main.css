@@ -1454,6 +1454,57 @@ body {
   outline: 0.25em solid #f5d76e;
 }
 
+/* ---------- Игра остановлена из-за ошибки (этап 17в, S17в-1а) ---------- */
+/* Поверх всего, вид — как экран загрузки. */
+#fatal-error {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25em;
+  padding: 2em;
+  background: rgba(13, 18, 25, 0.94);
+  color: #e9f1d8;
+  font-family: 'Press Start 2P', monospace;
+  font-size: max(6px, calc(min(100vh, 56.25vw) / 45));
+  line-height: 1.6;
+  text-align: center;
+}
+
+#fatal-error[hidden] {
+  display: none;
+}
+
+#fatal-error p {
+  margin: 0;
+}
+
+.fatal-title {
+  font-size: 1.5em;
+  color: #e86a5c;
+}
+
+.fatal-hint {
+  font-size: 0.75em;
+  color: #aab6c8;
+}
+
+#fatal-error button {
+  padding: 0.9em 1.5em;
+  font: inherit;
+  color: inherit;
+  background: #2b3a4f;
+  border: 0.25em solid #5b6b4f;
+  cursor: pointer;
+}
+
+#fatal-error button:focus {
+  outline: 0.25em solid #f5d76e;
+}
+
 /* Версия игры в главном меню (этап 17б, S17б-3а): правый нижний угол. */
 .main-menu-version {
   position: absolute;

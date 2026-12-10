@@ -2,8 +2,8 @@
  {
   "seed": 1,
   "days": 5,
-  "actions": 1320,
-  "saves": 139,
+  "actions": 1319,
+  "saves": 138,
   "defeat": false,
   "problem": null,
   "stats": {
@@ -12,60 +12,60 @@
     "refused": 0
    },
    "staff.role": {
-    "ok": 8,
-    "refused": 38
+    "ok": 5,
+    "refused": 37
    },
    "discount.cancel": {
     "ok": 4,
-    "refused": 35
+    "refused": 36
    },
    "staff.raise": {
-    "ok": 8,
-    "refused": 50
+    "ok": 3,
+    "refused": 48
    },
    "price.set": {
-    "ok": 48,
-    "refused": 1
+    "ok": 52,
+    "refused": 2
    },
    "discount.apply": {
     "ok": 18,
-    "refused": 25
+    "refused": 28
    },
    "order.place": {
-    "ok": 12,
-    "refused": 25
+    "ok": 11,
+    "refused": 29
    },
    "staff.rename": {
-    "ok": 7,
-    "refused": 35
+    "ok": 8,
+    "refused": 38
    },
    "build.enter": {
     "ok": 21,
-    "refused": 21
+    "refused": 19
    },
    "build.E-move": {
-    "ok": 17,
-    "refused": 5
+    "ok": 16,
+    "refused": 4
    },
    "staff.fire": {
-    "ok": 15,
-    "refused": 24
+    "ok": 12,
+    "refused": 27
    },
    "price.percent": {
-    "ok": 54,
+    "ok": 57,
     "refused": 1
    },
    "staff.hire": {
-    "ok": 15,
-    "refused": 27
+    "ok": 12,
+    "refused": 32
    },
    "expansion.buy": {
-    "ok": 5,
-    "refused": 41
+    "ok": 2,
+    "refused": 38
    },
    "build.E": {
-    "ok": 4,
-    "refused": 2
+    "ok": 1,
+    "refused": 4
    },
    "build.redo-move": {
     "ok": 0,
@@ -96,8 +96,8 @@
  {
   "seed": 2,
   "days": 5,
-  "actions": 1294,
-  "saves": 132,
+  "actions": 1304,
+  "saves": 134,
   "defeat": false,
   "problem": null,
   "stats": {
@@ -107,27 +107,27 @@
    },
    "build.enter": {
     "ok": 27,
-    "refused": 16
+    "refused": 15
    },
    "build.sell-move": {
     "ok": 2,
-    "refused": 9
+    "refused": 8
    },
    "build.E-move": {
     "ok": 19,
     "refused": 2
    },
    "staff.rename": {
-    "ok": 28,
-    "refused": 29
+    "ok": 26,
+    "refused": 33
    },
    "staff.hire": {
-    "ok": 26,
-    "refused": 27
+    "ok": 27,
+    "refused": 26
    },
    "discount.apply": {
-    "ok": 20,
-    "refused": 22
+    "ok": 18,
+    "refused": 23
    },
    "price.set": {
     "ok": 41,
@@ -135,35 +135,35 @@
    },
    "expansion.buy": {
     "ok": 17,
-    "refused": 19
+    "refused": 23
    },
    "discount.cancel": {
-    "ok": 5,
+    "ok": 4,
     "refused": 40
    },
    "order.place": {
-    "ok": 23,
-    "refused": 15
+    "ok": 21,
+    "refused": 12
    },
    "staff.raise": {
-    "ok": 12,
+    "ok": 13,
     "refused": 21
    },
    "staff.fire": {
-    "ok": 26,
-    "refused": 24
+    "ok": 27,
+    "refused": 27
    },
    "price.percent": {
-    "ok": 45,
+    "ok": 47,
     "refused": 6
    },
    "staff.role": {
-    "ok": 20,
-    "refused": 36
+    "ok": 17,
+    "refused": 35
    },
    "build.undo-move": {
     "ok": 0,
-    "refused": 9
+    "refused": 10
    },
    "build.redo-move": {
     "ok": 0,
@@ -189,75 +189,75 @@
  },
  {
   "seed": 3,
-  "days": 4,
-  "actions": 1046,
-  "saves": 107,
+  "days": 2,
+  "actions": 523,
+  "saves": 48,
   "defeat": true,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 8,
+    "ok": 4,
     "refused": 0
    },
    "staff.raise": {
-    "ok": 8,
-    "refused": 22
+    "ok": 2,
+    "refused": 10
    },
    "staff.role": {
-    "ok": 21,
-    "refused": 15
+    "ok": 6,
+    "refused": 7
    },
    "price.percent": {
-    "ok": 37,
+    "ok": 15,
     "refused": 2
    },
    "build.enter": {
-    "ok": 20,
-    "refused": 9
+    "ok": 14,
+    "refused": 5
    },
    "order.place": {
-    "ok": 13,
-    "refused": 26
+    "ok": 7,
+    "refused": 15
    },
    "discount.apply": {
-    "ok": 15,
-    "refused": 29
+    "ok": 8,
+    "refused": 14
    },
    "build.E-move": {
-    "ok": 8,
-    "refused": 10
+    "ok": 7,
+    "refused": 8
    },
    "build.undo-move": {
     "ok": 1,
-    "refused": 2
+    "refused": 1
    },
    "build.sell-move": {
-    "ok": 4,
-    "refused": 7
+    "ok": 3,
+    "refused": 4
    },
    "price.set": {
-    "ok": 36,
+    "ok": 21,
     "refused": 0
    },
    "expansion.buy": {
-    "ok": 2,
-    "refused": 32
+    "ok": 1,
+    "refused": 18
    },
    "staff.hire": {
-    "ok": 11,
-    "refused": 34
+    "ok": 4,
+    "refused": 10
    },
    "staff.fire": {
-    "ok": 11,
-    "refused": 18
+    "ok": 4,
+    "refused": 16
    },
    "staff.rename": {
-    "ok": 20,
-    "refused": 18
+    "ok": 5,
+    "refused": 14
    },
    "discount.cancel": {
-    "ok": 4,
-    "refused": 49
+    "ok": 3,
+    "refused": 26
    },
    "build.E": {
     "ok": 2,
@@ -265,13 +265,9 @@
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 5
+    "refused": 3
    },
    "build.sell": {
-    "ok": 0,
-    "refused": 1
-   },
-   "build.redo": {
     "ok": 0,
     "refused": 1
    }
@@ -369,81 +365,85 @@
  },
  {
   "seed": 5,
-  "days": 1,
-  "actions": 290,
-  "saves": 31,
+  "days": 5,
+  "actions": 1348,
+  "saves": 145,
   "defeat": true,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 2,
+    "ok": 10,
     "refused": 0
    },
    "discount.cancel": {
-    "ok": 1,
-    "refused": 11
+    "ok": 2,
+    "refused": 44
    },
    "staff.rename": {
-    "ok": 4,
-    "refused": 5
+    "ok": 18,
+    "refused": 32
    },
    "price.set": {
-    "ok": 9,
+    "ok": 42,
     "refused": 0
    },
    "staff.raise": {
-    "ok": 2,
-    "refused": 6
+    "ok": 9,
+    "refused": 45
    },
    "expansion.buy": {
-    "ok": 4,
-    "refused": 5
+    "ok": 9,
+    "refused": 36
    },
    "staff.hire": {
-    "ok": 9,
-    "refused": 3
+    "ok": 23,
+    "refused": 24
    },
    "discount.apply": {
-    "ok": 4,
-    "refused": 5
+    "ok": 16,
+    "refused": 23
    },
    "build.enter": {
-    "ok": 8,
-    "refused": 4
+    "ok": 32,
+    "refused": 22
    },
    "order.place": {
-    "ok": 4,
-    "refused": 5
+    "ok": 19,
+    "refused": 29
    },
    "price.percent": {
-    "ok": 9,
-    "refused": 2
+    "ok": 36,
+    "refused": 3
    },
    "staff.fire": {
-    "ok": 9,
-    "refused": 6
+    "ok": 23,
+    "refused": 32
    },
    "build.E": {
-    "ok": 1,
-    "refused": 6
+    "ok": 3,
+    "refused": 8
    },
    "staff.role": {
-    "ok": 3,
-    "refused": 5
+    "ok": 9,
+    "refused": 29
    },
    "build.undo-move": {
     "ok": 0,
-    "refused": 1
+    "refused": 7
    },
    "build.sell-move": {
-    "ok": 0,
-    "refused": 1
+    "ok": 4,
+    "refused": 2
    },
    "build.E-move": {
-    "ok": 3,
-    "refused": 3
+    "ok": 20,
+    "refused": 13
    },
    "build.redo-move": {
+    "ok": 0,
+    "refused": 11
+   },
+   "build.sell": {
     "ok": 0,
     "refused": 3
    }
@@ -452,8 +452,8 @@
  {
   "seed": 6,
   "days": 5,
-  "actions": 1320,
-  "saves": 123,
+  "actions": 1321,
+  "saves": 122,
   "defeat": false,
   "problem": null,
   "stats": {
@@ -462,55 +462,55 @@
     "refused": 0
    },
    "discount.cancel": {
-    "ok": 4,
-    "refused": 44
+    "ok": 3,
+    "refused": 47
    },
    "staff.fire": {
-    "ok": 20,
-    "refused": 30
-   },
-   "build.enter": {
-    "ok": 26,
-    "refused": 20
-   },
-   "expansion.buy": {
-    "ok": 11,
-    "refused": 30
-   },
-   "staff.raise": {
-    "ok": 9,
+    "ok": 17,
     "refused": 33
    },
-   "staff.rename": {
-    "ok": 16,
+   "build.enter": {
+    "ok": 25,
     "refused": 21
    },
+   "expansion.buy": {
+    "ok": 9,
+    "refused": 35
+   },
+   "staff.raise": {
+    "ok": 8,
+    "refused": 36
+   },
+   "staff.rename": {
+    "ok": 14,
+    "refused": 27
+   },
    "order.place": {
-    "ok": 21,
-    "refused": 31
+    "ok": 22,
+    "refused": 30
    },
    "price.set": {
-    "ok": 46,
+    "ok": 48,
     "refused": 0
    },
    "build.E-move": {
-    "ok": 22,
+    "ok": 24,
     "refused": 6
    },
    "staff.role": {
-    "ok": 20,
-    "refused": 31
+    "ok": 17,
+    "refused": 34
    },
    "price.percent": {
     "ok": 45,
     "refused": 1
    },
    "discount.apply": {
-    "ok": 13,
-    "refused": 19
+    "ok": 12,
+    "refused": 15
    },
    "staff.hire": {
-    "ok": 20,
+    "ok": 17,
     "refused": 30
    },
    "build.sell-move": {
@@ -518,16 +518,16 @@
     "refused": 7
    },
    "build.E": {
-    "ok": 3,
-    "refused": 3
+    "ok": 1,
+    "refused": 5
    },
    "build.undo-move": {
     "ok": 0,
-    "refused": 5
+    "refused": 3
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 5
+    "refused": 4
    }
   }
  },
@@ -701,103 +701,87 @@
  },
  {
   "seed": 9,
-  "days": 4,
-  "actions": 1099,
-  "saves": 109,
+  "days": 1,
+  "actions": 257,
+  "saves": 24,
   "defeat": true,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 8,
+    "ok": 2,
     "refused": 0
    },
    "staff.hire": {
-    "ok": 16,
-    "refused": 20
-   },
-   "price.percent": {
-    "ok": 32,
-    "refused": 2
-   },
-   "expansion.buy": {
-    "ok": 2,
-    "refused": 47
-   },
-   "order.place": {
-    "ok": 21,
-    "refused": 22
-   },
-   "staff.role": {
-    "ok": 19,
-    "refused": 16
-   },
-   "discount.cancel": {
-    "ok": 3,
-    "refused": 33
-   },
-   "discount.apply": {
-    "ok": 14,
-    "refused": 28
-   },
-   "staff.fire": {
-    "ok": 16,
-    "refused": 18
-   },
-   "staff.raise": {
-    "ok": 7,
-    "refused": 36
-   },
-   "build.enter": {
-    "ok": 21,
-    "refused": 11
-   },
-   "staff.rename": {
-    "ok": 16,
-    "refused": 19
-   },
-   "build.E": {
-    "ok": 2,
+    "ok": 4,
     "refused": 6
    },
-   "build.sell": {
+   "price.percent": {
+    "ok": 8,
+    "refused": 1
+   },
+   "expansion.buy": {
+    "ok": 0,
+    "refused": 10
+   },
+   "order.place": {
+    "ok": 4,
+    "refused": 5
+   },
+   "staff.role": {
+    "ok": 6,
+    "refused": 2
+   },
+   "discount.cancel": {
+    "ok": 0,
+    "refused": 4
+   },
+   "discount.apply": {
+    "ok": 3,
+    "refused": 6
+   },
+   "staff.fire": {
+    "ok": 4,
+    "refused": 3
+   },
+   "staff.raise": {
+    "ok": 2,
+    "refused": 8
+   },
+   "build.enter": {
+    "ok": 4,
+    "refused": 4
+   },
+   "staff.rename": {
+    "ok": 4,
+    "refused": 2
+   },
+   "build.E": {
     "ok": 0,
     "refused": 3
    },
+   "build.sell": {
+    "ok": 0,
+    "refused": 1
+   },
    "build.E-move": {
-    "ok": 15,
-    "refused": 2
+    "ok": 3,
+    "refused": 0
    },
    "price.set": {
-    "ok": 27,
+    "ok": 7,
     "refused": 0
    },
    "build.undo-move": {
     "ok": 0,
-    "refused": 4
-   },
-   "build.redo-move": {
-    "ok": 0,
     "refused": 2
-   },
-   "build.redo": {
-    "ok": 0,
-    "refused": 4
-   },
-   "build.sell-move": {
-    "ok": 0,
-    "refused": 5
-   },
-   "build.undo": {
-    "ok": 0,
-    "refused": 1
    }
   }
  },
  {
   "seed": 10,
   "days": 5,
-  "actions": 1354,
-  "saves": 154,
+  "actions": 1359,
+  "saves": 155,
   "defeat": false,
   "problem": null,
   "stats": {
@@ -810,52 +794,52 @@
     "refused": 1
    },
    "order.place": {
-    "ok": 24,
-    "refused": 16
+    "ok": 19,
+    "refused": 21
    },
    "expansion.buy": {
-    "ok": 24,
-    "refused": 23
+    "ok": 23,
+    "refused": 22
    },
    "discount.cancel": {
     "ok": 1,
-    "refused": 48
+    "refused": 45
    },
    "build.enter": {
-    "ok": 24,
-    "refused": 10
+    "ok": 29,
+    "refused": 11
    },
    "build.E-move": {
-    "ok": 18,
-    "refused": 6
+    "ok": 25,
+    "refused": 7
    },
    "staff.raise": {
-    "ok": 12,
-    "refused": 35
+    "ok": 10,
+    "refused": 40
    },
    "staff.fire": {
-    "ok": 25,
-    "refused": 32
+    "ok": 18,
+    "refused": 37
    },
    "discount.apply": {
     "ok": 15,
-    "refused": 37
+    "refused": 35
    },
    "staff.hire": {
-    "ok": 25,
-    "refused": 19
+    "ok": 19,
+    "refused": 24
    },
    "price.set": {
-    "ok": 39,
+    "ok": 40,
     "refused": 1
    },
    "staff.role": {
-    "ok": 16,
-    "refused": 37
+    "ok": 13,
+    "refused": 44
    },
    "staff.rename": {
-    "ok": 21,
-    "refused": 30
+    "ok": 17,
+    "refused": 38
    },
    "build.undo-move": {
     "ok": 0,
@@ -863,107 +847,107 @@
    },
    "build.E": {
     "ok": 4,
-    "refused": 4
+    "refused": 7
    },
    "build.sell-move": {
-    "ok": 4,
-    "refused": 4
+    "ok": 5,
+    "refused": 5
    },
    "build.redo-move": {
     "ok": 0,
     "refused": 3
-   },
-   "build.undo": {
-    "ok": 0,
-    "refused": 1
    }
   }
  },
  {
   "seed": 11,
-  "days": 3,
-  "actions": 782,
-  "saves": 89,
-  "defeat": true,
+  "days": 5,
+  "actions": 1326,
+  "saves": 149,
+  "defeat": false,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 6,
-    "refused": 0
-   },
-   "price.percent": {
-    "ok": 27,
-    "refused": 2
-   },
-   "staff.hire": {
-    "ok": 9,
-    "refused": 10
-   },
-   "discount.cancel": {
-    "ok": 2,
-    "refused": 22
-   },
-   "staff.rename": {
-    "ok": 6,
-    "refused": 16
-   },
-   "order.place": {
-    "ok": 14,
-    "refused": 25
-   },
-   "staff.fire": {
-    "ok": 9,
-    "refused": 8
-   },
-   "expansion.buy": {
-    "ok": 3,
-    "refused": 13
-   },
-   "discount.apply": {
-    "ok": 9,
-    "refused": 14
-   },
-   "price.set": {
-    "ok": 22,
-    "refused": 1
-   },
-   "staff.raise": {
-    "ok": 6,
-    "refused": 22
-   },
-   "staff.role": {
-    "ok": 8,
-    "refused": 18
-   },
-   "build.enter": {
-    "ok": 12,
-    "refused": 11
-   },
-   "build.E-move": {
     "ok": 10,
     "refused": 0
    },
-   "build.undo-move": {
-    "ok": 1,
+   "price.percent": {
+    "ok": 50,
     "refused": 2
+   },
+   "staff.hire": {
+    "ok": 12,
+    "refused": 22
+   },
+   "discount.cancel": {
+    "ok": 2,
+    "refused": 45
+   },
+   "staff.rename": {
+    "ok": 8,
+    "refused": 27
+   },
+   "order.place": {
+    "ok": 21,
+    "refused": 41
+   },
+   "staff.fire": {
+    "ok": 12,
+    "refused": 20
+   },
+   "expansion.buy": {
+    "ok": 5,
+    "refused": 31
+   },
+   "discount.apply": {
+    "ok": 15,
+    "refused": 26
+   },
+   "price.set": {
+    "ok": 42,
+    "refused": 1
+   },
+   "staff.raise": {
+    "ok": 8,
+    "refused": 39
+   },
+   "staff.role": {
+    "ok": 10,
+    "refused": 23
+   },
+   "build.enter": {
+    "ok": 23,
+    "refused": 17
+   },
+   "build.E-move": {
+    "ok": 21,
+    "refused": 0
+   },
+   "build.undo-move": {
+    "ok": 3,
+    "refused": 4
    },
    "build.sell-move": {
     "ok": 1,
-    "refused": 4
+    "refused": 7
    },
    "build.E": {
-    "ok": 0,
+    "ok": 3,
     "refused": 5
    },
    "build.sell": {
     "ok": 0,
-    "refused": 1
+    "refused": 2
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 2
+    "refused": 7
    },
    "build.undo": {
+    "ok": 0,
+    "refused": 1
+   },
+   "build.redo": {
     "ok": 0,
     "refused": 1
    }
@@ -971,169 +955,157 @@
  },
  {
   "seed": 12,
-  "days": 5,
-  "actions": 1363,
-  "saves": 146,
-  "defeat": false,
+  "days": 2,
+  "actions": 550,
+  "saves": 67,
+  "defeat": true,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 10,
+    "ok": 4,
     "refused": 0
    },
    "order.place": {
-    "ok": 23,
-    "refused": 28
+    "ok": 9,
+    "refused": 14
    },
    "staff.rename": {
-    "ok": 14,
-    "refused": 41
+    "ok": 1,
+    "refused": 24
    },
    "build.enter": {
-    "ok": 37,
-    "refused": 13
+    "ok": 13,
+    "refused": 3
    },
    "build.E-move": {
-    "ok": 31,
-    "refused": 6
+    "ok": 13,
+    "refused": 1
    },
    "expansion.buy": {
-    "ok": 4,
-    "refused": 38
+    "ok": 1,
+    "refused": 19
    },
    "staff.fire": {
-    "ok": 14,
-    "refused": 36
+    "ok": 2,
+    "refused": 21
    },
    "staff.role": {
-    "ok": 12,
-    "refused": 32
+    "ok": 3,
+    "refused": 16
    },
    "price.set": {
-    "ok": 40,
+    "ok": 18,
     "refused": 1
    },
    "discount.cancel": {
-    "ok": 3,
-    "refused": 38
+    "ok": 0,
+    "refused": 13
    },
    "staff.raise": {
-    "ok": 7,
-    "refused": 43
+    "ok": 0,
+    "refused": 19
    },
    "discount.apply": {
-    "ok": 16,
-    "refused": 28
+    "ok": 4,
+    "refused": 16
    },
    "price.percent": {
-    "ok": 57,
-    "refused": 4
+    "ok": 27,
+    "refused": 0
    },
    "build.sell-move": {
-    "ok": 2,
-    "refused": 7
+    "ok": 1,
+    "refused": 2
    },
    "build.undo-move": {
     "ok": 2,
-    "refused": 8
+    "refused": 2
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 11
+    "refused": 2
    },
    "staff.hire": {
-    "ok": 14,
-    "refused": 28
+    "ok": 2,
+    "refused": 10
    },
    "build.E": {
     "ok": 0,
-    "refused": 11
-   },
-   "build.undo": {
-    "ok": 0,
-    "refused": 2
-   },
-   "build.redo": {
-    "ok": 0,
-    "refused": 1
-   },
-   "build.sell": {
-    "ok": 0,
-    "refused": 1
+    "refused": 6
    }
   }
  },
  {
   "seed": 13,
-  "days": 5,
-  "actions": 1317,
-  "saves": 130,
-  "defeat": false,
+  "days": 4,
+  "actions": 1057,
+  "saves": 105,
+  "defeat": true,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 10,
+    "ok": 8,
     "refused": 0
    },
    "staff.raise": {
-    "ok": 3,
-    "refused": 48
+    "ok": 5,
+    "refused": 38
    },
    "discount.apply": {
-    "ok": 18,
-    "refused": 45
+    "ok": 14,
+    "refused": 38
    },
    "build.enter": {
-    "ok": 27,
-    "refused": 22
+    "ok": 25,
+    "refused": 17
    },
    "staff.role": {
-    "ok": 5,
-    "refused": 47
+    "ok": 6,
+    "refused": 33
    },
    "build.E-move": {
-    "ok": 27,
-    "refused": 3
+    "ok": 25,
+    "refused": 2
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 4
+    "refused": 5
    },
    "staff.hire": {
-    "ok": 16,
-    "refused": 19
+    "ok": 15,
+    "refused": 9
    },
    "price.percent": {
-    "ok": 44,
-    "refused": 4
+    "ok": 35,
+    "refused": 3
    },
    "price.set": {
-    "ok": 44,
+    "ok": 42,
     "refused": 1
    },
    "staff.fire": {
-    "ok": 16,
-    "refused": 53
+    "ok": 15,
+    "refused": 39
    },
    "discount.cancel": {
-    "ok": 4,
-    "refused": 44
+    "ok": 2,
+    "refused": 40
    },
    "order.place": {
-    "ok": 29,
-    "refused": 12
+    "ok": 23,
+    "refused": 11
    },
    "staff.rename": {
-    "ok": 3,
-    "refused": 38
+    "ok": 8,
+    "refused": 27
    },
    "expansion.buy": {
-    "ok": 20,
-    "refused": 23
+    "ok": 18,
+    "refused": 15
    },
    "build.E": {
-    "ok": 7,
-    "refused": 2
+    "ok": 6,
+    "refused": 1
    },
    "build.undo": {
     "ok": 1,
@@ -1145,11 +1117,11 @@
    },
    "build.undo-move": {
     "ok": 1,
-    "refused": 4
+    "refused": 5
    },
    "build.sell-move": {
-    "ok": 2,
-    "refused": 3
+    "ok": 1,
+    "refused": 2
    },
    "build.redo": {
     "ok": 0,
@@ -1160,7 +1132,7 @@
  {
   "seed": 14,
   "days": 5,
-  "actions": 1326,
+  "actions": 1323,
   "saves": 135,
   "defeat": false,
   "problem": null,
@@ -1171,67 +1143,67 @@
    },
    "staff.fire": {
     "ok": 10,
-    "refused": 34
-   },
-   "expansion.buy": {
-    "ok": 8,
     "refused": 35
    },
+   "expansion.buy": {
+    "ok": 9,
+    "refused": 33
+   },
    "staff.role": {
-    "ok": 4,
-    "refused": 44
+    "ok": 6,
+    "refused": 40
    },
    "price.set": {
-    "ok": 45,
+    "ok": 49,
     "refused": 0
    },
    "staff.hire": {
     "ok": 10,
-    "refused": 28
+    "refused": 22
    },
    "staff.raise": {
-    "ok": 6,
+    "ok": 4,
     "refused": 42
    },
    "order.place": {
-    "ok": 20,
+    "ok": 19,
     "refused": 23
    },
    "discount.apply": {
-    "ok": 17,
-    "refused": 37
+    "ok": 16,
+    "refused": 28
    },
    "build.enter": {
-    "ok": 28,
-    "refused": 22
+    "ok": 29,
+    "refused": 24
    },
    "discount.cancel": {
     "ok": 3,
-    "refused": 46
+    "refused": 51
    },
    "price.percent": {
-    "ok": 31,
-    "refused": 2
+    "ok": 35,
+    "refused": 1
    },
    "build.E-move": {
-    "ok": 20,
-    "refused": 6
+    "ok": 23,
+    "refused": 5
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 11
+    "refused": 7
    },
    "staff.rename": {
-    "ok": 2,
+    "ok": 7,
     "refused": 44
    },
    "build.sell-move": {
-    "ok": 5,
-    "refused": 7
+    "ok": 4,
+    "refused": 6
    },
    "build.undo-move": {
-    "ok": 2,
-    "refused": 1
+    "ok": 3,
+    "refused": 2
    },
    "build.sell": {
     "ok": 0,
@@ -1242,8 +1214,8 @@
     "refused": 1
    },
    "build.E": {
-    "ok": 2,
-    "refused": 5
+    "ok": 1,
+    "refused": 7
    },
    "build.redo": {
     "ok": 0,
@@ -1254,9 +1226,9 @@
  {
   "seed": 15,
   "days": 5,
-  "actions": 1340,
-  "saves": 130,
-  "defeat": true,
+  "actions": 1333,
+  "saves": 129,
+  "defeat": false,
   "problem": null,
   "stats": {
    "day.toggle": {
@@ -1264,59 +1236,59 @@
     "refused": 0
    },
    "staff.raise": {
-    "ok": 2,
-    "refused": 42
+    "ok": 4,
+    "refused": 40
    },
    "price.set": {
     "ok": 46,
     "refused": 3
    },
    "staff.role": {
-    "ok": 1,
-    "refused": 48
+    "ok": 5,
+    "refused": 42
    },
    "expansion.buy": {
-    "ok": 1,
-    "refused": 45
+    "ok": 4,
+    "refused": 46
    },
    "discount.apply": {
-    "ok": 18,
-    "refused": 39
+    "ok": 19,
+    "refused": 34
    },
    "staff.fire": {
-    "ok": 7,
-    "refused": 57
+    "ok": 9,
+    "refused": 51
    },
    "discount.cancel": {
-    "ok": 4,
-    "refused": 43
+    "ok": 5,
+    "refused": 46
    },
    "order.place": {
-    "ok": 15,
-    "refused": 27
+    "ok": 13,
+    "refused": 28
    },
    "build.enter": {
-    "ok": 35,
+    "ok": 36,
     "refused": 14
    },
    "build.E-move": {
-    "ok": 19,
-    "refused": 15
+    "ok": 20,
+    "refused": 19
    },
    "build.sell-move": {
     "ok": 3,
     "refused": 8
    },
    "staff.hire": {
-    "ok": 7,
-    "refused": 35
+    "ok": 9,
+    "refused": 30
    },
    "staff.rename": {
-    "ok": 2,
-    "refused": 41
+    "ok": 7,
+    "refused": 38
    },
    "price.percent": {
-    "ok": 40,
+    "ok": 41,
     "refused": 1
    },
    "build.redo-move": {
@@ -1329,26 +1301,26 @@
    },
    "build.redo": {
     "ok": 0,
-    "refused": 3
+    "refused": 2
    },
    "build.sell": {
     "ok": 0,
     "refused": 2
    },
    "build.E": {
-    "ok": 1,
+    "ok": 0,
     "refused": 2
    },
    "build.undo-move": {
     "ok": 0,
-    "refused": 2
+    "refused": 1
    }
   }
  },
  {
   "seed": 16,
   "days": 5,
-  "actions": 1292,
+  "actions": 1291,
   "saves": 105,
   "defeat": false,
   "problem": null,
@@ -1358,56 +1330,56 @@
     "refused": 0
    },
    "staff.raise": {
-    "ok": 8,
-    "refused": 42
+    "ok": 15,
+    "refused": 36
    },
    "discount.apply": {
-    "ok": 15,
-    "refused": 25
+    "ok": 16,
+    "refused": 26
    },
    "build.enter": {
     "ok": 23,
-    "refused": 20
+    "refused": 16
    },
    "staff.fire": {
-    "ok": 12,
-    "refused": 32
+    "ok": 20,
+    "refused": 22
    },
    "staff.hire": {
-    "ok": 13,
-    "refused": 38
+    "ok": 23,
+    "refused": 28
    },
    "discount.cancel": {
     "ok": 5,
-    "refused": 40
+    "refused": 39
    },
    "price.percent": {
-    "ok": 49,
-    "refused": 2
+    "ok": 51,
+    "refused": 3
    },
    "order.place": {
-    "ok": 15,
-    "refused": 26
+    "ok": 20,
+    "refused": 23
    },
    "staff.rename": {
-    "ok": 20,
-    "refused": 30
+    "ok": 30,
+    "refused": 21
    },
    "staff.role": {
-    "ok": 14,
-    "refused": 34
+    "ok": 17,
+    "refused": 30
    },
    "price.set": {
     "ok": 35,
     "refused": 0
    },
    "build.E-move": {
-    "ok": 17,
-    "refused": 5
+    "ok": 20,
+    "refused": 4
    },
    "build.sell-move": {
-    "ok": 3,
-    "refused": 13
+    "ok": 2,
+    "refused": 12
    },
    "build.sell": {
     "ok": 0,
@@ -1419,14 +1391,14 @@
    },
    "expansion.buy": {
     "ok": 3,
-    "refused": 38
+    "refused": 35
    },
    "build.redo-move": {
     "ok": 0,
     "refused": 8
    },
    "build.undo-move": {
-    "ok": 2,
+    "ok": 1,
     "refused": 3
    },
    "build.redo": {
@@ -1437,197 +1409,9 @@
  },
  {
   "seed": 17,
-  "days": 5,
-  "actions": 1322,
-  "saves": 119,
-  "defeat": false,
-  "problem": null,
-  "stats": {
-   "day.toggle": {
-    "ok": 10,
-    "refused": 0
-   },
-   "staff.hire": {
-    "ok": 20,
-    "refused": 24
-   },
-   "price.percent": {
-    "ok": 60,
-    "refused": 3
-   },
-   "price.set": {
-    "ok": 45,
-    "refused": 2
-   },
-   "discount.apply": {
-    "ok": 16,
-    "refused": 25
-   },
-   "order.place": {
-    "ok": 16,
-    "refused": 29
-   },
-   "staff.fire": {
-    "ok": 20,
-    "refused": 28
-   },
-   "staff.rename": {
-    "ok": 12,
-    "refused": 28
-   },
-   "discount.cancel": {
-    "ok": 2,
-    "refused": 37
-   },
-   "expansion.buy": {
-    "ok": 2,
-    "refused": 44
-   },
-   "build.enter": {
-    "ok": 37,
-    "refused": 23
-   },
-   "build.E-move": {
-    "ok": 27,
-    "refused": 5
-   },
-   "build.undo-move": {
-    "ok": 1,
-    "refused": 10
-   },
-   "build.redo-move": {
-    "ok": 0,
-    "refused": 4
-   },
-   "staff.role": {
-    "ok": 18,
-    "refused": 29
-   },
-   "staff.raise": {
-    "ok": 8,
-    "refused": 29
-   },
-   "build.E": {
-    "ok": 2,
-    "refused": 8
-   },
-   "build.sell": {
-    "ok": 0,
-    "refused": 5
-   },
-   "build.sell-move": {
-    "ok": 3,
-    "refused": 6
-   },
-   "build.redo": {
-    "ok": 0,
-    "refused": 1
-   },
-   "build.undo": {
-    "ok": 0,
-    "refused": 1
-   }
-  }
- },
- {
-  "seed": 18,
-  "days": 4,
-  "actions": 1094,
-  "saves": 118,
-  "defeat": true,
-  "problem": null,
-  "stats": {
-   "day.toggle": {
-    "ok": 8,
-    "refused": 0
-   },
-   "staff.role": {
-    "ok": 17,
-    "refused": 16
-   },
-   "expansion.buy": {
-    "ok": 11,
-    "refused": 23
-   },
-   "build.enter": {
-    "ok": 21,
-    "refused": 9
-   },
-   "build.E-move": {
-    "ok": 21,
-    "refused": 7
-   },
-   "staff.hire": {
-    "ok": 25,
-    "refused": 17
-   },
-   "staff.raise": {
-    "ok": 10,
-    "refused": 27
-   },
-   "price.percent": {
-    "ok": 33,
-    "refused": 3
-   },
-   "discount.apply": {
-    "ok": 16,
-    "refused": 28
-   },
-   "staff.rename": {
-    "ok": 25,
-    "refused": 19
-   },
-   "price.set": {
-    "ok": 37,
-    "refused": 3
-   },
-   "discount.cancel": {
-    "ok": 4,
-    "refused": 27
-   },
-   "staff.fire": {
-    "ok": 25,
-    "refused": 13
-   },
-   "order.place": {
-    "ok": 22,
-    "refused": 21
-   },
-   "build.sell-move": {
-    "ok": 2,
-    "refused": 3
-   },
-   "build.redo-move": {
-    "ok": 0,
-    "refused": 2
-   },
-   "build.undo-move": {
-    "ok": 0,
-    "refused": 6
-   },
-   "build.E": {
-    "ok": 5,
-    "refused": 2
-   },
-   "build.redo": {
-    "ok": 0,
-    "refused": 2
-   },
-   "build.sell": {
-    "ok": 0,
-    "refused": 1
-   },
-   "build.undo": {
-    "ok": 0,
-    "refused": 3
-   }
-  }
- },
- {
-  "seed": 19,
   "days": 3,
-  "actions": 814,
-  "saves": 87,
+  "actions": 788,
+  "saves": 79,
   "defeat": true,
   "problem": null,
   "stats": {
@@ -1635,77 +1419,89 @@
     "ok": 6,
     "refused": 0
    },
-   "staff.role": {
-    "ok": 18,
+   "staff.hire": {
+    "ok": 11,
     "refused": 14
    },
-   "order.place": {
-    "ok": 21,
-    "refused": 9
+   "price.percent": {
+    "ok": 38,
+    "refused": 2
    },
-   "staff.hire": {
-    "ok": 19,
-    "refused": 12
-   },
-   "staff.rename": {
-    "ok": 29,
-    "refused": 6
+   "price.set": {
+    "ok": 24,
+    "refused": 3
    },
    "discount.apply": {
     "ok": 10,
-    "refused": 18
+    "refused": 11
    },
-   "price.percent": {
-    "ok": 25,
-    "refused": 0
+   "order.place": {
+    "ok": 5,
+    "refused": 17
    },
    "staff.fire": {
-    "ok": 19,
-    "refused": 1
+    "ok": 11,
+    "refused": 19
+   },
+   "staff.rename": {
+    "ok": 5,
+    "refused": 24
+   },
+   "discount.cancel": {
+    "ok": 2,
+    "refused": 26
+   },
+   "expansion.buy": {
+    "ok": 2,
+    "refused": 29
    },
    "build.enter": {
-    "ok": 15,
-    "refused": 6
+    "ok": 17,
+    "refused": 9
+   },
+   "build.E-move": {
+    "ok": 14,
+    "refused": 3
    },
    "build.undo-move": {
+    "ok": 0,
+    "refused": 4
+   },
+   "build.redo-move": {
+    "ok": 0,
+    "refused": 2
+   },
+   "staff.role": {
+    "ok": 8,
+    "refused": 20
+   },
+   "staff.raise": {
+    "ok": 4,
+    "refused": 23
+   },
+   "build.E": {
+    "ok": 1,
+    "refused": 5
+   },
+   "build.sell": {
     "ok": 0,
     "refused": 3
    },
    "build.sell-move": {
-    "ok": 1,
-    "refused": 6
-   },
-   "build.redo-move": {
     "ok": 0,
-    "refused": 5
+    "refused": 1
    },
-   "expansion.buy": {
-    "ok": 15,
-    "refused": 10
-   },
-   "price.set": {
-    "ok": 27,
-    "refused": 0
-   },
-   "staff.raise": {
-    "ok": 12,
-    "refused": 12
-   },
-   "discount.cancel": {
-    "ok": 2,
-    "refused": 29
-   },
-   "build.E-move": {
-    "ok": 15,
-    "refused": 7
+   "build.redo": {
+    "ok": 0,
+    "refused": 1
    }
   }
  },
  {
-  "seed": 20,
+  "seed": 18,
   "days": 5,
-  "actions": 1313,
-  "saves": 113,
+  "actions": 1343,
+  "saves": 143,
   "defeat": false,
   "problem": null,
   "stats": {
@@ -1713,79 +1509,247 @@
     "ok": 10,
     "refused": 0
    },
-   "discount.cancel": {
-    "ok": 3,
-    "refused": 33
+   "staff.role": {
+    "ok": 17,
+    "refused": 26
+   },
+   "expansion.buy": {
+    "ok": 10,
+    "refused": 26
    },
    "build.enter": {
-    "ok": 22,
-    "refused": 18
+    "ok": 23,
+    "refused": 13
    },
    "build.E-move": {
+    "ok": 18,
+    "refused": 4
+   },
+   "staff.hire": {
+    "ok": 21,
+    "refused": 31
+   },
+   "staff.raise": {
+    "ok": 8,
+    "refused": 40
+   },
+   "price.percent": {
+    "ok": 47,
+    "refused": 5
+   },
+   "discount.apply": {
+    "ok": 19,
+    "refused": 29
+   },
+   "staff.rename": {
     "ok": 23,
+    "refused": 28
+   },
+   "price.set": {
+    "ok": 51,
     "refused": 2
+   },
+   "discount.cancel": {
+    "ok": 4,
+    "refused": 37
+   },
+   "staff.fire": {
+    "ok": 21,
+    "refused": 22
+   },
+   "order.place": {
+    "ok": 19,
+    "refused": 31
+   },
+   "build.sell-move": {
+    "ok": 2,
+    "refused": 3
    },
    "build.redo-move": {
     "ok": 0,
+    "refused": 3
+   },
+   "build.undo-move": {
+    "ok": 1,
+    "refused": 6
+   },
+   "build.E": {
+    "ok": 5,
+    "refused": 2
+   },
+   "build.redo": {
+    "ok": 0,
     "refused": 4
    },
-   "price.percent": {
-    "ok": 39,
-    "refused": 3
+   "build.sell": {
+    "ok": 0,
+    "refused": 2
+   },
+   "build.undo": {
+    "ok": 0,
+    "refused": 2
+   }
+  }
+ },
+ {
+  "seed": 19,
+  "days": 2,
+  "actions": 552,
+  "saves": 62,
+  "defeat": true,
+  "problem": null,
+  "stats": {
+   "day.toggle": {
+    "ok": 4,
+    "refused": 0
    },
    "staff.role": {
-    "ok": 10,
-    "refused": 35
+    "ok": 5,
+    "refused": 11
    },
    "order.place": {
-    "ok": 8,
-    "refused": 42
+    "ok": 15,
+    "refused": 6
    },
    "staff.hire": {
-    "ok": 9,
-    "refused": 39
-   },
-   "staff.raise": {
-    "ok": 5,
-    "refused": 34
-   },
-   "price.set": {
-    "ok": 46,
-    "refused": 3
-   },
-   "expansion.buy": {
-    "ok": 1,
-    "refused": 46
+    "ok": 15,
+    "refused": 6
    },
    "staff.rename": {
-    "ok": 10,
-    "refused": 42
+    "ok": 16,
+    "refused": 3
    },
    "discount.apply": {
-    "ok": 15,
-    "refused": 23
+    "ok": 7,
+    "refused": 14
+   },
+   "price.percent": {
+    "ok": 19,
+    "refused": 0
    },
    "staff.fire": {
-    "ok": 9,
-    "refused": 35
+    "ok": 12,
+    "refused": 1
+   },
+   "build.enter": {
+    "ok": 12,
+    "refused": 4
    },
    "build.undo-move": {
     "ok": 0,
     "refused": 2
    },
+   "build.sell-move": {
+    "ok": 1,
+    "refused": 5
+   },
+   "build.redo-move": {
+    "ok": 0,
+    "refused": 5
+   },
+   "expansion.buy": {
+    "ok": 15,
+    "refused": 4
+   },
+   "price.set": {
+    "ok": 18,
+    "refused": 0
+   },
+   "staff.raise": {
+    "ok": 9,
+    "refused": 6
+   },
+   "discount.cancel": {
+    "ok": 2,
+    "refused": 21
+   },
+   "build.E-move": {
+    "ok": 9,
+    "refused": 7
+   }
+  }
+ },
+ {
+  "seed": 20,
+  "days": 4,
+  "actions": 1037,
+  "saves": 86,
+  "defeat": true,
+  "problem": null,
+  "stats": {
+   "day.toggle": {
+    "ok": 8,
+    "refused": 0
+   },
+   "discount.cancel": {
+    "ok": 3,
+    "refused": 29
+   },
+   "build.enter": {
+    "ok": 19,
+    "refused": 14
+   },
+   "build.E-move": {
+    "ok": 13,
+    "refused": 4
+   },
+   "build.redo-move": {
+    "ok": 0,
+    "refused": 6
+   },
+   "price.percent": {
+    "ok": 28,
+    "refused": 2
+   },
+   "staff.role": {
+    "ok": 15,
+    "refused": 17
+   },
+   "order.place": {
+    "ok": 10,
+    "refused": 28
+   },
+   "staff.hire": {
+    "ok": 14,
+    "refused": 23
+   },
+   "staff.raise": {
+    "ok": 8,
+    "refused": 29
+   },
+   "price.set": {
+    "ok": 39,
+    "refused": 2
+   },
+   "expansion.buy": {
+    "ok": 2,
+    "refused": 29
+   },
+   "staff.rename": {
+    "ok": 14,
+    "refused": 25
+   },
+   "discount.apply": {
+    "ok": 11,
+    "refused": 20
+   },
+   "staff.fire": {
+    "ok": 14,
+    "refused": 22
+   },
    "build.E": {
     "ok": 0,
-    "refused": 11
-   },
-   "build.undo": {
-    "ok": 0,
-    "refused": 1
+    "refused": 5
    },
    "build.sell-move": {
     "ok": 2,
-    "refused": 7
+    "refused": 8
    },
    "build.redo": {
+    "ok": 0,
+    "refused": 1
+   },
+   "build.undo-move": {
     "ok": 0,
     "refused": 1
    }
@@ -1794,8 +1758,8 @@
  {
   "seed": 21,
   "days": 5,
-  "actions": 1329,
-  "saves": 113,
+  "actions": 1331,
+  "saves": 116,
   "defeat": false,
   "problem": null,
   "stats": {
@@ -1804,150 +1768,150 @@
     "refused": 0
    },
    "staff.raise": {
-    "ok": 7,
-    "refused": 40
+    "ok": 8,
+    "refused": 35
    },
    "order.place": {
-    "ok": 16,
-    "refused": 32
+    "ok": 17,
+    "refused": 34
    },
    "price.percent": {
-    "ok": 53,
+    "ok": 52,
     "refused": 1
    },
    "build.enter": {
-    "ok": 26,
+    "ok": 27,
     "refused": 17
    },
    "build.E": {
-    "ok": 2,
-    "refused": 11
+    "ok": 4,
+    "refused": 9
    },
    "expansion.buy": {
-    "ok": 2,
-    "refused": 32
-   },
-   "discount.cancel": {
-    "ok": 4,
-    "refused": 39
-   },
-   "staff.role": {
-    "ok": 12,
+    "ok": 3,
     "refused": 35
    },
-   "discount.apply": {
-    "ok": 19,
-    "refused": 38
-   },
-   "staff.hire": {
-    "ok": 9,
+   "discount.cancel": {
+    "ok": 5,
     "refused": 37
    },
-   "staff.rename": {
-    "ok": 6,
+   "staff.role": {
+    "ok": 14,
+    "refused": 33
+   },
+   "discount.apply": {
+    "ok": 20,
+    "refused": 37
+   },
+   "staff.hire": {
+    "ok": 10,
     "refused": 36
    },
+   "staff.rename": {
+    "ok": 8,
+    "refused": 33
+   },
    "staff.fire": {
-    "ok": 9,
+    "ok": 10,
     "refused": 29
    },
    "build.E-move": {
-    "ok": 16,
+    "ok": 17,
     "refused": 10
    },
    "price.set": {
-    "ok": 44,
+    "ok": 43,
     "refused": 0
    },
    "build.undo-move": {
     "ok": 1,
-    "refused": 3
+    "refused": 4
    },
    "build.sell-move": {
-    "ok": 4,
+    "ok": 3,
     "refused": 5
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 4
+    "refused": 3
    },
    "build.sell": {
     "ok": 0,
-    "refused": 4
+    "refused": 6
    }
   }
  },
  {
   "seed": 22,
-  "days": 5,
-  "actions": 1346,
-  "saves": 132,
-  "defeat": false,
+  "days": 4,
+  "actions": 1099,
+  "saves": 105,
+  "defeat": true,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 10,
+    "ok": 8,
     "refused": 0
    },
    "staff.hire": {
-    "ok": 14,
-    "refused": 28
+    "ok": 10,
+    "refused": 24
    },
    "staff.role": {
-    "ok": 13,
-    "refused": 35
+    "ok": 10,
+    "refused": 30
    },
    "discount.apply": {
-    "ok": 16,
-    "refused": 27
+    "ok": 13,
+    "refused": 22
    },
    "expansion.buy": {
-    "ok": 2,
-    "refused": 45
+    "ok": 1,
+    "refused": 36
    },
    "staff.raise": {
-    "ok": 5,
-    "refused": 31
+    "ok": 4,
+    "refused": 25
    },
    "price.percent": {
-    "ok": 51,
+    "ok": 39,
     "refused": 3
    },
    "staff.fire": {
-    "ok": 14,
-    "refused": 32
+    "ok": 10,
+    "refused": 25
    },
    "discount.cancel": {
     "ok": 6,
-    "refused": 37
+    "refused": 30
    },
    "build.enter": {
-    "ok": 33,
-    "refused": 13
+    "ok": 26,
+    "refused": 12
    },
    "price.set": {
-    "ok": 38,
+    "ok": 32,
     "refused": 2
    },
    "staff.rename": {
-    "ok": 9,
-    "refused": 37
+    "ok": 6,
+    "refused": 32
    },
    "order.place": {
     "ok": 14,
-    "refused": 31
+    "refused": 24
    },
    "build.E": {
-    "ok": 3,
-    "refused": 9
+    "ok": 4,
+    "refused": 3
    },
    "build.E-move": {
-    "ok": 29,
+    "ok": 24,
     "refused": 2
    },
    "build.undo-move": {
     "ok": 1,
-    "refused": 4
+    "refused": 3
    },
    "build.sell": {
     "ok": 0,
@@ -1955,84 +1919,84 @@
    },
    "build.sell-move": {
     "ok": 1,
-    "refused": 8
+    "refused": 5
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 4
+    "refused": 3
    },
    "build.undo": {
     "ok": 0,
-    "refused": 2
+    "refused": 3
    }
   }
  },
  {
   "seed": 23,
-  "days": 3,
-  "actions": 811,
-  "saves": 73,
+  "days": 4,
+  "actions": 1058,
+  "saves": 108,
   "defeat": true,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 6,
+    "ok": 8,
     "refused": 0
    },
    "discount.apply": {
-    "ok": 7,
-    "refused": 21
+    "ok": 11,
+    "refused": 32
    },
    "order.place": {
-    "ok": 16,
-    "refused": 14
-   },
-   "staff.raise": {
-    "ok": 6,
-    "refused": 19
-   },
-   "discount.cancel": {
-    "ok": 3,
-    "refused": 26
-   },
-   "staff.rename": {
-    "ok": 8,
-    "refused": 24
-   },
-   "staff.hire": {
-    "ok": 10,
+    "ok": 27,
     "refused": 12
    },
+   "staff.raise": {
+    "ok": 8,
+    "refused": 27
+   },
+   "discount.cancel": {
+    "ok": 4,
+    "refused": 32
+   },
+   "staff.rename": {
+    "ok": 16,
+    "refused": 25
+   },
+   "staff.hire": {
+    "ok": 13,
+    "refused": 13
+   },
    "staff.role": {
-    "ok": 12,
+    "ok": 14,
     "refused": 18
    },
    "expansion.buy": {
-    "ok": 18,
-    "refused": 14
+    "ok": 19,
+    "refused": 23
    },
    "price.set": {
-    "ok": 38,
+    "ok": 47,
     "refused": 2
    },
    "staff.fire": {
-    "ok": 10,
-    "refused": 16
+    "ok": 13,
+    "refused": 17
    },
    "price.percent": {
-    "ok": 24,
-    "refused": 1
+    "ok": 32,
+    "refused": 2
    },
    "build.enter": {
-    "ok": 16,
-    "refused": 14
+    "ok": 21,
+    "refused": 17
    },
    "build.sell-move": {
-    "ok": 2,
-    "refused": 10
+    "ok": 3,
+    "refused": 12
    },
    "build.E-move": {
-    "ok": 16,
+    "ok": 20,
     "refused": 4
    },
    "build.undo-move": {
@@ -2041,11 +2005,19 @@
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 3
+    "refused": 4
    },
    "build.E": {
     "ok": 1,
-    "refused": 0
+    "refused": 2
+   },
+   "build.sell": {
+    "ok": 0,
+    "refused": 1
+   },
+   "build.undo": {
+    "ok": 0,
+    "refused": 1
    }
   }
  },
@@ -2053,7 +2025,7 @@
   "seed": 24,
   "days": 5,
   "actions": 1300,
-  "saves": 129,
+  "saves": 128,
   "defeat": false,
   "problem": null,
   "stats": {
@@ -2062,51 +2034,51 @@
     "refused": 0
    },
    "staff.fire": {
-    "ok": 15,
+    "ok": 11,
     "refused": 31
    },
    "price.set": {
-    "ok": 41,
+    "ok": 47,
     "refused": 1
    },
    "staff.rename": {
-    "ok": 13,
+    "ok": 9,
     "refused": 44
    },
    "staff.hire": {
-    "ok": 15,
-    "refused": 26
+    "ok": 11,
+    "refused": 29
    },
    "order.place": {
-    "ok": 18,
-    "refused": 27
+    "ok": 14,
+    "refused": 29
    },
    "staff.raise": {
-    "ok": 7,
-    "refused": 45
+    "ok": 6,
+    "refused": 47
    },
    "staff.role": {
     "ok": 7,
-    "refused": 34
+    "refused": 36
    },
    "expansion.buy": {
-    "ok": 1,
-    "refused": 41
+    "ok": 3,
+    "refused": 42
    },
    "discount.apply": {
-    "ok": 16,
-    "refused": 26
+    "ok": 15,
+    "refused": 25
    },
    "price.percent": {
-    "ok": 51,
-    "refused": 2
+    "ok": 50,
+    "refused": 4
    },
    "discount.cancel": {
     "ok": 4,
-    "refused": 25
+    "refused": 29
    },
    "build.enter": {
-    "ok": 33,
+    "ok": 32,
     "refused": 13
    },
    "build.undo": {
@@ -2119,23 +2091,23 @@
    },
    "build.E": {
     "ok": 3,
-    "refused": 3
+    "refused": 2
    },
    "build.sell-move": {
-    "ok": 4,
-    "refused": 9
+    "ok": 6,
+    "refused": 7
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 3
+    "refused": 4
    },
    "build.E-move": {
-    "ok": 26,
-    "refused": 2
+    "ok": 24,
+    "refused": 3
    },
    "build.undo-move": {
     "ok": 2,
-    "refused": 6
+    "refused": 5
    },
    "build.redo": {
     "ok": 0,
@@ -2146,8 +2118,8 @@
  {
   "seed": 25,
   "days": 3,
-  "actions": 791,
-  "saves": 77,
+  "actions": 800,
+  "saves": 78,
   "defeat": true,
   "problem": null,
   "stats": {
@@ -2156,60 +2128,60 @@
     "refused": 0
    },
    "staff.rename": {
-    "ok": 10,
+    "ok": 12,
     "refused": 24
    },
    "discount.apply": {
-    "ok": 7,
-    "refused": 13
+    "ok": 8,
+    "refused": 16
    },
    "price.percent": {
-    "ok": 22,
-    "refused": 4
+    "ok": 24,
+    "refused": 3
    },
    "staff.fire": {
-    "ok": 7,
-    "refused": 24
+    "ok": 10,
+    "refused": 21
    },
    "price.set": {
-    "ok": 27,
+    "ok": 26,
     "refused": 0
    },
    "expansion.buy": {
-    "ok": 3,
-    "refused": 32
+    "ok": 2,
+    "refused": 35
    },
    "order.place": {
-    "ok": 7,
-    "refused": 23
+    "ok": 13,
+    "refused": 21
    },
    "discount.cancel": {
     "ok": 0,
-    "refused": 27
+    "refused": 22
    },
    "build.enter": {
-    "ok": 14,
-    "refused": 10
+    "ok": 12,
+    "refused": 9
    },
    "build.E-move": {
     "ok": 8,
-    "refused": 4
+    "refused": 3
    },
    "build.sell-move": {
     "ok": 2,
-    "refused": 6
+    "refused": 3
    },
    "staff.role": {
-    "ok": 10,
-    "refused": 15
+    "ok": 13,
+    "refused": 13
    },
    "staff.hire": {
-    "ok": 7,
-    "refused": 24
+    "ok": 10,
+    "refused": 18
    },
    "staff.raise": {
-    "ok": 5,
-    "refused": 21
+    "ok": 7,
+    "refused": 22
    },
    "build.sell": {
     "ok": 0,
@@ -2225,99 +2197,87 @@
    },
    "build.undo-move": {
     "ok": 0,
-    "refused": 2
+    "refused": 3
    }
   }
  },
  {
   "seed": 26,
-  "days": 4,
-  "actions": 1060,
-  "saves": 113,
+  "days": 2,
+  "actions": 526,
+  "saves": 55,
   "defeat": true,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 8,
+    "ok": 4,
     "refused": 0
    },
    "staff.fire": {
-    "ok": 14,
-    "refused": 31
+    "ok": 6,
+    "refused": 21
    },
    "price.percent": {
-    "ok": 39,
-    "refused": 1
+    "ok": 23,
+    "refused": 0
    },
    "order.place": {
-    "ok": 19,
-    "refused": 14
+    "ok": 7,
+    "refused": 6
    },
    "discount.cancel": {
     "ok": 3,
-    "refused": 42
+    "refused": 28
    },
    "staff.rename": {
-    "ok": 12,
-    "refused": 22
+    "ok": 6,
+    "refused": 7
    },
    "discount.apply": {
-    "ok": 12,
-    "refused": 11
-   },
-   "staff.role": {
-    "ok": 10,
-    "refused": 24
-   },
-   "staff.raise": {
-    "ok": 4,
-    "refused": 38
-   },
-   "build.enter": {
-    "ok": 14,
-    "refused": 16
-   },
-   "build.E-move": {
-    "ok": 12,
-    "refused": 2
-   },
-   "build.undo-move": {
-    "ok": 1,
-    "refused": 2
-   },
-   "price.set": {
-    "ok": 39,
-    "refused": 0
-   },
-   "staff.hire": {
-    "ok": 14,
-    "refused": 12
-   },
-   "expansion.buy": {
-    "ok": 15,
-    "refused": 19
-   },
-   "build.E": {
-    "ok": 4,
+    "ok": 6,
     "refused": 3
    },
-   "build.sell-move": {
+   "staff.role": {
+    "ok": 6,
+    "refused": 15
+   },
+   "staff.raise": {
+    "ok": 2,
+    "refused": 14
+   },
+   "build.enter": {
+    "ok": 5,
+    "refused": 6
+   },
+   "build.E-move": {
     "ok": 2,
     "refused": 0
    },
-   "build.redo-move": {
-    "ok": 0,
+   "build.undo-move": {
+    "ok": 1,
+    "refused": 1
+   },
+   "price.set": {
+    "ok": 19,
+    "refused": 0
+   },
+   "staff.hire": {
+    "ok": 6,
+    "refused": 1
+   },
+   "expansion.buy": {
+    "ok": 13,
+    "refused": 5
+   },
+   "build.E": {
+    "ok": 4,
     "refused": 2
    },
-   "build.undo": {
-    "ok": 0,
-    "refused": 1
+   "build.sell-move": {
+    "ok": 1,
+    "refused": 0
    },
-   "build.redo": {
-    "ok": 0,
-    "refused": 1
-   },
-   "build.sell": {
+   "build.redo-move": {
     "ok": 0,
     "refused": 1
    }
@@ -2325,104 +2285,100 @@
  },
  {
   "seed": 27,
-  "days": 5,
-  "actions": 1367,
-  "saves": 139,
-  "defeat": false,
+  "days": 3,
+  "actions": 809,
+  "saves": 88,
+  "defeat": true,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 10,
+    "ok": 6,
     "refused": 0
    },
    "staff.role": {
-    "ok": 7,
-    "refused": 41
+    "ok": 5,
+    "refused": 24
    },
    "build.enter": {
-    "ok": 24,
-    "refused": 17
+    "ok": 9,
+    "refused": 9
    },
    "staff.fire": {
-    "ok": 8,
-    "refused": 35
+    "ok": 10,
+    "refused": 22
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 5
+    "refused": 2
    },
    "build.E-move": {
     "ok": 6,
-    "refused": 10
+    "refused": 1
    },
    "build.sell-move": {
-    "ok": 4,
-    "refused": 5
+    "ok": 3,
+    "refused": 2
    },
    "price.set": {
-    "ok": 55,
+    "ok": 30,
     "refused": 1
    },
    "staff.raise": {
     "ok": 5,
-    "refused": 57
+    "refused": 23
    },
    "staff.rename": {
     "ok": 9,
-    "refused": 48
+    "refused": 19
    },
    "discount.cancel": {
     "ok": 3,
-    "refused": 42
+    "refused": 28
    },
    "expansion.buy": {
-    "ok": 6,
-    "refused": 43
-   },
-   "order.place": {
-    "ok": 14,
+    "ok": 1,
     "refused": 36
    },
+   "order.place": {
+    "ok": 12,
+    "refused": 13
+   },
    "staff.hire": {
-    "ok": 8,
-    "refused": 53
+    "ok": 10,
+    "refused": 18
    },
    "discount.apply": {
-    "ok": 17,
-    "refused": 17
+    "ok": 11,
+    "refused": 16
    },
    "price.percent": {
-    "ok": 43,
-    "refused": 2
+    "ok": 24,
+    "refused": 3
    },
    "build.undo-move": {
     "ok": 1,
-    "refused": 1
+    "refused": 0
    },
    "build.E": {
     "ok": 2,
-    "refused": 12
+    "refused": 3
    },
    "build.sell": {
     "ok": 0,
-    "refused": 12
+    "refused": 4
    },
    "build.redo": {
     "ok": 0,
-    "refused": 2
-   },
-   "build.undo": {
-    "ok": 0,
-    "refused": 4
+    "refused": 1
    }
   }
  },
  {
   "seed": 28,
   "days": 5,
-  "actions": 1339,
-  "saves": 132,
-  "defeat": false,
+  "actions": 1341,
+  "saves": 133,
+  "defeat": true,
   "problem": null,
   "stats": {
    "day.toggle": {
@@ -2430,87 +2386,91 @@
     "refused": 0
    },
    "staff.fire": {
-    "ok": 21,
-    "refused": 31
+    "ok": 19,
+    "refused": 33
    },
    "staff.rename": {
-    "ok": 19,
-    "refused": 27
+    "ok": 15,
+    "refused": 32
    },
    "discount.cancel": {
-    "ok": 4,
+    "ok": 3,
     "refused": 43
    },
    "staff.role": {
     "ok": 15,
-    "refused": 29
+    "refused": 30
    },
    "staff.raise": {
-    "ok": 9,
-    "refused": 45
+    "ok": 8,
+    "refused": 50
    },
    "price.set": {
-    "ok": 41,
+    "ok": 38,
     "refused": 0
    },
    "build.enter": {
     "ok": 29,
-    "refused": 11
+    "refused": 10
    },
    "build.sell-move": {
-    "ok": 3,
-    "refused": 7
+    "ok": 4,
+    "refused": 8
    },
    "price.percent": {
-    "ok": 43,
+    "ok": 39,
     "refused": 2
    },
    "order.place": {
     "ok": 11,
-    "refused": 17
+    "refused": 19
    },
    "expansion.buy": {
-    "ok": 18,
+    "ok": 17,
     "refused": 31
    },
    "build.E-move": {
-    "ok": 25,
-    "refused": 5
+    "ok": 18,
+    "refused": 8
    },
    "build.undo-move": {
     "ok": 0,
     "refused": 6
    },
    "discount.apply": {
-    "ok": 17,
-    "refused": 29
+    "ok": 16,
+    "refused": 32
    },
    "staff.hire": {
-    "ok": 21,
-    "refused": 39
+    "ok": 19,
+    "refused": 41
    },
    "build.E": {
-    "ok": 3,
+    "ok": 4,
     "refused": 4
    },
    "build.redo": {
     "ok": 0,
-    "refused": 2
+    "refused": 3
    },
    "build.undo": {
     "ok": 0,
-    "refused": 2
+    "refused": 4
    },
    "build.sell": {
     "ok": 0,
     "refused": 2
+   },
+   "build.redo-move": {
+    "ok": 0,
+    "refused": 1
    }
   }
  },
  {
   "seed": 29,
   "days": 5,
-  "actions": 1329,
+  "actions": 1325,
   "saves": 122,
   "defeat": false,
   "problem": null,
@@ -2533,7 +2493,7 @@
    },
    "staff.fire": {
     "ok": 6,
-    "refused": 43
+    "refused": 42
    },
    "price.percent": {
     "ok": 37,
@@ -2548,8 +2508,8 @@
     "refused": 37
    },
    "order.place": {
-    "ok": 8,
-    "refused": 39
+    "ok": 9,
+    "refused": 38
    },
    "build.enter": {
     "ok": 33,
@@ -2604,9 +2564,9 @@
  {
   "seed": 30,
   "days": 5,
-  "actions": 1303,
+  "actions": 1301,
   "saves": 123,
-  "defeat": true,
+  "defeat": false,
   "problem": null,
   "stats": {
    "day.toggle": {
@@ -2614,76 +2574,76 @@
     "refused": 0
    },
    "expansion.buy": {
-    "ok": 2,
-    "refused": 43
+    "ok": 4,
+    "refused": 41
    },
    "price.set": {
-    "ok": 46,
-    "refused": 3
+    "ok": 49,
+    "refused": 2
    },
    "staff.raise": {
-    "ok": 4,
-    "refused": 31
+    "ok": 8,
+    "refused": 28
    },
    "staff.role": {
-    "ok": 7,
-    "refused": 32
+    "ok": 18,
+    "refused": 23
    },
    "build.enter": {
-    "ok": 32,
-    "refused": 24
+    "ok": 31,
+    "refused": 25
    },
    "discount.apply": {
-    "ok": 14,
-    "refused": 35
+    "ok": 16,
+    "refused": 26
    },
    "staff.rename": {
-    "ok": 16,
-    "refused": 40
+    "ok": 26,
+    "refused": 32
    },
    "discount.cancel": {
-    "ok": 3,
-    "refused": 27
+    "ok": 4,
+    "refused": 28
    },
    "price.percent": {
-    "ok": 43,
+    "ok": 37,
     "refused": 3
    },
    "staff.hire": {
-    "ok": 9,
-    "refused": 29
+    "ok": 17,
+    "refused": 24
    },
    "build.E-move": {
-    "ok": 6,
-    "refused": 23
+    "ok": 8,
+    "refused": 25
    },
    "build.undo-move": {
     "ok": 0,
-    "refused": 5
+    "refused": 6
    },
    "build.sell-move": {
     "ok": 3,
-    "refused": 9
+    "refused": 10
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 6
+    "refused": 5
    },
    "order.place": {
-    "ok": 13,
-    "refused": 31
+    "ok": 24,
+    "refused": 23
    },
    "staff.fire": {
-    "ok": 9,
-    "refused": 28
+    "ok": 17,
+    "refused": 23
    },
    "build.E": {
-    "ok": 1,
+    "ok": 0,
     "refused": 9
    },
    "build.sell": {
     "ok": 0,
-    "refused": 5
+    "refused": 4
    },
    "build.redo": {
     "ok": 0,
@@ -2693,75 +2653,75 @@
  },
  {
   "seed": 31,
-  "days": 5,
-  "actions": 1305,
-  "saves": 138,
-  "defeat": false,
+  "days": 4,
+  "actions": 1039,
+  "saves": 114,
+  "defeat": true,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 10,
+    "ok": 8,
     "refused": 0
    },
    "staff.rename": {
-    "ok": 4,
-    "refused": 46
+    "ok": 3,
+    "refused": 35
    },
    "order.place": {
-    "ok": 10,
-    "refused": 38
+    "ok": 19,
+    "refused": 21
    },
    "staff.hire": {
-    "ok": 12,
-    "refused": 52
+    "ok": 15,
+    "refused": 32
    },
    "discount.apply": {
-    "ok": 15,
-    "refused": 31
+    "ok": 13,
+    "refused": 26
    },
    "expansion.buy": {
-    "ok": 3,
-    "refused": 45
+    "ok": 1,
+    "refused": 38
    },
    "price.percent": {
-    "ok": 38,
+    "ok": 28,
     "refused": 2
    },
    "price.set": {
-    "ok": 47,
+    "ok": 32,
     "refused": 0
    },
    "staff.fire": {
-    "ok": 12,
-    "refused": 39
+    "ok": 15,
+    "refused": 29
    },
    "discount.cancel": {
     "ok": 5,
-    "refused": 36
+    "refused": 26
    },
    "build.enter": {
-    "ok": 24,
-    "refused": 28
+    "ok": 17,
+    "refused": 26
    },
    "staff.raise": {
     "ok": 4,
-    "refused": 32
+    "refused": 26
    },
    "staff.role": {
-    "ok": 5,
-    "refused": 36
+    "ok": 6,
+    "refused": 24
    },
    "build.E-move": {
     "ok": 9,
-    "refused": 24
+    "refused": 11
    },
    "build.undo-move": {
     "ok": 0,
-    "refused": 6
+    "refused": 5
    },
    "build.sell-move": {
     "ok": 2,
-    "refused": 14
+    "refused": 9
    },
    "build.E": {
     "ok": 0,
@@ -2773,14 +2733,14 @@
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 2
+    "refused": 1
    }
   }
  },
  {
   "seed": 32,
   "days": 5,
-  "actions": 1348,
+  "actions": 1353,
   "saves": 129,
   "defeat": false,
   "problem": null,
@@ -2790,55 +2750,55 @@
     "refused": 0
    },
    "discount.apply": {
-    "ok": 16,
-    "refused": 29
+    "ok": 15,
+    "refused": 28
    },
    "price.percent": {
-    "ok": 46,
-    "refused": 3
+    "ok": 42,
+    "refused": 2
    },
    "staff.hire": {
     "ok": 19,
-    "refused": 34
+    "refused": 29
    },
    "staff.rename": {
     "ok": 16,
-    "refused": 40
+    "refused": 39
    },
    "staff.raise": {
     "ok": 12,
-    "refused": 35
+    "refused": 37
    },
    "discount.cancel": {
-    "ok": 5,
-    "refused": 30
+    "ok": 6,
+    "refused": 36
    },
    "staff.fire": {
     "ok": 19,
-    "refused": 19
+    "refused": 16
    },
    "staff.role": {
-    "ok": 16,
-    "refused": 30
+    "ok": 17,
+    "refused": 35
    },
    "order.place": {
-    "ok": 25,
-    "refused": 26
+    "ok": 20,
+    "refused": 24
    },
    "expansion.buy": {
     "ok": 5,
-    "refused": 53
+    "refused": 48
    },
    "price.set": {
-    "ok": 40,
-    "refused": 2
+    "ok": 51,
+    "refused": 3
    },
    "build.enter": {
-    "ok": 25,
-    "refused": 20
+    "ok": 27,
+    "refused": 21
    },
    "build.E-move": {
-    "ok": 21,
+    "ok": 25,
     "refused": 6
    },
    "build.undo-move": {
@@ -2851,26 +2811,26 @@
    },
    "build.sell-move": {
     "ok": 2,
-    "refused": 10
+    "refused": 11
    },
    "build.E": {
-    "ok": 0,
-    "refused": 5
+    "ok": 1,
+    "refused": 2
    },
    "build.redo": {
     "ok": 0,
     "refused": 1
    },
    "build.undo": {
-    "ok": 0,
-    "refused": 1
+    "ok": 1,
+    "refused": 0
    }
   }
  },
  {
   "seed": 33,
   "days": 5,
-  "actions": 1287,
+  "actions": 1288,
   "saves": 126,
   "defeat": false,
   "problem": null,
@@ -2881,11 +2841,11 @@
    },
    "discount.cancel": {
     "ok": 3,
-    "refused": 47
+    "refused": 48
    },
    "build.enter": {
     "ok": 28,
-    "refused": 18
+    "refused": 16
    },
    "build.E-move": {
     "ok": 20,
@@ -2900,40 +2860,40 @@
     "refused": 2
    },
    "price.percent": {
-    "ok": 46,
+    "ok": 48,
     "refused": 2
    },
    "expansion.buy": {
-    "ok": 1,
-    "refused": 49
+    "ok": 2,
+    "refused": 48
    },
    "staff.raise": {
     "ok": 6,
-    "refused": 27
+    "refused": 31
    },
    "discount.apply": {
     "ok": 14,
     "refused": 26
    },
    "staff.role": {
-    "ok": 5,
-    "refused": 46
+    "ok": 4,
+    "refused": 42
    },
    "order.place": {
-    "ok": 12,
-    "refused": 41
+    "ok": 11,
+    "refused": 42
    },
    "staff.rename": {
-    "ok": 5,
-    "refused": 35
+    "ok": 7,
+    "refused": 34
    },
    "staff.fire": {
     "ok": 7,
-    "refused": 39
+    "refused": 38
    },
    "staff.hire": {
     "ok": 7,
-    "refused": 37
+    "refused": 38
    },
    "build.redo": {
     "ok": 0,
@@ -2949,7 +2909,7 @@
    },
    "price.set": {
     "ok": 34,
-    "refused": 1
+    "refused": 0
    },
    "build.sell": {
     "ok": 0,
@@ -2963,83 +2923,83 @@
  },
  {
   "seed": 34,
-  "days": 4,
-  "actions": 1083,
-  "saves": 95,
-  "defeat": true,
+  "days": 5,
+  "actions": 1358,
+  "saves": 116,
+  "defeat": false,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 8,
+    "ok": 10,
     "refused": 0
    },
    "discount.cancel": {
-    "ok": 3,
-    "refused": 36
+    "ok": 4,
+    "refused": 44
    },
    "staff.role": {
     "ok": 6,
-    "refused": 35
+    "refused": 41
    },
    "staff.raise": {
-    "ok": 3,
-    "refused": 36
+    "ok": 5,
+    "refused": 49
    },
    "staff.rename": {
     "ok": 3,
-    "refused": 43
+    "refused": 52
    },
    "staff.fire": {
-    "ok": 6,
-    "refused": 28
+    "ok": 8,
+    "refused": 39
    },
    "build.enter": {
-    "ok": 21,
-    "refused": 11
+    "ok": 29,
+    "refused": 15
    },
    "build.E": {
     "ok": 3,
-    "refused": 7
+    "refused": 12
    },
    "price.set": {
-    "ok": 36,
-    "refused": 1
+    "ok": 50,
+    "refused": 2
    },
    "discount.apply": {
-    "ok": 11,
-    "refused": 22
+    "ok": 15,
+    "refused": 28
    },
    "order.place": {
-    "ok": 9,
-    "refused": 22
+    "ok": 14,
+    "refused": 28
    },
    "price.percent": {
-    "ok": 34,
+    "ok": 39,
     "refused": 2
    },
    "expansion.buy": {
-    "ok": 6,
-    "refused": 45
+    "ok": 4,
+    "refused": 59
    },
    "staff.hire": {
-    "ok": 6,
-    "refused": 30
+    "ok": 8,
+    "refused": 38
    },
    "build.sell-move": {
-    "ok": 2,
-    "refused": 4
+    "ok": 3,
+    "refused": 5
    },
    "build.E-move": {
-    "ok": 12,
-    "refused": 6
+    "ok": 20,
+    "refused": 7
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 3
+    "refused": 4
    },
    "build.sell": {
     "ok": 0,
-    "refused": 4
+    "refused": 5
    },
    "build.undo": {
     "ok": 0,
@@ -3053,23 +3013,23 @@
  },
  {
   "seed": 35,
-  "days": 2,
-  "actions": 540,
-  "saves": 53,
-  "defeat": true,
+  "days": 5,
+  "actions": 1332,
+  "saves": 125,
+  "defeat": false,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 4,
+    "ok": 10,
     "refused": 0
    },
    "discount.cancel": {
-    "ok": 1,
-    "refused": 17
+    "ok": 3,
+    "refused": 33
    },
    "build.enter": {
-    "ok": 10,
-    "refused": 7
+    "ok": 29,
+    "refused": 26
    },
    "build.E": {
     "ok": 2,
@@ -3080,52 +3040,68 @@
     "refused": 1
    },
    "staff.rename": {
-    "ok": 5,
-    "refused": 19
+    "ok": 13,
+    "refused": 36
    },
    "price.set": {
-    "ok": 14,
+    "ok": 44,
     "refused": 1
    },
    "staff.raise": {
-    "ok": 1,
-    "refused": 16
+    "ok": 6,
+    "refused": 41
    },
    "staff.role": {
-    "ok": 5,
-    "refused": 14
+    "ok": 12,
+    "refused": 34
    },
    "order.place": {
-    "ok": 7,
-    "refused": 9
+    "ok": 13,
+    "refused": 21
    },
    "price.percent": {
-    "ok": 17,
+    "ok": 40,
     "refused": 1
    },
    "expansion.buy": {
-    "ok": 1,
-    "refused": 11
+    "ok": 2,
+    "refused": 37
    },
    "staff.fire": {
-    "ok": 7,
-    "refused": 25
+    "ok": 16,
+    "refused": 49
    },
    "discount.apply": {
-    "ok": 6,
-    "refused": 13
+    "ok": 17,
+    "refused": 34
    },
    "staff.hire": {
-    "ok": 7,
-    "refused": 12
+    "ok": 16,
+    "refused": 30
    },
    "build.E-move": {
-    "ok": 14,
-    "refused": 1
+    "ok": 37,
+    "refused": 2
    },
    "build.sell-move": {
-    "ok": 2,
-    "refused": 3
+    "ok": 4,
+    "refused": 11
+   },
+   "build.undo-move": {
+    "ok": 1,
+    "refused": 2
+   },
+   "build.redo-move": {
+    "ok": 0,
+    "refused": 1
+   },
+   "build.undo": {
+    "ok": 0,
+    "refused": 2
+   },
+   "build.redo": {
+    "ok": 0,
+    "refused": 2
    }
   }
  },
@@ -3213,85 +3189,89 @@
  },
  {
   "seed": 37,
-  "days": 3,
-  "actions": 815,
-  "saves": 67,
-  "defeat": true,
+  "days": 5,
+  "actions": 1355,
+  "saves": 124,
+  "defeat": false,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 6,
+    "ok": 10,
     "refused": 0
    },
    "price.set": {
-    "ok": 29,
+    "ok": 51,
     "refused": 1
    },
    "staff.fire": {
     "ok": 13,
-    "refused": 3
-   },
-   "price.percent": {
-    "ok": 32,
-    "refused": 0
-   },
-   "staff.raise": {
-    "ok": 7,
-    "refused": 26
-   },
-   "discount.cancel": {
-    "ok": 5,
     "refused": 23
    },
+   "price.percent": {
+    "ok": 50,
+    "refused": 1
+   },
+   "staff.raise": {
+    "ok": 9,
+    "refused": 36
+   },
+   "discount.cancel": {
+    "ok": 7,
+    "refused": 40
+   },
    "build.enter": {
-    "ok": 23,
-    "refused": 15
+    "ok": 32,
+    "refused": 20
    },
    "expansion.buy": {
     "ok": 5,
-    "refused": 25
+    "refused": 43
    },
    "staff.rename": {
-    "ok": 24,
-    "refused": 10
+    "ok": 22,
+    "refused": 41
    },
    "build.E": {
-    "ok": 3,
-    "refused": 2
+    "ok": 1,
+    "refused": 5
    },
    "staff.hire": {
     "ok": 13,
-    "refused": 17
+    "refused": 35
    },
    "staff.role": {
-    "ok": 17,
-    "refused": 13
+    "ok": 19,
+    "refused": 29
    },
    "discount.apply": {
-    "ok": 11,
-    "refused": 22
+    "ok": 18,
+    "refused": 39
    },
    "order.place": {
-    "ok": 16,
-    "refused": 11
+    "ok": 15,
+    "refused": 33
    },
    "build.undo-move": {
     "ok": 0,
-    "refused": 5
+    "refused": 6
    },
    "build.E-move": {
-    "ok": 22,
-    "refused": 2
+    "ok": 32,
+    "refused": 4
    },
    "build.sell-move": {
     "ok": 2,
-    "refused": 7
+    "refused": 9
    },
    "build.undo": {
     "ok": 0,
-    "refused": 1
+    "refused": 2
    },
    "build.sell": {
+    "ok": 0,
+    "refused": 1
+   },
+   "build.redo-move": {
     "ok": 0,
     "refused": 2
    }
@@ -3300,7 +3280,7 @@
  {
   "seed": 38,
   "days": 5,
-  "actions": 1340,
+  "actions": 1348,
   "saves": 123,
   "defeat": false,
   "problem": null,
@@ -3310,35 +3290,35 @@
     "refused": 0
    },
    "expansion.buy": {
-    "ok": 19,
+    "ok": 20,
     "refused": 33
    },
    "staff.fire": {
-    "ok": 15,
-    "refused": 35
+    "ok": 16,
+    "refused": 34
    },
    "staff.rename": {
     "ok": 18,
     "refused": 39
    },
    "staff.hire": {
-    "ok": 15,
-    "refused": 31
+    "ok": 16,
+    "refused": 30
    },
    "order.place": {
-    "ok": 18,
-    "refused": 29
+    "ok": 21,
+    "refused": 26
    },
    "discount.cancel": {
     "ok": 6,
-    "refused": 39
+    "refused": 40
    },
    "price.set": {
     "ok": 33,
     "refused": 1
    },
    "price.percent": {
-    "ok": 47,
+    "ok": 48,
     "refused": 3
    },
    "build.enter": {
@@ -3367,7 +3347,7 @@
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 8
+    "refused": 9
    },
    "build.undo-move": {
     "ok": 0,
@@ -3375,7 +3355,7 @@
    },
    "staff.role": {
     "ok": 13,
-    "refused": 33
+    "refused": 34
    },
    "build.sell": {
     "ok": 0,
@@ -3475,95 +3455,95 @@
  },
  {
   "seed": 40,
-  "days": 5,
-  "actions": 1314,
-  "saves": 129,
+  "days": 3,
+  "actions": 802,
+  "saves": 81,
   "defeat": true,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 10,
+    "ok": 6,
     "refused": 0
    },
    "price.set": {
-    "ok": 35,
+    "ok": 18,
     "refused": 0
    },
    "staff.rename": {
     "ok": 9,
-    "refused": 36
+    "refused": 26
    },
    "build.enter": {
-    "ok": 36,
-    "refused": 16
+    "ok": 26,
+    "refused": 9
    },
    "build.E": {
     "ok": 1,
-    "refused": 8
+    "refused": 4
    },
    "build.redo": {
     "ok": 0,
-    "refused": 4
+    "refused": 2
    },
    "build.undo": {
     "ok": 1,
-    "refused": 1
+    "refused": 0
    },
    "order.place": {
-    "ok": 13,
-    "refused": 27
+    "ok": 14,
+    "refused": 12
    },
    "expansion.buy": {
-    "ok": 3,
-    "refused": 42
+    "ok": 1,
+    "refused": 30
    },
    "staff.fire": {
-    "ok": 13,
-    "refused": 27
+    "ok": 8,
+    "refused": 16
    },
    "staff.hire": {
-    "ok": 13,
-    "refused": 37
+    "ok": 8,
+    "refused": 22
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 8
+    "refused": 7
    },
    "build.E-move": {
-    "ok": 22,
-    "refused": 14
+    "ok": 23,
+    "refused": 4
    },
    "staff.role": {
-    "ok": 18,
-    "refused": 36
+    "ok": 13,
+    "refused": 22
    },
    "build.sell-move": {
-    "ok": 4,
-    "refused": 12
+    "ok": 1,
+    "refused": 7
    },
    "price.percent": {
-    "ok": 48,
-    "refused": 2
+    "ok": 29,
+    "refused": 1
    },
    "discount.apply": {
-    "ok": 16,
-    "refused": 30
+    "ok": 10,
+    "refused": 16
    },
    "staff.raise": {
-    "ok": 5,
-    "refused": 34
+    "ok": 4,
+    "refused": 18
    },
    "discount.cancel": {
-    "ok": 3,
-    "refused": 31
+    "ok": 1,
+    "refused": 15
    },
    "build.sell": {
     "ok": 0,
-    "refused": 2
+    "refused": 1
    },
    "build.undo-move": {
     "ok": 0,
-    "refused": 4
+    "refused": 3
    }
   }
  },
@@ -3571,7 +3551,7 @@
   "seed": 41,
   "days": 5,
   "actions": 1306,
-  "saves": 153,
+  "saves": 152,
   "defeat": false,
   "problem": null,
   "stats": {
@@ -3581,14 +3561,14 @@
    },
    "discount.cancel": {
     "ok": 1,
-    "refused": 54
+    "refused": 50
    },
    "discount.apply": {
     "ok": 15,
-    "refused": 24
+    "refused": 22
    },
    "build.enter": {
-    "ok": 20,
+    "ok": 19,
     "refused": 22
    },
    "build.E": {
@@ -3596,7 +3576,7 @@
     "refused": 4
    },
    "build.sell-move": {
-    "ok": 4,
+    "ok": 3,
     "refused": 5
    },
    "build.undo-move": {
@@ -3604,47 +3584,47 @@
     "refused": 4
    },
    "staff.raise": {
-    "ok": 4,
-    "refused": 32
+    "ok": 9,
+    "refused": 33
    },
    "staff.rename": {
-    "ok": 7,
-    "refused": 41
+    "ok": 15,
+    "refused": 32
    },
    "staff.hire": {
-    "ok": 13,
-    "refused": 29
+    "ok": 21,
+    "refused": 23
    },
    "price.set": {
-    "ok": 40,
+    "ok": 41,
     "refused": 1
    },
    "staff.fire": {
-    "ok": 13,
-    "refused": 27
+    "ok": 21,
+    "refused": 21
    },
    "order.place": {
-    "ok": 10,
-    "refused": 24
+    "ok": 14,
+    "refused": 19
    },
    "price.percent": {
-    "ok": 30,
-    "refused": 1
+    "ok": 32,
+    "refused": 2
    },
    "staff.role": {
-    "ok": 10,
-    "refused": 36
+    "ok": 17,
+    "refused": 27
    },
    "expansion.buy": {
-    "ok": 1,
-    "refused": 32
+    "ok": 3,
+    "refused": 26
    },
    "build.undo": {
     "ok": 0,
     "refused": 1
    },
    "build.E-move": {
-    "ok": 14,
+    "ok": 17,
     "refused": 0
    },
    "build.redo": {
@@ -3657,15 +3637,15 @@
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 2
+    "refused": 1
    }
   }
  },
  {
   "seed": 42,
   "days": 5,
-  "actions": 1337,
-  "saves": 132,
+  "actions": 1332,
+  "saves": 131,
   "defeat": false,
   "problem": null,
   "stats": {
@@ -3674,51 +3654,51 @@
     "refused": 0
    },
    "staff.raise": {
-    "ok": 8,
-    "refused": 31
+    "ok": 9,
+    "refused": 40
    },
    "price.percent": {
-    "ok": 52,
+    "ok": 47,
     "refused": 3
    },
    "order.place": {
-    "ok": 21,
-    "refused": 22
+    "ok": 18,
+    "refused": 23
    },
    "expansion.buy": {
-    "ok": 13,
-    "refused": 34
+    "ok": 14,
+    "refused": 25
    },
    "build.enter": {
-    "ok": 30,
-    "refused": 15
+    "ok": 31,
+    "refused": 13
    },
    "discount.cancel": {
-    "ok": 4,
-    "refused": 42
+    "ok": 5,
+    "refused": 43
    },
    "discount.apply": {
     "ok": 19,
-    "refused": 25
+    "refused": 27
    },
    "staff.fire": {
     "ok": 23,
-    "refused": 21
+    "refused": 19
    },
    "staff.rename": {
-    "ok": 30,
-    "refused": 22
+    "ok": 29,
+    "refused": 19
    },
    "staff.hire": {
-    "ok": 23,
-    "refused": 18
+    "ok": 24,
+    "refused": 26
    },
    "build.E-move": {
-    "ok": 22,
-    "refused": 14
+    "ok": 20,
+    "refused": 18
    },
    "build.E": {
-    "ok": 3,
+    "ok": 2,
     "refused": 0
    },
    "build.undo": {
@@ -3726,8 +3706,8 @@
     "refused": 1
    },
    "staff.role": {
-    "ok": 22,
-    "refused": 28
+    "ok": 23,
+    "refused": 24
    },
    "build.redo": {
     "ok": 0,
@@ -3735,15 +3715,15 @@
    },
    "build.sell": {
     "ok": 0,
-    "refused": 3
+    "refused": 2
    },
    "price.set": {
-    "ok": 43,
+    "ok": 44,
     "refused": 1
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 2
+    "refused": 5
    },
    "build.sell-move": {
     "ok": 3,
@@ -3751,7 +3731,7 @@
    },
    "build.undo-move": {
     "ok": 0,
-    "refused": 6
+    "refused": 4
    }
   }
  },
@@ -3800,8 +3780,8 @@
     "refused": 0
    },
    "order.place": {
-    "ok": 18,
-    "refused": 23
+    "ok": 17,
+    "refused": 24
    },
    "staff.rename": {
     "ok": 19,
@@ -3852,8 +3832,8 @@
  {
   "seed": 44,
   "days": 5,
-  "actions": 1354,
-  "saves": 129,
+  "actions": 1356,
+  "saves": 130,
   "defeat": false,
   "problem": null,
   "stats": {
@@ -3862,24 +3842,24 @@
     "refused": 0
    },
    "discount.cancel": {
-    "ok": 3,
+    "ok": 5,
     "refused": 47
    },
    "staff.hire": {
-    "ok": 16,
-    "refused": 17
+    "ok": 14,
+    "refused": 18
    },
    "price.percent": {
     "ok": 40,
-    "refused": 1
+    "refused": 0
    },
    "staff.raise": {
-    "ok": 8,
-    "refused": 49
+    "ok": 7,
+    "refused": 47
    },
    "build.enter": {
-    "ok": 37,
-    "refused": 20
+    "ok": 39,
+    "refused": 19
    },
    "build.redo-move": {
     "ok": 0,
@@ -3887,47 +3867,47 @@
    },
    "build.E-move": {
     "ok": 17,
-    "refused": 19
+    "refused": 22
    },
    "staff.role": {
-    "ok": 12,
-    "refused": 37
+    "ok": 10,
+    "refused": 33
    },
    "price.set": {
-    "ok": 45,
+    "ok": 46,
     "refused": 1
    },
    "staff.fire": {
-    "ok": 16,
-    "refused": 30
+    "ok": 14,
+    "refused": 29
    },
    "order.place": {
-    "ok": 22,
-    "refused": 22
+    "ok": 20,
+    "refused": 24
    },
    "staff.rename": {
-    "ok": 18,
-    "refused": 48
+    "ok": 17,
+    "refused": 49
    },
    "discount.apply": {
-    "ok": 14,
-    "refused": 34
+    "ok": 17,
+    "refused": 37
    },
    "build.undo-move": {
-    "ok": 2,
-    "refused": 11
+    "ok": 1,
+    "refused": 12
    },
    "expansion.buy": {
-    "ok": 7,
-    "refused": 42
+    "ok": 6,
+    "refused": 45
    },
    "build.sell-move": {
-    "ok": 5,
-    "refused": 2
+    "ok": 3,
+    "refused": 6
    },
    "build.E": {
-    "ok": 5,
-    "refused": 5
+    "ok": 3,
+    "refused": 7
    },
    "build.redo": {
     "ok": 0,
@@ -3935,7 +3915,7 @@
    },
    "build.sell": {
     "ok": 0,
-    "refused": 1
+    "refused": 2
    },
    "build.undo": {
     "ok": 0,
@@ -3946,8 +3926,8 @@
  {
   "seed": 45,
   "days": 5,
-  "actions": 1344,
-  "saves": 132,
+  "actions": 1339,
+  "saves": 131,
   "defeat": false,
   "problem": null,
   "stats": {
@@ -3956,60 +3936,60 @@
     "refused": 0
    },
    "staff.role": {
-    "ok": 22,
+    "ok": 21,
     "refused": 30
    },
    "discount.cancel": {
-    "ok": 4,
-    "refused": 51
+    "ok": 3,
+    "refused": 50
    },
    "staff.rename": {
-    "ok": 28,
-    "refused": 30
+    "ok": 26,
+    "refused": 32
    },
    "order.place": {
-    "ok": 16,
-    "refused": 34
+    "ok": 18,
+    "refused": 31
    },
    "price.set": {
-    "ok": 48,
+    "ok": 52,
     "refused": 2
    },
    "price.percent": {
-    "ok": 39,
+    "ok": 40,
     "refused": 2
    },
    "staff.hire": {
-    "ok": 17,
-    "refused": 33
+    "ok": 14,
+    "refused": 35
    },
    "staff.raise": {
-    "ok": 14,
-    "refused": 32
+    "ok": 12,
+    "refused": 30
    },
    "expansion.buy": {
     "ok": 8,
     "refused": 38
    },
    "discount.apply": {
-    "ok": 15,
-    "refused": 29
+    "ok": 14,
+    "refused": 30
    },
    "build.enter": {
-    "ok": 23,
+    "ok": 24,
     "refused": 22
    },
    "build.sell-move": {
-    "ok": 2,
+    "ok": 3,
     "refused": 6
    },
    "build.E-move": {
-    "ok": 12,
+    "ok": 10,
     "refused": 13
    },
    "staff.fire": {
-    "ok": 16,
-    "refused": 19
+    "ok": 13,
+    "refused": 21
    },
    "build.undo-move": {
     "ok": 0,
@@ -4020,8 +4000,8 @@
     "refused": 6
    },
    "build.E": {
-    "ok": 2,
-    "refused": 3
+    "ok": 1,
+    "refused": 5
    },
    "build.sell": {
     "ok": 0,
@@ -4118,7 +4098,7 @@
  {
   "seed": 47,
   "days": 2,
-  "actions": 514,
+  "actions": 517,
   "saves": 55,
   "defeat": true,
   "problem": null,
@@ -4200,8 +4180,8 @@
  {
   "seed": 48,
   "days": 5,
-  "actions": 1357,
-  "saves": 138,
+  "actions": 1358,
+  "saves": 137,
   "defeat": false,
   "problem": null,
   "stats": {
@@ -4210,98 +4190,98 @@
     "refused": 0
    },
    "expansion.buy": {
-    "ok": 1,
-    "refused": 54
+    "ok": 2,
+    "refused": 47
    },
    "discount.cancel": {
-    "ok": 6,
-    "refused": 41
+    "ok": 5,
+    "refused": 45
    },
    "staff.role": {
-    "ok": 8,
-    "refused": 39
+    "ok": 14,
+    "refused": 31
    },
    "build.enter": {
-    "ok": 30,
-    "refused": 15
+    "ok": 29,
+    "refused": 16
    },
    "build.sell": {
     "ok": 0,
     "refused": 3
    },
    "price.percent": {
-    "ok": 33,
+    "ok": 35,
     "refused": 2
    },
    "staff.hire": {
-    "ok": 8,
-    "refused": 40
+    "ok": 19,
+    "refused": 33
    },
    "order.place": {
-    "ok": 16,
-    "refused": 34
+    "ok": 26,
+    "refused": 27
    },
    "staff.raise": {
-    "ok": 7,
-    "refused": 37
+    "ok": 13,
+    "refused": 30
    },
    "discount.apply": {
-    "ok": 18,
-    "refused": 41
+    "ok": 17,
+    "refused": 42
    },
    "staff.fire": {
-    "ok": 8,
-    "refused": 43
+    "ok": 19,
+    "refused": 33
    },
    "staff.rename": {
-    "ok": 9,
-    "refused": 37
+    "ok": 18,
+    "refused": 24
    },
    "build.E-move": {
-    "ok": 13,
-    "refused": 14
+    "ok": 15,
+    "refused": 9
    },
    "build.undo-move": {
     "ok": 0,
     "refused": 5
    },
    "price.set": {
-    "ok": 34,
+    "ok": 36,
     "refused": 1
    },
    "build.E": {
     "ok": 3,
-    "refused": 5
+    "refused": 6
    },
    "build.sell-move": {
     "ok": 6,
-    "refused": 6
+    "refused": 5
    },
    "build.redo": {
     "ok": 0,
-    "refused": 1
+    "refused": 3
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 5
+    "refused": 3
    }
   }
  },
  {
   "seed": 49,
-  "days": 3,
-  "actions": 806,
-  "saves": 65,
-  "defeat": true,
+  "days": 5,
+  "actions": 1306,
+  "saves": 109,
+  "defeat": false,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 6,
+    "ok": 10,
     "refused": 0
    },
    "build.enter": {
-    "ok": 20,
-    "refused": 13
+    "ok": 33,
+    "refused": 21
    },
    "build.redo": {
     "ok": 0,
@@ -4312,64 +4292,64 @@
     "refused": 5
    },
    "discount.apply": {
-    "ok": 12,
-    "refused": 21
+    "ok": 20,
+    "refused": 36
    },
    "order.place": {
-    "ok": 10,
-    "refused": 11
+    "ok": 16,
+    "refused": 27
    },
    "discount.cancel": {
-    "ok": 4,
-    "refused": 24
+    "ok": 6,
+    "refused": 40
    },
    "price.set": {
-    "ok": 23,
+    "ok": 38,
     "refused": 0
    },
    "build.undo-move": {
-    "ok": 1,
-    "refused": 2
+    "ok": 2,
+    "refused": 4
    },
    "build.E-move": {
-    "ok": 20,
-    "refused": 2
+    "ok": 36,
+    "refused": 3
    },
    "staff.hire": {
-    "ok": 13,
-    "refused": 14
+    "ok": 18,
+    "refused": 23
    },
    "expansion.buy": {
-    "ok": 19,
-    "refused": 12
+    "ok": 21,
+    "refused": 27
    },
    "price.percent": {
-    "ok": 27,
-    "refused": 2
+    "ok": 45,
+    "refused": 3
    },
    "staff.raise": {
-    "ok": 6,
-    "refused": 25
+    "ok": 9,
+    "refused": 37
    },
    "staff.fire": {
-    "ok": 13,
-    "refused": 14
+    "ok": 17,
+    "refused": 23
    },
    "staff.rename": {
-    "ok": 9,
-    "refused": 18
+    "ok": 15,
+    "refused": 27
    },
    "staff.role": {
-    "ok": 7,
-    "refused": 19
+    "ok": 11,
+    "refused": 28
    },
    "build.sell-move": {
-    "ok": 1,
-    "refused": 4
+    "ok": 3,
+    "refused": 7
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 3
+    "refused": 8
    },
    "build.E": {
     "ok": 2,
@@ -4465,188 +4445,180 @@
  },
  {
   "seed": 51,
-  "days": 5,
-  "actions": 1295,
-  "saves": 116,
-  "defeat": false,
+  "days": 2,
+  "actions": 539,
+  "saves": 57,
+  "defeat": true,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 10,
+    "ok": 4,
     "refused": 0
    },
    "order.place": {
-    "ok": 15,
-    "refused": 20
+    "ok": 9,
+    "refused": 11
    },
    "discount.apply": {
-    "ok": 16,
-    "refused": 33
+    "ok": 7,
+    "refused": 17
    },
    "staff.role": {
-    "ok": 14,
-    "refused": 36
+    "ok": 6,
+    "refused": 12
    },
    "price.percent": {
-    "ok": 35,
-    "refused": 2
+    "ok": 17,
+    "refused": 1
    },
    "expansion.buy": {
-    "ok": 9,
-    "refused": 34
+    "ok": 6,
+    "refused": 15
    },
    "discount.cancel": {
-    "ok": 2,
-    "refused": 46
+    "ok": 1,
+    "refused": 20
    },
    "staff.fire": {
-    "ok": 17,
-    "refused": 24
+    "ok": 10,
+    "refused": 4
    },
    "price.set": {
-    "ok": 49,
+    "ok": 15,
     "refused": 0
    },
    "staff.raise": {
-    "ok": 8,
-    "refused": 30
+    "ok": 4,
+    "refused": 6
    },
    "staff.hire": {
-    "ok": 17,
-    "refused": 28
+    "ok": 10,
+    "refused": 12
    },
    "build.enter": {
-    "ok": 33,
-    "refused": 21
+    "ok": 14,
+    "refused": 12
    },
    "staff.rename": {
-    "ok": 7,
-    "refused": 32
+    "ok": 4,
+    "refused": 6
    },
    "build.undo-move": {
     "ok": 0,
-    "refused": 7
+    "refused": 2
    },
    "build.sell-move": {
-    "ok": 3,
-    "refused": 7
+    "ok": 1,
+    "refused": 4
    },
    "build.E-move": {
-    "ok": 28,
-    "refused": 5
+    "ok": 8,
+    "refused": 3
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 8
+    "refused": 2
    },
    "build.E": {
     "ok": 0,
-    "refused": 8
+    "refused": 5
    },
    "build.sell": {
     "ok": 0,
+    "refused": 2
+   }
+  }
+ },
+ {
+  "seed": 52,
+  "days": 4,
+  "actions": 1067,
+  "saves": 118,
+  "defeat": true,
+  "problem": null,
+  "stats": {
+   "day.toggle": {
+    "ok": 8,
+    "refused": 0
+   },
+   "discount.cancel": {
+    "ok": 3,
+    "refused": 37
+   },
+   "staff.rename": {
+    "ok": 18,
+    "refused": 16
+   },
+   "expansion.buy": {
+    "ok": 3,
+    "refused": 36
+   },
+   "order.place": {
+    "ok": 7,
+    "refused": 27
+   },
+   "build.enter": {
+    "ok": 30,
+    "refused": 18
+   },
+   "staff.raise": {
+    "ok": 10,
+    "refused": 41
+   },
+   "staff.hire": {
+    "ok": 15,
+    "refused": 17
+   },
+   "build.E-move": {
+    "ok": 33,
+    "refused": 12
+   },
+   "staff.role": {
+    "ok": 18,
+    "refused": 16
+   },
+   "price.set": {
+    "ok": 27,
+    "refused": 1
+   },
+   "discount.apply": {
+    "ok": 12,
+    "refused": 20
+   },
+   "price.percent": {
+    "ok": 43,
+    "refused": 0
+   },
+   "staff.fire": {
+    "ok": 14,
+    "refused": 14
+   },
+   "build.sell-move": {
+    "ok": 4,
+    "refused": 13
+   },
+   "build.undo-move": {
+    "ok": 0,
     "refused": 4
    },
-   "build.undo": {
+   "build.redo-move": {
     "ok": 0,
     "refused": 3
    },
    "build.redo": {
     "ok": 0,
     "refused": 1
-   }
-  }
- },
- {
-  "seed": 52,
-  "days": 5,
-  "actions": 1334,
-  "saves": 141,
-  "defeat": false,
-  "problem": null,
-  "stats": {
-   "day.toggle": {
-    "ok": 10,
-    "refused": 0
-   },
-   "discount.cancel": {
-    "ok": 4,
-    "refused": 45
-   },
-   "staff.rename": {
-    "ok": 23,
-    "refused": 17
-   },
-   "expansion.buy": {
-    "ok": 4,
-    "refused": 48
-   },
-   "order.place": {
-    "ok": 13,
-    "refused": 36
-   },
-   "build.enter": {
-    "ok": 27,
-    "refused": 22
-   },
-   "staff.raise": {
-    "ok": 10,
-    "refused": 48
-   },
-   "staff.hire": {
-    "ok": 21,
-    "refused": 23
-   },
-   "build.E-move": {
-    "ok": 32,
-    "refused": 14
-   },
-   "staff.role": {
-    "ok": 23,
-    "refused": 25
-   },
-   "price.set": {
-    "ok": 36,
-    "refused": 1
-   },
-   "discount.apply": {
-    "ok": 16,
-    "refused": 25
-   },
-   "price.percent": {
-    "ok": 51,
-    "refused": 2
-   },
-   "staff.fire": {
-    "ok": 21,
-    "refused": 16
-   },
-   "build.sell-move": {
-    "ok": 4,
-    "refused": 11
-   },
-   "build.undo-move": {
-    "ok": 0,
-    "refused": 3
-   },
-   "build.redo-move": {
-    "ok": 0,
-    "refused": 2
    },
    "build.E": {
     "ok": 1,
     "refused": 2
-   },
-   "build.sell": {
-    "ok": 0,
-    "refused": 1
    }
   }
  },
  {
   "seed": 53,
   "days": 5,
-  "actions": 1359,
+  "actions": 1360,
   "saves": 142,
   "defeat": false,
   "problem": null,
@@ -4656,16 +4628,16 @@
     "refused": 0
    },
    "expansion.buy": {
-    "ok": 1,
-    "refused": 44
+    "ok": 3,
+    "refused": 40
    },
    "price.percent": {
-    "ok": 44,
+    "ok": 46,
     "refused": 1
    },
    "staff.rename": {
     "ok": 8,
-    "refused": 36
+    "refused": 33
    },
    "staff.fire": {
     "ok": 10,
@@ -4673,7 +4645,7 @@
    },
    "discount.apply": {
     "ok": 18,
-    "refused": 39
+    "refused": 41
    },
    "build.enter": {
     "ok": 27,
@@ -4681,46 +4653,46 @@
    },
    "discount.cancel": {
     "ok": 3,
-    "refused": 37
+    "refused": 36
    },
    "build.redo-move": {
     "ok": 0,
     "refused": 10
    },
    "build.sell-move": {
-    "ok": 5,
-    "refused": 9
+    "ok": 6,
+    "refused": 7
    },
    "order.place": {
-    "ok": 14,
-    "refused": 29
+    "ok": 10,
+    "refused": 31
    },
    "staff.hire": {
     "ok": 10,
-    "refused": 34
+    "refused": 33
    },
    "staff.raise": {
-    "ok": 3,
+    "ok": 4,
     "refused": 44
    },
    "staff.role": {
     "ok": 6,
-    "refused": 47
+    "refused": 48
    },
    "build.E-move": {
-    "ok": 5,
-    "refused": 20
+    "ok": 2,
+    "refused": 22
    },
    "price.set": {
-    "ok": 39,
+    "ok": 42,
     "refused": 1
    },
    "build.undo-move": {
-    "ok": 0,
-    "refused": 8
+    "ok": 1,
+    "refused": 7
    },
    "build.E": {
-    "ok": 1,
+    "ok": 0,
     "refused": 6
    },
    "build.redo": {
@@ -4729,16 +4701,16 @@
    },
    "build.sell": {
     "ok": 0,
-    "refused": 1
+    "refused": 4
    }
   }
  },
  {
   "seed": 54,
   "days": 5,
-  "actions": 1324,
-  "saves": 119,
-  "defeat": true,
+  "actions": 1323,
+  "saves": 118,
+  "defeat": false,
   "problem": null,
   "stats": {
    "day.toggle": {
@@ -4746,56 +4718,56 @@
     "refused": 0
    },
    "staff.hire": {
-    "ok": 21,
-    "refused": 14
+    "ok": 17,
+    "refused": 20
    },
    "order.place": {
-    "ok": 22,
-    "refused": 16
+    "ok": 20,
+    "refused": 18
    },
    "discount.apply": {
-    "ok": 16,
-    "refused": 38
+    "ok": 15,
+    "refused": 40
    },
    "build.enter": {
-    "ok": 35,
-    "refused": 14
+    "ok": 33,
+    "refused": 16
    },
    "build.sell-move": {
     "ok": 6,
-    "refused": 6
+    "refused": 5
    },
    "build.E-move": {
-    "ok": 31,
-    "refused": 2
+    "ok": 32,
+    "refused": 1
    },
    "staff.raise": {
-    "ok": 15,
-    "refused": 39
+    "ok": 12,
+    "refused": 44
    },
    "staff.rename": {
     "ok": 22,
-    "refused": 26
+    "refused": 28
    },
    "price.set": {
-    "ok": 48,
-    "refused": 0
+    "ok": 44,
+    "refused": 1
    },
    "staff.role": {
     "ok": 13,
-    "refused": 26
+    "refused": 27
    },
    "staff.fire": {
-    "ok": 21,
-    "refused": 30
+    "ok": 17,
+    "refused": 31
    },
    "discount.cancel": {
-    "ok": 3,
-    "refused": 50
+    "ok": 2,
+    "refused": 52
    },
    "expansion.buy": {
     "ok": 19,
-    "refused": 25
+    "refused": 26
    },
    "build.redo": {
     "ok": 0,
@@ -4803,19 +4775,19 @@
    },
    "build.sell": {
     "ok": 0,
-    "refused": 6
+    "refused": 4
    },
    "build.E": {
-    "ok": 12,
-    "refused": 3
+    "ok": 9,
+    "refused": 7
    },
    "price.percent": {
     "ok": 44,
-    "refused": 2
+    "refused": 1
    },
    "build.undo-move": {
     "ok": 1,
-    "refused": 2
+    "refused": 3
    },
    "build.redo-move": {
     "ok": 0,
@@ -4823,15 +4795,15 @@
    },
    "build.undo": {
     "ok": 0,
-    "refused": 3
+    "refused": 1
    }
   }
  },
  {
   "seed": 55,
   "days": 5,
-  "actions": 1351,
-  "saves": 149,
+  "actions": 1342,
+  "saves": 150,
   "defeat": false,
   "problem": null,
   "stats": {
@@ -4841,30 +4813,30 @@
    },
    "discount.apply": {
     "ok": 17,
-    "refused": 28
+    "refused": 27
    },
    "order.place": {
-    "ok": 12,
+    "ok": 10,
     "refused": 34
    },
    "discount.cancel": {
     "ok": 3,
-    "refused": 40
+    "refused": 39
    },
    "expansion.buy": {
     "ok": 0,
     "refused": 44
    },
    "build.enter": {
-    "ok": 37,
+    "ok": 36,
     "refused": 16
    },
    "build.E-move": {
-    "ok": 24,
-    "refused": 15
+    "ok": 26,
+    "refused": 14
    },
    "price.set": {
-    "ok": 48,
+    "ok": 45,
     "refused": 3
    },
    "staff.role": {
@@ -4872,15 +4844,15 @@
     "refused": 36
    },
    "price.percent": {
-    "ok": 53,
+    "ok": 54,
     "refused": 4
    },
    "staff.raise": {
-    "ok": 3,
-    "refused": 50
+    "ok": 4,
+    "refused": 49
    },
    "staff.rename": {
-    "ok": 3,
+    "ok": 4,
     "refused": 48
    },
    "build.redo-move": {
@@ -4892,30 +4864,30 @@
     "refused": 10
    },
    "staff.fire": {
-    "ok": 5,
+    "ok": 7,
     "refused": 35
    },
    "staff.hire": {
-    "ok": 5,
-    "refused": 44
+    "ok": 7,
+    "refused": 41
    },
    "build.undo-move": {
     "ok": 1,
-    "refused": 5
+    "refused": 6
    },
    "build.E": {
     "ok": 1,
-    "refused": 12
+    "refused": 9
    },
-   "build.sell": {
+   "build.redo": {
     "ok": 0,
-    "refused": 1
+    "refused": 2
    },
    "build.undo": {
     "ok": 0,
     "refused": 2
    },
-   "build.redo": {
+   "build.sell": {
     "ok": 0,
     "refused": 1
    }
@@ -4923,103 +4895,9 @@
  },
  {
   "seed": 56,
-  "days": 4,
-  "actions": 1069,
-  "saves": 102,
-  "defeat": true,
-  "problem": null,
-  "stats": {
-   "day.toggle": {
-    "ok": 8,
-    "refused": 0
-   },
-   "expansion.buy": {
-    "ok": 1,
-    "refused": 40
-   },
-   "discount.apply": {
-    "ok": 16,
-    "refused": 21
-   },
-   "staff.role": {
-    "ok": 5,
-    "refused": 43
-   },
-   "build.enter": {
-    "ok": 28,
-    "refused": 14
-   },
-   "staff.raise": {
-    "ok": 3,
-    "refused": 35
-   },
-   "order.place": {
-    "ok": 14,
-    "refused": 41
-   },
-   "staff.fire": {
-    "ok": 8,
-    "refused": 24
-   },
-   "build.E": {
-    "ok": 2,
-    "refused": 11
-   },
-   "price.percent": {
-    "ok": 32,
-    "refused": 2
-   },
-   "price.set": {
-    "ok": 33,
-    "refused": 1
-   },
-   "discount.cancel": {
-    "ok": 5,
-    "refused": 28
-   },
-   "staff.hire": {
-    "ok": 8,
-    "refused": 31
-   },
-   "staff.rename": {
-    "ok": 4,
-    "refused": 25
-   },
-   "build.sell": {
-    "ok": 0,
-    "refused": 2
-   },
-   "build.E-move": {
-    "ok": 10,
-    "refused": 10
-   },
-   "build.sell-move": {
-    "ok": 2,
-    "refused": 9
-   },
-   "build.undo": {
-    "ok": 0,
-    "refused": 2
-   },
-   "build.undo-move": {
-    "ok": 0,
-    "refused": 2
-   },
-   "build.redo-move": {
-    "ok": 0,
-    "refused": 6
-   },
-   "build.redo": {
-    "ok": 0,
-    "refused": 1
-   }
-  }
- },
- {
-  "seed": 57,
   "days": 5,
-  "actions": 1335,
-  "saves": 141,
+  "actions": 1316,
+  "saves": 130,
   "defeat": false,
   "problem": null,
   "stats": {
@@ -5027,88 +4905,166 @@
     "ok": 10,
     "refused": 0
    },
-   "order.place": {
-    "ok": 12,
-    "refused": 34
+   "expansion.buy": {
+    "ok": 0,
+    "refused": 48
    },
    "discount.apply": {
-    "ok": 13,
-    "refused": 27
-   },
-   "build.enter": {
-    "ok": 26,
-    "refused": 21
+    "ok": 19,
+    "refused": 28
    },
    "staff.role": {
-    "ok": 16,
-    "refused": 36
+    "ok": 5,
+    "refused": 50
    },
-   "staff.hire": {
-    "ok": 8,
-    "refused": 42
+   "build.enter": {
+    "ok": 33,
+    "refused": 20
    },
-   "expansion.buy": {
-    "ok": 1,
-    "refused": 42
+   "staff.raise": {
+    "ok": 3,
+    "refused": 44
    },
-   "price.percent": {
-    "ok": 45,
-    "refused": 1
+   "order.place": {
+    "ok": 13,
+    "refused": 49
    },
    "staff.fire": {
-    "ok": 8,
-    "refused": 34
-   },
-   "staff.rename": {
-    "ok": 14,
+    "ok": 7,
     "refused": 32
    },
+   "build.E": {
+    "ok": 3,
+    "refused": 14
+   },
+   "price.percent": {
+    "ok": 43,
+    "refused": 3
+   },
    "price.set": {
-    "ok": 37,
+    "ok": 41,
     "refused": 1
    },
    "discount.cancel": {
-    "ok": 3,
-    "refused": 46
-   },
-   "staff.raise": {
     "ok": 5,
+    "refused": 35
+   },
+   "staff.hire": {
+    "ok": 7,
     "refused": 39
    },
-   "build.sell-move": {
-    "ok": 5,
-    "refused": 12
-   },
-   "build.undo-move": {
-    "ok": 1,
-    "refused": 6
-   },
-   "build.E-move": {
-    "ok": 10,
-    "refused": 11
-   },
-   "build.E": {
-    "ok": 1,
-    "refused": 3
-   },
-   "build.redo": {
-    "ok": 0,
-    "refused": 1
+   "staff.rename": {
+    "ok": 4,
+    "refused": 31
    },
    "build.sell": {
     "ok": 0,
-    "refused": 1
+    "refused": 2
+   },
+   "build.E-move": {
+    "ok": 13,
+    "refused": 11
+   },
+   "build.sell-move": {
+    "ok": 3,
+    "refused": 14
+   },
+   "build.undo": {
+    "ok": 0,
+    "refused": 3
+   },
+   "build.undo-move": {
+    "ok": 0,
+    "refused": 2
    },
    "build.redo-move": {
     "ok": 0,
+    "refused": 7
+   },
+   "build.redo": {
+    "ok": 0,
+    "refused": 2
+   }
+  }
+ },
+ {
+  "seed": 57,
+  "days": 1,
+  "actions": 284,
+  "saves": 25,
+  "defeat": true,
+  "problem": null,
+  "stats": {
+   "day.toggle": {
+    "ok": 2,
+    "refused": 0
+   },
+   "order.place": {
+    "ok": 4,
+    "refused": 11
+   },
+   "discount.apply": {
+    "ok": 4,
+    "refused": 6
+   },
+   "build.enter": {
+    "ok": 4,
+    "refused": 4
+   },
+   "staff.role": {
+    "ok": 8,
+    "refused": 6
+   },
+   "staff.hire": {
+    "ok": 4,
+    "refused": 8
+   },
+   "expansion.buy": {
+    "ok": 0,
+    "refused": 8
+   },
+   "price.percent": {
+    "ok": 11,
+    "refused": 0
+   },
+   "staff.fire": {
+    "ok": 4,
     "refused": 1
+   },
+   "staff.rename": {
+    "ok": 6,
+    "refused": 6
+   },
+   "price.set": {
+    "ok": 4,
+    "refused": 0
+   },
+   "discount.cancel": {
+    "ok": 1,
+    "refused": 11
+   },
+   "staff.raise": {
+    "ok": 2,
+    "refused": 5
+   },
+   "build.sell-move": {
+    "ok": 1,
+    "refused": 1
+   },
+   "build.undo-move": {
+    "ok": 0,
+    "refused": 1
+   },
+   "build.E-move": {
+    "ok": 3,
+    "refused": 0
    }
   }
  },
  {
   "seed": 58,
   "days": 1,
-  "actions": 261,
+  "actions": 263,
   "saves": 29,
   "defeat": true,
   "problem": null,
@@ -5175,7 +5131,7 @@
    },
    "order.place": {
     "ok": 4,
-    "refused": 3
+    "refused": 4
    },
    "build.E": {
     "ok": 1,
@@ -5189,81 +5145,93 @@
  },
  {
   "seed": 59,
-  "days": 2,
-  "actions": 519,
-  "saves": 50,
-  "defeat": true,
+  "days": 5,
+  "actions": 1330,
+  "saves": 147,
+  "defeat": false,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 4,
+    "ok": 10,
     "refused": 0
    },
    "discount.cancel": {
-    "ok": 3,
-    "refused": 13
+    "ok": 7,
+    "refused": 35
    },
    "staff.fire": {
-    "ok": 4,
-    "refused": 17
+    "ok": 10,
+    "refused": 42
    },
    "discount.apply": {
-    "ok": 7,
-    "refused": 7
+    "ok": 17,
+    "refused": 26
    },
    "price.percent": {
-    "ok": 12,
+    "ok": 33,
     "refused": 2
    },
    "staff.hire": {
-    "ok": 4,
-    "refused": 15
+    "ok": 10,
+    "refused": 32
    },
    "staff.raise": {
-    "ok": 2,
-    "refused": 12
+    "ok": 5,
+    "refused": 38
    },
    "order.place": {
-    "ok": 10,
-    "refused": 5
+    "ok": 18,
+    "refused": 28
    },
    "staff.rename": {
-    "ok": 3,
-    "refused": 13
+    "ok": 8,
+    "refused": 30
    },
    "build.enter": {
-    "ok": 9,
-    "refused": 5
+    "ok": 30,
+    "refused": 18
    },
    "build.sell-move": {
-    "ok": 2,
-    "refused": 6
+    "ok": 3,
+    "refused": 11
    },
    "price.set": {
-    "ok": 14,
+    "ok": 27,
     "refused": 0
    },
    "staff.role": {
-    "ok": 4,
-    "refused": 14
+    "ok": 9,
+    "refused": 38
    },
    "expansion.buy": {
-    "ok": 0,
-    "refused": 16
+    "ok": 4,
+    "refused": 34
    },
    "build.E-move": {
-    "ok": 3,
-    "refused": 2
+    "ok": 8,
+    "refused": 27
    },
    "build.undo-move": {
     "ok": 1,
-    "refused": 1
+    "refused": 4
    },
    "build.E": {
-    "ok": 0,
-    "refused": 3
+    "ok": 1,
+    "refused": 8
    },
    "build.sell": {
+    "ok": 0,
+    "refused": 5
+   },
+   "build.redo-move": {
+    "ok": 0,
+    "refused": 5
+   },
+   "build.redo": {
+    "ok": 0,
+    "refused": 2
+   },
+   "build.undo": {
     "ok": 0,
     "refused": 1
    }
@@ -5272,9 +5240,9 @@
  {
   "seed": 60,
   "days": 5,
-  "actions": 1257,
+  "actions": 1256,
   "saves": 108,
-  "defeat": true,
+  "defeat": false,
   "problem": null,
   "stats": {
    "day.toggle": {
@@ -5294,32 +5262,32 @@
     "refused": 2
    },
    "expansion.buy": {
-    "ok": 8,
-    "refused": 34
+    "ok": 11,
+    "refused": 31
    },
    "staff.rename": {
     "ok": 9,
     "refused": 32
    },
    "price.set": {
-    "ok": 44,
+    "ok": 43,
     "refused": 1
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 8
+    "refused": 9
    },
    "staff.fire": {
     "ok": 9,
-    "refused": 37
+    "refused": 36
    },
    "discount.cancel": {
     "ok": 5,
-    "refused": 30
+    "refused": 31
    },
    "order.place": {
-    "ok": 19,
-    "refused": 19
+    "ok": 17,
+    "refused": 21
    },
    "staff.raise": {
     "ok": 4,
@@ -5346,8 +5314,8 @@
     "refused": 6
    },
    "build.E": {
-    "ok": 2,
-    "refused": 1
+    "ok": 1,
+    "refused": 4
    },
    "build.sell": {
     "ok": 0,
@@ -5361,67 +5329,67 @@
  },
  {
   "seed": 61,
-  "days": 5,
-  "actions": 1338,
-  "saves": 117,
-  "defeat": false,
+  "days": 3,
+  "actions": 806,
+  "saves": 72,
+  "defeat": true,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 10,
+    "ok": 6,
     "refused": 0
    },
    "staff.rename": {
-    "ok": 28,
-    "refused": 24
+    "ok": 16,
+    "refused": 11
    },
    "discount.cancel": {
-    "ok": 2,
-    "refused": 44
-   },
-   "price.percent": {
-    "ok": 34,
-    "refused": 2
-   },
-   "order.place": {
-    "ok": 25,
-    "refused": 21
-   },
-   "staff.fire": {
-    "ok": 20,
-    "refused": 27
-   },
-   "staff.role": {
-    "ok": 18,
+    "ok": 1,
     "refused": 28
    },
-   "build.enter": {
-    "ok": 28,
+   "price.percent": {
+    "ok": 17,
+    "refused": 1
+   },
+   "order.place": {
+    "ok": 18,
+    "refused": 13
+   },
+   "staff.fire": {
+    "ok": 14,
+    "refused": 18
+   },
+   "staff.role": {
+    "ok": 9,
     "refused": 22
+   },
+   "build.enter": {
+    "ok": 10,
+    "refused": 13
    },
    "build.E": {
     "ok": 4,
-    "refused": 4
+    "refused": 2
    },
    "discount.apply": {
-    "ok": 17,
-    "refused": 36
+    "ok": 10,
+    "refused": 28
    },
    "staff.hire": {
-    "ok": 22,
-    "refused": 23
+    "ok": 14,
+    "refused": 16
    },
    "expansion.buy": {
-    "ok": 19,
-    "refused": 26
+    "ok": 18,
+    "refused": 15
    },
    "staff.raise": {
-    "ok": 10,
-    "refused": 36
+    "ok": 6,
+    "refused": 21
    },
    "price.set": {
-    "ok": 42,
-    "refused": 1
+    "ok": 24,
+    "refused": 0
    },
    "build.undo": {
     "ok": 0,
@@ -5429,25 +5397,17 @@
    },
    "build.sell": {
     "ok": 0,
-    "refused": 6
+    "refused": 3
    },
    "build.E-move": {
-    "ok": 21,
-    "refused": 7
-   },
-   "build.sell-move": {
-    "ok": 3,
-    "refused": 11
-   },
-   "build.undo-move": {
-    "ok": 0,
-    "refused": 4
-   },
-   "build.redo-move": {
-    "ok": 0,
+    "ok": 4,
     "refused": 1
    },
-   "build.redo": {
+   "build.sell-move": {
+    "ok": 2,
+    "refused": 4
+   },
+   "build.undo-move": {
     "ok": 0,
     "refused": 1
    }
@@ -5455,95 +5415,71 @@
  },
  {
   "seed": 62,
-  "days": 5,
-  "actions": 1309,
-  "saves": 116,
-  "defeat": false,
+  "days": 2,
+  "actions": 528,
+  "saves": 50,
+  "defeat": true,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 10,
+    "ok": 4,
     "refused": 0
    },
    "staff.fire": {
-    "ok": 14,
-    "refused": 31
-   },
-   "staff.hire": {
-    "ok": 14,
-    "refused": 30
-   },
-   "build.enter": {
-    "ok": 25,
-    "refused": 19
-   },
-   "build.E-move": {
-    "ok": 15,
-    "refused": 6
-   },
-   "price.percent": {
-    "ok": 35,
-    "refused": 5
-   },
-   "staff.rename": {
-    "ok": 13,
-    "refused": 38
-   },
-   "discount.apply": {
-    "ok": 14,
-    "refused": 27
-   },
-   "order.place": {
-    "ok": 12,
-    "refused": 28
-   },
-   "discount.cancel": {
-    "ok": 6,
-    "refused": 36
-   },
-   "expansion.buy": {
-    "ok": 13,
-    "refused": 37
-   },
-   "staff.role": {
-    "ok": 11,
-    "refused": 35
-   },
-   "staff.raise": {
-    "ok": 6,
-    "refused": 40
-   },
-   "build.E": {
-    "ok": 3,
-    "refused": 4
-   },
-   "price.set": {
-    "ok": 41,
-    "refused": 1
-   },
-   "build.undo": {
-    "ok": 0,
-    "refused": 1
-   },
-   "build.sell": {
-    "ok": 0,
-    "refused": 2
-   },
-   "build.sell-move": {
-    "ok": 2,
+    "ok": 9,
     "refused": 7
    },
-   "build.undo-move": {
+   "staff.hire": {
+    "ok": 9,
+    "refused": 12
+   },
+   "build.enter": {
+    "ok": 9,
+    "refused": 8
+   },
+   "build.E-move": {
+    "ok": 5,
+    "refused": 5
+   },
+   "price.percent": {
+    "ok": 17,
+    "refused": 2
+   },
+   "staff.rename": {
+    "ok": 9,
+    "refused": 12
+   },
+   "discount.apply": {
+    "ok": 4,
+    "refused": 4
+   },
+   "order.place": {
+    "ok": 4,
+    "refused": 12
+   },
+   "discount.cancel": {
+    "ok": 2,
+    "refused": 20
+   },
+   "expansion.buy": {
+    "ok": 9,
+    "refused": 11
+   },
+   "staff.role": {
+    "ok": 8,
+    "refused": 8
+   },
+   "staff.raise": {
+    "ok": 5,
+    "refused": 17
+   },
+   "build.E": {
     "ok": 1,
     "refused": 2
    },
-   "build.redo-move": {
-    "ok": 0,
-    "refused": 5
-   },
-   "build.redo": {
-    "ok": 0,
-    "refused": 1
+   "price.set": {
+    "ok": 17,
+    "refused": 0
    }
   }
  },
@@ -5564,20 +5500,20 @@
     "refused": 2
    },
    "order.place": {
-    "ok": 19,
-    "refused": 30
+    "ok": 18,
+    "refused": 31
    },
    "staff.fire": {
     "ok": 18,
-    "refused": 28
+    "refused": 27
    },
    "staff.rename": {
-    "ok": 14,
+    "ok": 12,
     "refused": 35
    },
    "staff.role": {
     "ok": 12,
-    "refused": 27
+    "refused": 28
    },
    "staff.hire": {
     "ok": 18,
@@ -5585,7 +5521,7 @@
    },
    "staff.raise": {
     "ok": 8,
-    "refused": 32
+    "refused": 33
    },
    "discount.apply": {
     "ok": 18,
@@ -5593,27 +5529,27 @@
    },
    "expansion.buy": {
     "ok": 6,
-    "refused": 38
+    "refused": 37
    },
    "discount.cancel": {
     "ok": 4,
-    "refused": 45
+    "refused": 47
    },
    "build.enter": {
     "ok": 22,
     "refused": 23
    },
    "price.percent": {
-    "ok": 40,
+    "ok": 39,
     "refused": 1
    },
    "build.E-move": {
-    "ok": 25,
+    "ok": 26,
     "refused": 9
    },
    "build.sell-move": {
     "ok": 2,
-    "refused": 10
+    "refused": 9
    },
    "build.E": {
     "ok": 1,
@@ -5643,95 +5579,9 @@
  },
  {
   "seed": 64,
-  "days": 4,
-  "actions": 1044,
-  "saves": 112,
-  "defeat": true,
-  "problem": null,
-  "stats": {
-   "day.toggle": {
-    "ok": 8,
-    "refused": 0
-   },
-   "order.place": {
-    "ok": 12,
-    "refused": 22
-   },
-   "expansion.buy": {
-    "ok": 5,
-    "refused": 34
-   },
-   "price.set": {
-    "ok": 34,
-    "refused": 0
-   },
-   "build.enter": {
-    "ok": 21,
-    "refused": 10
-   },
-   "build.sell-move": {
-    "ok": 1,
-    "refused": 10
-   },
-   "build.E-move": {
-    "ok": 28,
-    "refused": 4
-   },
-   "build.redo-move": {
-    "ok": 0,
-    "refused": 2
-   },
-   "price.percent": {
-    "ok": 34,
-    "refused": 1
-   },
-   "staff.role": {
-    "ok": 6,
-    "refused": 25
-   },
-   "discount.cancel": {
-    "ok": 3,
-    "refused": 31
-   },
-   "discount.apply": {
-    "ok": 14,
-    "refused": 14
-   },
-   "staff.raise": {
-    "ok": 4,
-    "refused": 22
-   },
-   "staff.rename": {
-    "ok": 10,
-    "refused": 21
-   },
-   "staff.fire": {
-    "ok": 8,
-    "refused": 34
-   },
-   "staff.hire": {
-    "ok": 8,
-    "refused": 28
-   },
-   "build.undo-move": {
-    "ok": 0,
-    "refused": 1
-   },
-   "build.sell": {
-    "ok": 0,
-    "refused": 3
-   },
-   "build.E": {
-    "ok": 0,
-    "refused": 3
-   }
-  }
- },
- {
-  "seed": 65,
   "days": 5,
-  "actions": 1363,
-  "saves": 144,
+  "actions": 1312,
+  "saves": 132,
   "defeat": false,
   "problem": null,
   "stats": {
@@ -5739,41 +5589,135 @@
     "ok": 10,
     "refused": 0
    },
-   "discount.cancel": {
-    "ok": 1,
-    "refused": 41
-   },
-   "staff.role": {
-    "ok": 16,
-    "refused": 33
-   },
-   "build.enter": {
-    "ok": 25,
-    "refused": 19
-   },
-   "staff.rename": {
-    "ok": 18,
-    "refused": 18
-   },
    "order.place": {
-    "ok": 33,
-    "refused": 21
-   },
-   "staff.hire": {
-    "ok": 24,
-    "refused": 13
-   },
-   "staff.raise": {
-    "ok": 10,
-    "refused": 31
+    "ok": 9,
+    "refused": 29
    },
    "expansion.buy": {
+    "ok": 7,
+    "refused": 36
+   },
+   "price.set": {
+    "ok": 41,
+    "refused": 0
+   },
+   "build.enter": {
+    "ok": 26,
+    "refused": 13
+   },
+   "build.sell-move": {
+    "ok": 1,
+    "refused": 11
+   },
+   "build.E-move": {
+    "ok": 32,
+    "refused": 5
+   },
+   "build.redo-move": {
+    "ok": 0,
+    "refused": 3
+   },
+   "price.percent": {
+    "ok": 46,
+    "refused": 1
+   },
+   "staff.role": {
+    "ok": 13,
+    "refused": 28
+   },
+   "discount.cancel": {
+    "ok": 3,
+    "refused": 46
+   },
+   "discount.apply": {
     "ok": 16,
-    "refused": 38
+    "refused": 30
+   },
+   "staff.raise": {
+    "ok": 7,
+    "refused": 32
+   },
+   "staff.rename": {
+    "ok": 17,
+    "refused": 18
    },
    "staff.fire": {
-    "ok": 24,
-    "refused": 22
+    "ok": 13,
+    "refused": 37
+   },
+   "staff.hire": {
+    "ok": 13,
+    "refused": 32
+   },
+   "build.undo-move": {
+    "ok": 0,
+    "refused": 2
+   },
+   "build.sell": {
+    "ok": 0,
+    "refused": 4
+   },
+   "build.E": {
+    "ok": 0,
+    "refused": 2
+   },
+   "build.redo": {
+    "ok": 0,
+    "refused": 2
+   },
+   "build.undo": {
+    "ok": 0,
+    "refused": 1
+   }
+  }
+ },
+ {
+  "seed": 65,
+  "days": 3,
+  "actions": 844,
+  "saves": 87,
+  "defeat": true,
+  "problem": null,
+  "stats": {
+   "day.toggle": {
+    "ok": 6,
+    "refused": 0
+   },
+   "discount.cancel": {
+    "ok": 2,
+    "refused": 23
+   },
+   "staff.role": {
+    "ok": 8,
+    "refused": 21
+   },
+   "build.enter": {
+    "ok": 19,
+    "refused": 14
+   },
+   "staff.rename": {
+    "ok": 12,
+    "refused": 10
+   },
+   "order.place": {
+    "ok": 16,
+    "refused": 19
+   },
+   "staff.hire": {
+    "ok": 13,
+    "refused": 9
+   },
+   "staff.raise": {
+    "ok": 6,
+    "refused": 21
+   },
+   "expansion.buy": {
+    "ok": 15,
+    "refused": 20
+   },
+   "staff.fire": {
+    "ok": 13,
+    "refused": 11
    },
    "build.redo": {
     "ok": 0,
@@ -5784,28 +5728,28 @@
     "refused": 1
    },
    "price.percent": {
-    "ok": 44,
-    "refused": 2
+    "ok": 28,
+    "refused": 1
    },
    "build.E-move": {
-    "ok": 24,
-    "refused": 7
+    "ok": 17,
+    "refused": 6
    },
    "price.set": {
-    "ok": 52,
+    "ok": 35,
     "refused": 0
    },
    "build.sell-move": {
     "ok": 2,
-    "refused": 11
+    "refused": 6
    },
    "discount.apply": {
-    "ok": 13,
-    "refused": 35
+    "ok": 9,
+    "refused": 19
    },
    "build.undo-move": {
     "ok": 0,
-    "refused": 6
+    "refused": 4
    },
    "build.redo-move": {
     "ok": 0,
@@ -5820,8 +5764,8 @@
  {
   "seed": 66,
   "days": 5,
-  "actions": 1346,
-  "saves": 128,
+  "actions": 1342,
+  "saves": 127,
   "defeat": false,
   "problem": null,
   "stats": {
@@ -5831,26 +5775,26 @@
    },
    "discount.cancel": {
     "ok": 6,
-    "refused": 44
+    "refused": 42
    },
    "staff.fire": {
-    "ok": 21,
-    "refused": 35
+    "ok": 19,
+    "refused": 32
    },
    "staff.rename": {
-    "ok": 20,
-    "refused": 20
+    "ok": 19,
+    "refused": 21
    },
    "expansion.buy": {
-    "ok": 17,
-    "refused": 19
+    "ok": 16,
+    "refused": 23
    },
    "staff.role": {
     "ok": 20,
-    "refused": 34
+    "refused": 35
    },
    "price.set": {
-    "ok": 45,
+    "ok": 46,
     "refused": 1
    },
    "discount.apply": {
@@ -5858,7 +5802,7 @@
     "refused": 37
    },
    "price.percent": {
-    "ok": 34,
+    "ok": 35,
     "refused": 4
    },
    "staff.raise": {
@@ -5866,8 +5810,8 @@
     "refused": 35
    },
    "build.enter": {
-    "ok": 29,
-    "refused": 14
+    "ok": 28,
+    "refused": 13
    },
    "build.E": {
     "ok": 2,
@@ -5878,15 +5822,15 @@
     "refused": 2
    },
    "order.place": {
-    "ok": 23,
-    "refused": 10
+    "ok": 21,
+    "refused": 13
    },
    "staff.hire": {
-    "ok": 21,
-    "refused": 26
+    "ok": 19,
+    "refused": 28
    },
    "build.E-move": {
-    "ok": 32,
+    "ok": 31,
     "refused": 7
    },
    "build.sell-move": {
@@ -5905,89 +5849,81 @@
  },
  {
   "seed": 67,
-  "days": 4,
-  "actions": 1086,
-  "saves": 118,
+  "days": 2,
+  "actions": 538,
+  "saves": 61,
   "defeat": true,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 8,
+    "ok": 4,
     "refused": 0
    },
    "staff.raise": {
-    "ok": 6,
-    "refused": 35
+    "ok": 2,
+    "refused": 16
    },
    "staff.rename": {
-    "ok": 7,
-    "refused": 33
+    "ok": 0,
+    "refused": 17
    },
    "order.place": {
-    "ok": 13,
-    "refused": 26
+    "ok": 6,
+    "refused": 17
    },
    "staff.hire": {
-    "ok": 9,
-    "refused": 28
+    "ok": 3,
+    "refused": 17
    },
    "discount.apply": {
-    "ok": 11,
-    "refused": 18
+    "ok": 5,
+    "refused": 11
    },
    "staff.fire": {
-    "ok": 9,
-    "refused": 35
+    "ok": 3,
+    "refused": 20
    },
    "discount.cancel": {
-    "ok": 1,
-    "refused": 30
+    "ok": 0,
+    "refused": 18
    },
    "build.enter": {
-    "ok": 31,
-    "refused": 15
+    "ok": 13,
+    "refused": 7
    },
    "price.percent": {
-    "ok": 38,
-    "refused": 2
+    "ok": 23,
+    "refused": 0
    },
    "staff.role": {
-    "ok": 9,
-    "refused": 29
+    "ok": 3,
+    "refused": 15
    },
    "build.E-move": {
-    "ok": 30,
+    "ok": 13,
     "refused": 4
    },
    "build.sell": {
     "ok": 0,
-    "refused": 3
+    "refused": 1
    },
    "price.set": {
-    "ok": 38,
+    "ok": 17,
     "refused": 0
    },
    "build.sell-move": {
-    "ok": 3,
-    "refused": 6
+    "ok": 2,
+    "refused": 3
    },
    "expansion.buy": {
-    "ok": 3,
-    "refused": 28
+    "ok": 0,
+    "refused": 16
    },
    "build.undo-move": {
     "ok": 0,
-    "refused": 8
+    "refused": 2
    },
    "build.redo-move": {
-    "ok": 0,
-    "refused": 7
-   },
-   "build.E": {
-    "ok": 3,
-    "refused": 3
-   },
-   "build.redo": {
     "ok": 0,
     "refused": 1
    }
@@ -5995,85 +5931,89 @@
  },
  {
   "seed": 68,
-  "days": 3,
-  "actions": 797,
-  "saves": 89,
+  "days": 5,
+  "actions": 1332,
+  "saves": 143,
   "defeat": true,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 6,
+    "ok": 10,
     "refused": 0
    },
    "discount.cancel": {
-    "ok": 0,
-    "refused": 24
+    "ok": 1,
+    "refused": 40
    },
    "staff.rename": {
-    "ok": 12,
-    "refused": 23
+    "ok": 7,
+    "refused": 47
    },
    "discount.apply": {
-    "ok": 8,
-    "refused": 17
+    "ok": 14,
+    "refused": 22
    },
    "staff.hire": {
     "ok": 9,
-    "refused": 24
+    "refused": 33
    },
    "expansion.buy": {
-    "ok": 2,
-    "refused": 18
+    "ok": 1,
+    "refused": 36
    },
    "build.enter": {
-    "ok": 17,
-    "refused": 12
+    "ok": 27,
+    "refused": 19
    },
    "build.E-move": {
-    "ok": 16,
-    "refused": 5
+    "ok": 25,
+    "refused": 9
    },
    "build.undo-move": {
     "ok": 1,
-    "refused": 5
+    "refused": 10
    },
    "staff.role": {
-    "ok": 14,
-    "refused": 25
+    "ok": 9,
+    "refused": 50
    },
    "staff.fire": {
     "ok": 9,
-    "refused": 20
+    "refused": 35
    },
    "order.place": {
-    "ok": 9,
-    "refused": 14
+    "ok": 14,
+    "refused": 35
    },
    "price.percent": {
-    "ok": 29,
+    "ok": 48,
     "refused": 0
    },
    "price.set": {
-    "ok": 30,
-    "refused": 2
+    "ok": 50,
+    "refused": 1
    },
    "build.redo": {
     "ok": 0,
     "refused": 1
    },
    "build.E": {
-    "ok": 2,
-    "refused": 2
+    "ok": 1,
+    "refused": 6
    },
    "staff.raise": {
-    "ok": 3,
-    "refused": 21
+    "ok": 2,
+    "refused": 42
    },
    "build.sell-move": {
     "ok": 2,
-    "refused": 3
+    "refused": 7
    },
    "build.redo-move": {
+    "ok": 0,
+    "refused": 4
+   },
+   "build.sell": {
     "ok": 0,
     "refused": 2
    }
@@ -6082,7 +6022,7 @@
  {
   "seed": 69,
   "days": 5,
-  "actions": 1364,
+  "actions": 1362,
   "saves": 133,
   "defeat": false,
   "problem": null,
@@ -6092,8 +6032,8 @@
     "refused": 0
    },
    "staff.rename": {
-    "ok": 11,
-    "refused": 42
+    "ok": 15,
+    "refused": 43
    },
    "price.percent": {
     "ok": 48,
@@ -6101,137 +6041,133 @@
    },
    "build.enter": {
     "ok": 25,
-    "refused": 15
+    "refused": 14
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 6
+    "refused": 7
    },
    "build.E-move": {
     "ok": 24,
-    "refused": 11
+    "refused": 9
    },
    "price.set": {
-    "ok": 45,
+    "ok": 48,
     "refused": 1
    },
    "expansion.buy": {
-    "ok": 2,
-    "refused": 41
-   },
-   "staff.hire": {
-    "ok": 14,
-    "refused": 34
-   },
-   "order.place": {
-    "ok": 26,
-    "refused": 29
-   },
-   "staff.raise": {
-    "ok": 5,
-    "refused": 53
-   },
-   "staff.role": {
-    "ok": 12,
-    "refused": 33
-   },
-   "staff.fire": {
-    "ok": 14,
-    "refused": 32
-   },
-   "build.sell-move": {
-    "ok": 2,
-    "refused": 11
-   },
-   "discount.cancel": {
     "ok": 3,
     "refused": 46
    },
+   "staff.hire": {
+    "ok": 12,
+    "refused": 36
+   },
+   "order.place": {
+    "ok": 19,
+    "refused": 38
+   },
+   "staff.raise": {
+    "ok": 6,
+    "refused": 49
+   },
+   "staff.role": {
+    "ok": 11,
+    "refused": 32
+   },
+   "staff.fire": {
+    "ok": 12,
+    "refused": 28
+   },
+   "build.sell-move": {
+    "ok": 2,
+    "refused": 12
+   },
+   "discount.cancel": {
+    "ok": 2,
+    "refused": 48
+   },
    "discount.apply": {
-    "ok": 14,
-    "refused": 26
-   },
-   "build.E": {
-    "ok": 0,
-    "refused": 2
-   },
-   "build.undo": {
-    "ok": 0,
-    "refused": 1
+    "ok": 15,
+    "refused": 23
    },
    "build.sell": {
     "ok": 0,
-    "refused": 2
+    "refused": 3
+   },
+   "build.E": {
+    "ok": 0,
+    "refused": 1
    },
    "build.undo-move": {
     "ok": 0,
-    "refused": 1
+    "refused": 2
    }
   }
  },
  {
   "seed": 70,
-  "days": 5,
-  "actions": 1317,
-  "saves": 129,
-  "defeat": false,
+  "days": 1,
+  "actions": 273,
+  "saves": 27,
+  "defeat": true,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 10,
+    "ok": 2,
     "refused": 0
    },
    "price.percent": {
-    "ok": 47,
-    "refused": 4
+    "ok": 13,
+    "refused": 2
    },
    "price.set": {
-    "ok": 47,
+    "ok": 16,
     "refused": 0
    },
    "build.enter": {
-    "ok": 25,
-    "refused": 18
+    "ok": 8,
+    "refused": 6
    },
    "build.E-move": {
-    "ok": 25,
-    "refused": 3
+    "ok": 10,
+    "refused": 1
    },
    "order.place": {
-    "ok": 9,
-    "refused": 31
+    "ok": 3,
+    "refused": 5
    },
    "staff.role": {
-    "ok": 6,
-    "refused": 57
+    "ok": 1,
+    "refused": 11
    },
    "discount.apply": {
-    "ok": 15,
-    "refused": 28
+    "ok": 2,
+    "refused": 2
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 6
+    "refused": 2
    },
    "staff.hire": {
-    "ok": 8,
-    "refused": 34
+    "ok": 2,
+    "refused": 5
    },
    "staff.fire": {
-    "ok": 8,
-    "refused": 44
+    "ok": 2,
+    "refused": 10
    },
    "discount.cancel": {
-    "ok": 2,
-    "refused": 37
+    "ok": 0,
+    "refused": 4
    },
    "staff.rename": {
-    "ok": 1,
-    "refused": 39
+    "ok": 0,
+    "refused": 9
    },
    "staff.raise": {
-    "ok": 2,
-    "refused": 49
+    "ok": 0,
+    "refused": 11
    },
    "build.sell": {
     "ok": 0,
@@ -6239,115 +6175,95 @@
    },
    "build.E": {
     "ok": 1,
-    "refused": 3
+    "refused": 1
    },
    "expansion.buy": {
-    "ok": 2,
-    "refused": 51
-   },
-   "build.sell-move": {
-    "ok": 2,
-    "refused": 2
-   },
-   "build.undo-move": {
     "ok": 0,
-    "refused": 3
-   },
-   "build.redo": {
-    "ok": 0,
-    "refused": 2
+    "refused": 9
    }
   }
  },
  {
   "seed": 71,
-  "days": 2,
-  "actions": 553,
-  "saves": 53,
+  "days": 1,
+  "actions": 298,
+  "saves": 30,
   "defeat": true,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 4,
+    "ok": 2,
     "refused": 0
    },
    "staff.fire": {
-    "ok": 4,
-    "refused": 14
+    "ok": 2,
+    "refused": 7
    },
    "staff.rename": {
-    "ok": 6,
-    "refused": 18
+    "ok": 5,
+    "refused": 12
    },
    "staff.role": {
     "ok": 0,
-    "refused": 17
+    "refused": 8
    },
    "discount.apply": {
-    "ok": 6,
-    "refused": 10
+    "ok": 3,
+    "refused": 5
    },
    "expansion.buy": {
-    "ok": 1,
-    "refused": 23
+    "ok": 0,
+    "refused": 15
    },
    "price.set": {
-    "ok": 17,
+    "ok": 9,
     "refused": 0
    },
    "staff.hire": {
-    "ok": 4,
-    "refused": 18
+    "ok": 2,
+    "refused": 10
    },
    "order.place": {
-    "ok": 5,
-    "refused": 15
+    "ok": 4,
+    "refused": 7
    },
    "build.enter": {
-    "ok": 15,
-    "refused": 6
+    "ok": 9,
+    "refused": 2
    },
    "build.E": {
     "ok": 1,
-    "refused": 5
+    "refused": 4
    },
    "price.percent": {
-    "ok": 15,
+    "ok": 8,
     "refused": 1
    },
    "staff.raise": {
     "ok": 1,
-    "refused": 15
+    "refused": 8
    },
    "discount.cancel": {
     "ok": 1,
-    "refused": 17
+    "refused": 5
    },
    "build.sell": {
     "ok": 0,
     "refused": 3
    },
    "build.sell-move": {
-    "ok": 2,
-    "refused": 2
+    "ok": 1,
+    "refused": 0
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 4
+    "refused": 2
    },
    "build.E-move": {
-    "ok": 9,
-    "refused": 4
+    "ok": 4,
+    "refused": 0
    },
    "build.undo-move": {
-    "ok": 0,
-    "refused": 1
-   },
-   "build.undo": {
-    "ok": 0,
-    "refused": 1
-   },
-   "build.redo": {
     "ok": 0,
     "refused": 1
    }
@@ -6356,7 +6272,7 @@
  {
   "seed": 72,
   "days": 5,
-  "actions": 1222,
+  "actions": 1224,
   "saves": 110,
   "defeat": false,
   "problem": null,
@@ -6366,12 +6282,12 @@
     "refused": 0
    },
    "staff.role": {
-    "ok": 14,
-    "refused": 32
+    "ok": 16,
+    "refused": 31
    },
    "build.enter": {
     "ok": 27,
-    "refused": 11
+    "refused": 12
    },
    "build.E-move": {
     "ok": 23,
@@ -6382,20 +6298,20 @@
     "refused": 7
    },
    "order.place": {
-    "ok": 6,
-    "refused": 45
+    "ok": 11,
+    "refused": 39
    },
    "staff.rename": {
     "ok": 6,
     "refused": 28
    },
    "staff.hire": {
-    "ok": 7,
-    "refused": 31
+    "ok": 8,
+    "refused": 29
    },
    "staff.raise": {
-    "ok": 6,
-    "refused": 40
+    "ok": 7,
+    "refused": 39
    },
    "discount.apply": {
     "ok": 16,
@@ -6407,14 +6323,14 @@
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 5
+    "refused": 6
    },
    "build.undo-move": {
     "ok": 1,
     "refused": 4
    },
    "price.percent": {
-    "ok": 37,
+    "ok": 38,
     "refused": 0
    },
    "expansion.buy": {
@@ -6422,15 +6338,15 @@
     "refused": 37
    },
    "staff.fire": {
-    "ok": 7,
+    "ok": 8,
     "refused": 33
    },
    "build.E": {
-    "ok": 1,
-    "refused": 5
+    "ok": 0,
+    "refused": 4
    },
    "price.set": {
-    "ok": 48,
+    "ok": 47,
     "refused": 2
    },
    "build.redo": {
@@ -6446,8 +6362,8 @@
  {
   "seed": 73,
   "days": 5,
-  "actions": 1283,
-  "saves": 114,
+  "actions": 1278,
+  "saves": 112,
   "defeat": false,
   "problem": null,
   "stats": {
@@ -6456,47 +6372,47 @@
     "refused": 0
    },
    "staff.rename": {
-    "ok": 16,
+    "ok": 17,
     "refused": 18
    },
    "staff.raise": {
-    "ok": 10,
-    "refused": 42
+    "ok": 11,
+    "refused": 40
    },
    "build.enter": {
-    "ok": 26,
-    "refused": 17
+    "ok": 25,
+    "refused": 18
    },
    "staff.role": {
-    "ok": 17,
-    "refused": 31
+    "ok": 18,
+    "refused": 30
    },
    "order.place": {
-    "ok": 28,
-    "refused": 16
+    "ok": 23,
+    "refused": 22
    },
    "price.set": {
-    "ok": 36,
+    "ok": 35,
     "refused": 0
    },
    "staff.fire": {
     "ok": 18,
-    "refused": 25
+    "refused": 23
    },
    "price.percent": {
     "ok": 49,
     "refused": 0
    },
    "discount.cancel": {
-    "ok": 4,
-    "refused": 43
+    "ok": 2,
+    "refused": 44
    },
    "discount.apply": {
     "ok": 12,
-    "refused": 24
+    "refused": 25
    },
    "expansion.buy": {
-    "ok": 25,
+    "ok": 24,
     "refused": 23
    },
    "build.undo-move": {
@@ -6504,12 +6420,12 @@
     "refused": 8
    },
    "build.E-move": {
-    "ok": 21,
+    "ok": 20,
     "refused": 3
    },
    "build.E": {
-    "ok": 8,
-    "refused": 4
+    "ok": 7,
+    "refused": 5
    },
    "staff.hire": {
     "ok": 18,
@@ -6525,15 +6441,15 @@
    },
    "build.sell": {
     "ok": 0,
-    "refused": 2
+    "refused": 1
    }
   }
  },
  {
   "seed": 74,
   "days": 3,
-  "actions": 839,
-  "saves": 74,
+  "actions": 838,
+  "saves": 76,
   "defeat": true,
   "problem": null,
   "stats": {
@@ -6542,32 +6458,32 @@
     "refused": 0
    },
    "discount.cancel": {
-    "ok": 2,
-    "refused": 31
+    "ok": 4,
+    "refused": 27
    },
    "price.set": {
     "ok": 35,
-    "refused": 2
+    "refused": 1
    },
    "order.place": {
-    "ok": 11,
-    "refused": 14
+    "ok": 16,
+    "refused": 12
    },
    "staff.rename": {
-    "ok": 4,
-    "refused": 28
+    "ok": 7,
+    "refused": 26
    },
    "staff.fire": {
-    "ok": 2,
-    "refused": 24
+    "ok": 6,
+    "refused": 19
    },
    "staff.hire": {
-    "ok": 2,
-    "refused": 25
+    "ok": 6,
+    "refused": 20
    },
    "discount.apply": {
-    "ok": 7,
-    "refused": 16
+    "ok": 9,
+    "refused": 17
    },
    "expansion.buy": {
     "ok": 0,
@@ -6575,139 +6491,123 @@
    },
    "staff.raise": {
     "ok": 2,
-    "refused": 28
+    "refused": 26
    },
    "build.enter": {
     "ok": 23,
-    "refused": 14
+    "refused": 12
    },
    "build.E-move": {
-    "ok": 21,
-    "refused": 4
+    "ok": 20,
+    "refused": 5
    },
    "build.sell-move": {
-    "ok": 2,
-    "refused": 2
+    "ok": 3,
+    "refused": 3
    },
    "price.percent": {
-    "ok": 32,
-    "refused": 0
+    "ok": 34,
+    "refused": 1
    },
    "staff.role": {
-    "ok": 3,
-    "refused": 24
+    "ok": 6,
+    "refused": 20
    },
    "build.E": {
-    "ok": 1,
-    "refused": 6
-   },
-   "build.undo-move": {
     "ok": 0,
-    "refused": 4
+    "refused": 5
    },
    "build.sell": {
     "ok": 0,
     "refused": 2
    },
-   "build.redo": {
+   "build.redo-move": {
+    "ok": 0,
+    "refused": 4
+   },
+   "build.undo-move": {
     "ok": 0,
     "refused": 1
    },
-   "build.redo-move": {
+   "build.redo": {
     "ok": 0,
-    "refused": 3
+    "refused": 1
    }
   }
  },
  {
   "seed": 75,
-  "days": 5,
-  "actions": 1337,
-  "saves": 127,
-  "defeat": false,
+  "days": 1,
+  "actions": 269,
+  "saves": 20,
+  "defeat": true,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 10,
+    "ok": 2,
     "refused": 0
    },
    "price.set": {
-    "ok": 49,
-    "refused": 2
+    "ok": 10,
+    "refused": 0
    },
    "order.place": {
-    "ok": 17,
-    "refused": 34
+    "ok": 3,
+    "refused": 8
    },
    "staff.raise": {
-    "ok": 4,
-    "refused": 46
+    "ok": 1,
+    "refused": 6
    },
    "expansion.buy": {
-    "ok": 2,
-    "refused": 54
+    "ok": 0,
+    "refused": 14
    },
    "staff.role": {
-    "ok": 4,
-    "refused": 44
+    "ok": 0,
+    "refused": 9
    },
    "staff.fire": {
-    "ok": 10,
-    "refused": 41
+    "ok": 4,
+    "refused": 5
    },
    "staff.rename": {
-    "ok": 7,
-    "refused": 37
+    "ok": 5,
+    "refused": 10
    },
    "discount.cancel": {
-    "ok": 3,
-    "refused": 39
+    "ok": 0,
+    "refused": 9
    },
    "discount.apply": {
-    "ok": 14,
-    "refused": 30
+    "ok": 3,
+    "refused": 7
    },
    "price.percent": {
-    "ok": 45,
-    "refused": 3
+    "ok": 11,
+    "refused": 0
    },
    "build.enter": {
-    "ok": 29,
-    "refused": 13
+    "ok": 2,
+    "refused": 1
    },
    "staff.hire": {
-    "ok": 10,
-    "refused": 30
+    "ok": 4,
+    "refused": 5
    },
    "build.E": {
-    "ok": 2,
-    "refused": 11
+    "ok": 0,
+    "refused": 1
    },
    "build.undo": {
-    "ok": 1,
-    "refused": 3
+    "ok": 0,
+    "refused": 1
    },
    "build.sell": {
     "ok": 0,
-    "refused": 3
+    "refused": 1
    },
    "build.E-move": {
-    "ok": 16,
-    "refused": 12
-   },
-   "build.undo-move": {
-    "ok": 0,
-    "refused": 6
-   },
-   "build.sell-move": {
-    "ok": 4,
-    "refused": 7
-   },
-   "build.redo-move": {
-    "ok": 0,
-    "refused": 2
-   },
-   "build.redo": {
     "ok": 0,
     "refused": 1
    }
@@ -6715,271 +6615,9 @@
  },
  {
   "seed": 76,
-  "days": 2,
-  "actions": 553,
-  "saves": 58,
-  "defeat": true,
-  "problem": null,
-  "stats": {
-   "day.toggle": {
-    "ok": 4,
-    "refused": 0
-   },
-   "staff.hire": {
-    "ok": 8,
-    "refused": 8
-   },
-   "staff.role": {
-    "ok": 5,
-    "refused": 15
-   },
-   "build.enter": {
-    "ok": 12,
-    "refused": 6
-   },
-   "build.E-move": {
-    "ok": 11,
-    "refused": 1
-   },
-   "discount.cancel": {
-    "ok": 3,
-    "refused": 20
-   },
-   "price.set": {
-    "ok": 22,
-    "refused": 0
-   },
-   "price.percent": {
-    "ok": 11,
-    "refused": 0
-   },
-   "staff.raise": {
-    "ok": 3,
-    "refused": 22
-   },
-   "expansion.buy": {
-    "ok": 5,
-    "refused": 14
-   },
-   "discount.apply": {
-    "ok": 7,
-    "refused": 20
-   },
-   "staff.fire": {
-    "ok": 8,
-    "refused": 21
-   },
-   "staff.rename": {
-    "ok": 1,
-    "refused": 13
-   },
-   "build.sell": {
-    "ok": 0,
-    "refused": 2
-   },
-   "build.E": {
-    "ok": 1,
-    "refused": 1
-   },
-   "build.redo": {
-    "ok": 0,
-    "refused": 1
-   },
-   "build.redo-move": {
-    "ok": 0,
-    "refused": 1
-   },
-   "order.place": {
-    "ok": 7,
-    "refused": 8
-   },
-   "build.sell-move": {
-    "ok": 2,
-    "refused": 1
-   },
-   "build.undo": {
-    "ok": 0,
-    "refused": 1
-   },
-   "build.undo-move": {
-    "ok": 0,
-    "refused": 1
-   }
-  }
- },
- {
-  "seed": 77,
-  "days": 3,
-  "actions": 827,
-  "saves": 93,
-  "defeat": true,
-  "problem": null,
-  "stats": {
-   "day.toggle": {
-    "ok": 6,
-    "refused": 0
-   },
-   "staff.role": {
-    "ok": 14,
-    "refused": 18
-   },
-   "price.set": {
-    "ok": 21,
-    "refused": 1
-   },
-   "staff.fire": {
-    "ok": 9,
-    "refused": 15
-   },
-   "expansion.buy": {
-    "ok": 16,
-    "refused": 15
-   },
-   "staff.rename": {
-    "ok": 7,
-    "refused": 18
-   },
-   "order.place": {
-    "ok": 17,
-    "refused": 14
-   },
-   "staff.raise": {
-    "ok": 4,
-    "refused": 20
-   },
-   "discount.cancel": {
-    "ok": 4,
-    "refused": 30
-   },
-   "build.enter": {
-    "ok": 20,
-    "refused": 13
-   },
-   "discount.apply": {
-    "ok": 10,
-    "refused": 17
-   },
-   "build.redo-move": {
-    "ok": 0,
-    "refused": 3
-   },
-   "build.E-move": {
-    "ok": 14,
-    "refused": 4
-   },
-   "staff.hire": {
-    "ok": 9,
-    "refused": 17
-   },
-   "price.percent": {
-    "ok": 29,
-    "refused": 3
-   },
-   "build.redo": {
-    "ok": 0,
-    "refused": 4
-   },
-   "build.E": {
-    "ok": 4,
-    "refused": 5
-   },
-   "build.undo": {
-    "ok": 0,
-    "refused": 1
-   },
-   "build.undo-move": {
-    "ok": 0,
-    "refused": 3
-   },
-   "build.sell": {
-    "ok": 0,
-    "refused": 2
-   },
-   "build.sell-move": {
-    "ok": 1,
-    "refused": 3
-   }
-  }
- },
- {
-  "seed": 78,
-  "days": 1,
-  "actions": 277,
-  "saves": 26,
-  "defeat": true,
-  "problem": null,
-  "stats": {
-   "day.toggle": {
-    "ok": 2,
-    "refused": 0
-   },
-   "staff.hire": {
-    "ok": 2,
-    "refused": 10
-   },
-   "staff.rename": {
-    "ok": 1,
-    "refused": 11
-   },
-   "discount.cancel": {
-    "ok": 0,
-    "refused": 10
-   },
-   "price.set": {
-    "ok": 6,
-    "refused": 0
-   },
-   "staff.raise": {
-    "ok": 2,
-    "refused": 10
-   },
-   "price.percent": {
-    "ok": 5,
-    "refused": 0
-   },
-   "expansion.buy": {
-    "ok": 0,
-    "refused": 16
-   },
-   "staff.role": {
-    "ok": 1,
-    "refused": 7
-   },
-   "order.place": {
-    "ok": 6,
-    "refused": 7
-   },
-   "build.enter": {
-    "ok": 3,
-    "refused": 2
-   },
-   "build.redo": {
-    "ok": 0,
-    "refused": 3
-   },
-   "build.E": {
-    "ok": 0,
-    "refused": 3
-   },
-   "staff.fire": {
-    "ok": 2,
-    "refused": 5
-   },
-   "discount.apply": {
-    "ok": 3,
-    "refused": 9
-   },
-   "build.sell": {
-    "ok": 0,
-    "refused": 1
-   }
-  }
- },
- {
-  "seed": 79,
   "days": 5,
-  "actions": 1317,
-  "saves": 135,
+  "actions": 1337,
+  "saves": 123,
   "defeat": false,
   "problem": null,
   "stats": {
@@ -6988,80 +6626,264 @@
     "refused": 0
    },
    "staff.hire": {
-    "ok": 12,
-    "refused": 28
+    "ok": 20,
+    "refused": 18
    },
-   "build.enter": {
-    "ok": 42,
-    "refused": 16
-   },
-   "build.sell-move": {
-    "ok": 4,
-    "refused": 12
-   },
-   "staff.rename": {
-    "ok": 10,
-    "refused": 35
-   },
-   "staff.fire": {
-    "ok": 12,
+   "staff.role": {
+    "ok": 15,
     "refused": 29
    },
-   "price.percent": {
-    "ok": 53,
-    "refused": 2
+   "build.enter": {
+    "ok": 27,
+    "refused": 19
    },
-   "order.place": {
-    "ok": 17,
-    "refused": 32
-   },
-   "price.set": {
-    "ok": 28,
-    "refused": 1
-   },
-   "discount.apply": {
-    "ok": 15,
-    "refused": 28
+   "build.E-move": {
+    "ok": 13,
+    "refused": 18
    },
    "discount.cancel": {
     "ok": 4,
-    "refused": 47
+    "refused": 61
    },
-   "expansion.buy": {
-    "ok": 8,
-    "refused": 44
+   "price.set": {
+    "ok": 53,
+    "refused": 1
    },
-   "build.E-move": {
-    "ok": 31,
-    "refused": 7
+   "price.percent": {
+    "ok": 38,
+    "refused": 2
    },
    "staff.raise": {
-    "ok": 5,
-    "refused": 36
+    "ok": 9,
+    "refused": 42
    },
-   "staff.role": {
-    "ok": 8,
-    "refused": 44
+   "expansion.buy": {
+    "ok": 7,
+    "refused": 33
    },
-   "build.undo-move": {
-    "ok": 0,
-    "refused": 9
+   "discount.apply": {
+    "ok": 17,
+    "refused": 31
+   },
+   "staff.fire": {
+    "ok": 20,
+    "refused": 48
+   },
+   "staff.rename": {
+    "ok": 6,
+    "refused": 37
    },
    "build.sell": {
     "ok": 0,
-    "refused": 4
-   },
-   "build.redo-move": {
-    "ok": 0,
-    "refused": 8
+    "refused": 2
    },
    "build.E": {
-    "ok": 5,
-    "refused": 9
+    "ok": 1,
+    "refused": 2
    },
    "build.redo": {
     "ok": 0,
+    "refused": 1
+   },
+   "build.redo-move": {
+    "ok": 0,
+    "refused": 3
+   },
+   "order.place": {
+    "ok": 18,
+    "refused": 21
+   },
+   "build.sell-move": {
+    "ok": 2,
+    "refused": 10
+   },
+   "build.undo": {
+    "ok": 0,
+    "refused": 1
+   },
+   "build.undo-move": {
+    "ok": 0,
+    "refused": 5
+   }
+  }
+ },
+ {
+  "seed": 77,
+  "days": 5,
+  "actions": 1349,
+  "saves": 138,
+  "defeat": true,
+  "problem": null,
+  "stats": {
+   "day.toggle": {
+    "ok": 10,
+    "refused": 0
+   },
+   "staff.role": {
+    "ok": 15,
+    "refused": 31
+   },
+   "price.set": {
+    "ok": 42,
+    "refused": 1
+   },
+   "staff.fire": {
+    "ok": 13,
+    "refused": 30
+   },
+   "expansion.buy": {
+    "ok": 19,
+    "refused": 33
+   },
+   "staff.rename": {
+    "ok": 11,
+    "refused": 39
+   },
+   "order.place": {
+    "ok": 22,
+    "refused": 27
+   },
+   "staff.raise": {
+    "ok": 5,
+    "refused": 34
+   },
+   "discount.cancel": {
+    "ok": 5,
+    "refused": 51
+   },
+   "build.enter": {
+    "ok": 25,
+    "refused": 18
+   },
+   "discount.apply": {
+    "ok": 18,
+    "refused": 29
+   },
+   "build.redo-move": {
+    "ok": 0,
+    "refused": 5
+   },
+   "build.E-move": {
+    "ok": 26,
+    "refused": 4
+   },
+   "staff.hire": {
+    "ok": 13,
+    "refused": 22
+   },
+   "price.percent": {
+    "ok": 40,
+    "refused": 3
+   },
+   "build.redo": {
+    "ok": 0,
+    "refused": 4
+   },
+   "build.E": {
+    "ok": 4,
     "refused": 2
+   },
+   "build.undo": {
+    "ok": 0,
+    "refused": 1
+   },
+   "build.undo-move": {
+    "ok": 0,
+    "refused": 3
+   },
+   "build.sell": {
+    "ok": 0,
+    "refused": 2
+   },
+   "build.sell-move": {
+    "ok": 2,
+    "refused": 5
+   }
+  }
+ },
+ {
+  "seed": 78,
+  "days": 5,
+  "actions": 1349,
+  "saves": 136,
+  "defeat": true,
+  "problem": null,
+  "stats": {
+   "day.toggle": {
+    "ok": 10,
+    "refused": 0
+   },
+   "staff.hire": {
+    "ok": 12,
+    "refused": 30
+   },
+   "staff.rename": {
+    "ok": 23,
+    "refused": 31
+   },
+   "discount.cancel": {
+    "ok": 4,
+    "refused": 33
+   },
+   "price.set": {
+    "ok": 30,
+    "refused": 0
+   },
+   "staff.raise": {
+    "ok": 8,
+    "refused": 45
+   },
+   "price.percent": {
+    "ok": 41,
+    "refused": 2
+   },
+   "expansion.buy": {
+    "ok": 1,
+    "refused": 55
+   },
+   "staff.role": {
+    "ok": 17,
+    "refused": 33
+   },
+   "order.place": {
+    "ok": 21,
+    "refused": 35
+   },
+   "build.enter": {
+    "ok": 25,
+    "refused": 10
+   },
+   "build.redo": {
+    "ok": 0,
+    "refused": 3
+   },
+   "build.E": {
+    "ok": 0,
+    "refused": 6
+   },
+   "staff.fire": {
+    "ok": 12,
+    "refused": 27
+   },
+   "discount.apply": {
+    "ok": 18,
+    "refused": 31
+   },
+   "build.sell": {
+    "ok": 0,
+    "refused": 1
+   },
+   "build.E-move": {
+    "ok": 17,
+    "refused": 19
+   },
+   "build.sell-move": {
+    "ok": 3,
+    "refused": 6
+   },
+   "build.redo-move": {
+    "ok": 0,
+    "refused": 5
    },
    "build.undo": {
     "ok": 0,
@@ -7070,10 +6892,104 @@
   }
  },
  {
+  "seed": 79,
+  "days": 5,
+  "actions": 1318,
+  "saves": 137,
+  "defeat": false,
+  "problem": null,
+  "stats": {
+   "day.toggle": {
+    "ok": 10,
+    "refused": 0
+   },
+   "staff.hire": {
+    "ok": 14,
+    "refused": 25
+   },
+   "build.enter": {
+    "ok": 41,
+    "refused": 15
+   },
+   "build.sell-move": {
+    "ok": 3,
+    "refused": 12
+   },
+   "staff.rename": {
+    "ok": 14,
+    "refused": 36
+   },
+   "staff.fire": {
+    "ok": 14,
+    "refused": 25
+   },
+   "price.percent": {
+    "ok": 51,
+    "refused": 2
+   },
+   "order.place": {
+    "ok": 20,
+    "refused": 33
+   },
+   "price.set": {
+    "ok": 24,
+    "refused": 1
+   },
+   "discount.apply": {
+    "ok": 14,
+    "refused": 26
+   },
+   "discount.cancel": {
+    "ok": 4,
+    "refused": 50
+   },
+   "expansion.buy": {
+    "ok": 7,
+    "refused": 44
+   },
+   "build.E-move": {
+    "ok": 29,
+    "refused": 7
+   },
+   "staff.raise": {
+    "ok": 5,
+    "refused": 35
+   },
+   "staff.role": {
+    "ok": 12,
+    "refused": 44
+   },
+   "build.undo-move": {
+    "ok": 0,
+    "refused": 8
+   },
+   "build.sell": {
+    "ok": 0,
+    "refused": 5
+   },
+   "build.redo-move": {
+    "ok": 0,
+    "refused": 7
+   },
+   "build.E": {
+    "ok": 4,
+    "refused": 10
+   },
+   "build.redo": {
+    "ok": 0,
+    "refused": 1
+   },
+   "build.undo": {
+    "ok": 0,
+    "refused": 4
+   }
+  }
+ },
+ {
   "seed": 80,
   "days": 5,
-  "actions": 1326,
-  "saves": 147,
+  "actions": 1324,
+  "saves": 146,
   "defeat": false,
   "problem": null,
   "stats": {
@@ -7091,43 +7007,43 @@
    },
    "discount.apply": {
     "ok": 17,
-    "refused": 26
+    "refused": 27
    },
    "staff.rename": {
     "ok": 15,
-    "refused": 28
+    "refused": 27
    },
    "build.enter": {
-    "ok": 34,
-    "refused": 15
+    "ok": 36,
+    "refused": 17
    },
    "staff.raise": {
-    "ok": 4,
-    "refused": 38
+    "ok": 5,
+    "refused": 36
    },
    "build.sell": {
     "ok": 0,
     "refused": 3
    },
    "build.E": {
-    "ok": 6,
-    "refused": 2
+    "ok": 7,
+    "refused": 1
    },
    "price.percent": {
-    "ok": 38,
-    "refused": 2
+    "ok": 41,
+    "refused": 1
    },
    "staff.hire": {
     "ok": 11,
-    "refused": 28
+    "refused": 26
    },
    "order.place": {
-    "ok": 18,
+    "ok": 19,
     "refused": 18
    },
    "staff.role": {
     "ok": 18,
-    "refused": 29
+    "refused": 28
    },
    "build.undo": {
     "ok": 0,
@@ -7139,15 +7055,15 @@
    },
    "staff.fire": {
     "ok": 11,
-    "refused": 42
+    "refused": 39
    },
    "price.set": {
-    "ok": 33,
+    "ok": 32,
     "refused": 1
    },
    "build.E-move": {
-    "ok": 33,
-    "refused": 5
+    "ok": 35,
+    "refused": 4
    },
    "build.undo-move": {
     "ok": 0,
@@ -7165,35 +7081,35 @@
  },
  {
   "seed": 81,
-  "days": 3,
-  "actions": 793,
-  "saves": 87,
-  "defeat": true,
+  "days": 5,
+  "actions": 1331,
+  "saves": 139,
+  "defeat": false,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 6,
+    "ok": 10,
     "refused": 0
    },
    "staff.raise": {
-    "ok": 5,
-    "refused": 20
+    "ok": 7,
+    "refused": 29
    },
    "discount.apply": {
-    "ok": 10,
-    "refused": 18
+    "ok": 18,
+    "refused": 26
    },
    "staff.role": {
-    "ok": 9,
-    "refused": 17
+    "ok": 13,
+    "refused": 38
    },
    "staff.hire": {
-    "ok": 10,
-    "refused": 24
+    "ok": 15,
+    "refused": 36
    },
    "build.enter": {
-    "ok": 15,
-    "refused": 9
+    "ok": 19,
+    "refused": 14
    },
    "build.E": {
     "ok": 1,
@@ -7201,38 +7117,38 @@
    },
    "build.sell": {
     "ok": 0,
-    "refused": 2
+    "refused": 3
    },
    "order.place": {
-    "ok": 7,
-    "refused": 14
+    "ok": 14,
+    "refused": 27
    },
    "price.set": {
-    "ok": 24,
+    "ok": 43,
     "refused": 1
    },
    "staff.rename": {
-    "ok": 17,
-    "refused": 16
+    "ok": 20,
+    "refused": 25
    },
    "staff.fire": {
-    "ok": 10,
-    "refused": 18
+    "ok": 15,
+    "refused": 34
    },
    "expansion.buy": {
-    "ok": 1,
-    "refused": 29
+    "ok": 2,
+    "refused": 43
    },
    "price.percent": {
-    "ok": 26,
+    "ok": 44,
     "refused": 1
    },
    "discount.cancel": {
-    "ok": 1,
-    "refused": 24
+    "ok": 3,
+    "refused": 49
    },
    "build.E-move": {
-    "ok": 9,
+    "ok": 12,
     "refused": 0
    },
    "build.undo-move": {
@@ -7245,7 +7161,7 @@
    },
    "build.sell-move": {
     "ok": 1,
-    "refused": 2
+    "refused": 3
    },
    "build.redo": {
     "ok": 0,
@@ -7256,8 +7172,8 @@
  {
   "seed": 82,
   "days": 5,
-  "actions": 1312,
-  "saves": 134,
+  "actions": 1317,
+  "saves": 135,
   "defeat": false,
   "problem": null,
   "stats": {
@@ -7278,7 +7194,7 @@
     "refused": 28
    },
    "order.place": {
-    "ok": 13,
+    "ok": 14,
     "refused": 34
    },
    "staff.role": {
@@ -7302,7 +7218,7 @@
     "refused": 40
    },
    "price.percent": {
-    "ok": 45,
+    "ok": 47,
     "refused": 3
    },
    "staff.fire": {
@@ -7314,8 +7230,8 @@
     "refused": 12
    },
    "expansion.buy": {
-    "ok": 1,
-    "refused": 48
+    "ok": 2,
+    "refused": 47
    },
    "build.E-move": {
     "ok": 14,
@@ -7424,9 +7340,9 @@
  {
   "seed": 84,
   "days": 5,
-  "actions": 1365,
+  "actions": 1358,
   "saves": 131,
-  "defeat": false,
+  "defeat": true,
   "problem": null,
   "stats": {
    "day.toggle": {
@@ -7434,28 +7350,28 @@
     "refused": 0
    },
    "staff.hire": {
-    "ok": 15,
-    "refused": 33
+    "ok": 8,
+    "refused": 40
    },
    "price.percent": {
-    "ok": 44,
+    "ok": 41,
     "refused": 0
    },
    "price.set": {
-    "ok": 51,
-    "refused": 0
+    "ok": 52,
+    "refused": 1
    },
    "discount.cancel": {
     "ok": 4,
-    "refused": 50
+    "refused": 52
    },
    "expansion.buy": {
-    "ok": 0,
-    "refused": 57
+    "ok": 4,
+    "refused": 55
    },
    "staff.fire": {
-    "ok": 15,
-    "refused": 22
+    "ok": 8,
+    "refused": 25
    },
    "build.enter": {
     "ok": 35,
@@ -7463,26 +7379,26 @@
    },
    "discount.apply": {
     "ok": 19,
-    "refused": 36
+    "refused": 40
    },
    "staff.rename": {
-    "ok": 4,
-    "refused": 50
+    "ok": 0,
+    "refused": 52
    },
    "staff.role": {
-    "ok": 8,
-    "refused": 36
+    "ok": 4,
+    "refused": 38
    },
    "order.place": {
     "ok": 16,
-    "refused": 40
+    "refused": 38
    },
    "staff.raise": {
-    "ok": 3,
+    "ok": 2,
     "refused": 30
    },
    "build.E-move": {
-    "ok": 32,
+    "ok": 33,
     "refused": 17
    },
    "build.sell": {
@@ -7490,24 +7406,20 @@
     "refused": 1
    },
    "build.E": {
-    "ok": 0,
-    "refused": 6
+    "ok": 2,
+    "refused": 4
    },
    "build.sell-move": {
-    "ok": 3,
-    "refused": 13
+    "ok": 5,
+    "refused": 6
    },
    "build.undo-move": {
-    "ok": 1,
-    "refused": 2
+    "ok": 2,
+    "refused": 4
    },
    "build.redo-move": {
     "ok": 0,
     "refused": 4
-   },
-   "build.redo": {
-    "ok": 0,
-    "refused": 1
    },
    "build.undo": {
     "ok": 0,
@@ -7518,8 +7430,8 @@
  {
   "seed": 85,
   "days": 5,
-  "actions": 1314,
-  "saves": 152,
+  "actions": 1310,
+  "saves": 151,
   "defeat": false,
   "problem": null,
   "stats": {
@@ -7540,8 +7452,8 @@
     "refused": 5
    },
    "staff.hire": {
-    "ok": 21,
-    "refused": 23
+    "ok": 20,
+    "refused": 25
    },
    "staff.rename": {
     "ok": 15,
@@ -7552,15 +7464,15 @@
     "refused": 0
    },
    "order.place": {
-    "ok": 17,
-    "refused": 23
+    "ok": 12,
+    "refused": 28
    },
    "staff.raise": {
     "ok": 8,
     "refused": 34
    },
    "build.E": {
-    "ok": 3,
+    "ok": 4,
     "refused": 3
    },
    "price.percent": {
@@ -7572,8 +7484,8 @@
     "refused": 26
    },
    "staff.fire": {
-    "ok": 21,
-    "refused": 27
+    "ok": 20,
+    "refused": 26
    },
    "discount.cancel": {
     "ok": 2,
@@ -7584,8 +7496,8 @@
     "refused": 23
    },
    "expansion.buy": {
-    "ok": 6,
-    "refused": 42
+    "ok": 7,
+    "refused": 41
    },
    "build.redo-move": {
     "ok": 0,
@@ -7597,92 +7509,92 @@
    },
    "build.sell": {
     "ok": 0,
-    "refused": 3
+    "refused": 2
    },
    "build.redo": {
     "ok": 0,
-    "refused": 1
+    "refused": 2
    }
   }
  },
  {
   "seed": 86,
-  "days": 4,
-  "actions": 1081,
-  "saves": 105,
-  "defeat": true,
+  "days": 5,
+  "actions": 1353,
+  "saves": 128,
+  "defeat": false,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 8,
+    "ok": 10,
     "refused": 0
    },
    "discount.apply": {
-    "ok": 15,
-    "refused": 26
+    "ok": 19,
+    "refused": 42
    },
    "staff.raise": {
-    "ok": 3,
-    "refused": 35
+    "ok": 5,
+    "refused": 47
    },
    "expansion.buy": {
-    "ok": 1,
-    "refused": 40
+    "ok": 2,
+    "refused": 47
    },
    "staff.role": {
-    "ok": 7,
-    "refused": 32
+    "ok": 12,
+    "refused": 37
    },
    "price.set": {
-    "ok": 43,
+    "ok": 52,
     "refused": 1
    },
    "price.percent": {
-    "ok": 34,
-    "refused": 0
+    "ok": 45,
+    "refused": 1
    },
    "staff.rename": {
-    "ok": 6,
-    "refused": 27
+    "ok": 9,
+    "refused": 35
    },
    "staff.fire": {
-    "ok": 5,
-    "refused": 24
+    "ok": 9,
+    "refused": 32
    },
    "build.enter": {
-    "ok": 22,
-    "refused": 7
+    "ok": 28,
+    "refused": 10
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 4
+    "refused": 7
    },
    "build.E-move": {
-    "ok": 26,
-    "refused": 6
+    "ok": 29,
+    "refused": 10
    },
    "staff.hire": {
-    "ok": 5,
-    "refused": 29
+    "ok": 9,
+    "refused": 36
    },
    "order.place": {
-    "ok": 17,
-    "refused": 19
+    "ok": 19,
+    "refused": 15
    },
    "discount.cancel": {
-    "ok": 8,
-    "refused": 39
+    "ok": 7,
+    "refused": 45
    },
    "build.E": {
     "ok": 2,
-    "refused": 1
+    "refused": 5
    },
    "build.undo-move": {
     "ok": 1,
     "refused": 2
    },
    "build.sell-move": {
-    "ok": 3,
+    "ok": 5,
     "refused": 3
    },
    "build.sell": {
@@ -7690,6 +7602,10 @@
     "refused": 1
    },
    "build.undo": {
+    "ok": 0,
+    "refused": 2
+   },
+   "build.redo": {
     "ok": 0,
     "refused": 1
    }
@@ -7698,9 +7614,9 @@
  {
   "seed": 87,
   "days": 5,
-  "actions": 1335,
-  "saves": 133,
-  "defeat": true,
+  "actions": 1330,
+  "saves": 134,
+  "defeat": false,
   "problem": null,
   "stats": {
    "day.toggle": {
@@ -7708,178 +7624,84 @@
     "refused": 0
    },
    "order.place": {
-    "ok": 20,
-    "refused": 35
+    "ok": 11,
+    "refused": 40
    },
    "discount.cancel": {
-    "ok": 2,
+    "ok": 3,
     "refused": 39
    },
    "price.set": {
-    "ok": 51,
+    "ok": 52,
     "refused": 0
    },
    "staff.raise": {
-    "ok": 10,
-    "refused": 36
+    "ok": 6,
+    "refused": 46
    },
    "staff.role": {
-    "ok": 20,
-    "refused": 30
+    "ok": 13,
+    "refused": 41
    },
    "expansion.buy": {
-    "ok": 1,
-    "refused": 55
+    "ok": 0,
+    "refused": 52
    },
    "staff.fire": {
-    "ok": 15,
-    "refused": 28
+    "ok": 10,
+    "refused": 27
    },
    "staff.hire": {
-    "ok": 15,
-    "refused": 33
+    "ok": 10,
+    "refused": 35
    },
    "staff.rename": {
-    "ok": 15,
-    "refused": 37
+    "ok": 12,
+    "refused": 43
    },
    "build.enter": {
-    "ok": 32,
-    "refused": 16
+    "ok": 24,
+    "refused": 14
    },
    "build.E-move": {
-    "ok": 27,
-    "refused": 11
+    "ok": 22,
+    "refused": 12
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 7
+    "refused": 5
    },
    "discount.apply": {
-    "ok": 17,
-    "refused": 27
+    "ok": 18,
+    "refused": 30
    },
    "price.percent": {
     "ok": 36,
-    "refused": 2
+    "refused": 3
    },
    "build.undo-move": {
     "ok": 0,
-    "refused": 6
+    "refused": 3
    },
    "build.E": {
-    "ok": 8,
-    "refused": 6
-   },
-   "build.undo": {
-    "ok": 1,
-    "refused": 1
-   },
-   "build.sell-move": {
-    "ok": 5,
-    "refused": 4
+    "ok": 4,
+    "refused": 3
    },
    "build.redo": {
     "ok": 0,
     "refused": 1
+   },
+   "build.sell-move": {
+    "ok": 6,
+    "refused": 2
    }
   }
  },
  {
   "seed": 88,
-  "days": 2,
-  "actions": 509,
-  "saves": 48,
-  "defeat": true,
-  "problem": null,
-  "stats": {
-   "day.toggle": {
-    "ok": 4,
-    "refused": 0
-   },
-   "staff.rename": {
-    "ok": 7,
-    "refused": 10
-   },
-   "price.percent": {
-    "ok": 16,
-    "refused": 1
-   },
-   "price.set": {
-    "ok": 16,
-    "refused": 1
-   },
-   "staff.raise": {
-    "ok": 3,
-    "refused": 10
-   },
-   "order.place": {
-    "ok": 19,
-    "refused": 7
-   },
-   "staff.role": {
-    "ok": 9,
-    "refused": 8
-   },
-   "staff.hire": {
-    "ok": 13,
-    "refused": 6
-   },
-   "discount.apply": {
-    "ok": 6,
-    "refused": 9
-   },
-   "staff.fire": {
-    "ok": 13,
-    "refused": 12
-   },
-   "discount.cancel": {
-    "ok": 0,
-    "refused": 12
-   },
-   "build.enter": {
-    "ok": 16,
-    "refused": 5
-   },
-   "build.E-move": {
-    "ok": 13,
-    "refused": 6
-   },
-   "expansion.buy": {
-    "ok": 10,
-    "refused": 5
-   },
-   "build.sell-move": {
-    "ok": 2,
-    "refused": 5
-   },
-   "build.redo": {
-    "ok": 0,
-    "refused": 1
-   },
-   "build.E": {
-    "ok": 2,
-    "refused": 0
-   },
-   "build.undo-move": {
-    "ok": 1,
-    "refused": 1
-   },
-   "build.sell": {
-    "ok": 0,
-    "refused": 1
-   },
-   "build.redo-move": {
-    "ok": 0,
-    "refused": 1
-   }
-  }
- },
- {
-  "seed": 89,
   "days": 5,
-  "actions": 1338,
-  "saves": 124,
+  "actions": 1353,
+  "saves": 144,
   "defeat": false,
   "problem": null,
   "stats": {
@@ -7888,150 +7710,240 @@
     "refused": 0
    },
    "staff.rename": {
-    "ok": 3,
-    "refused": 32
+    "ok": 10,
+    "refused": 28
    },
-   "expansion.buy": {
-    "ok": 1,
-    "refused": 38
+   "price.percent": {
+    "ok": 37,
+    "refused": 2
    },
-   "discount.cancel": {
-    "ok": 5,
-    "refused": 40
+   "price.set": {
+    "ok": 55,
+    "refused": 1
+   },
+   "staff.raise": {
+    "ok": 7,
+    "refused": 34
+   },
+   "order.place": {
+    "ok": 29,
+    "refused": 21
+   },
+   "staff.role": {
+    "ok": 11,
+    "refused": 35
+   },
+   "staff.hire": {
+    "ok": 22,
+    "refused": 30
    },
    "discount.apply": {
-    "ok": 18,
-    "refused": 25
+    "ok": 17,
+    "refused": 18
+   },
+   "staff.fire": {
+    "ok": 22,
+    "refused": 33
+   },
+   "discount.cancel": {
+    "ok": 2,
+    "refused": 38
    },
    "build.enter": {
     "ok": 38,
     "refused": 23
    },
-   "staff.hire": {
-    "ok": 17,
-    "refused": 22
-   },
    "build.E-move": {
-    "ok": 37,
-    "refused": 9
+    "ok": 28,
+    "refused": 10
    },
-   "build.undo-move": {
-    "ok": 0,
-    "refused": 6
-   },
-   "staff.role": {
-    "ok": 18,
-    "refused": 37
-   },
-   "price.percent": {
-    "ok": 44,
-    "refused": 2
-   },
-   "order.place": {
-    "ok": 24,
-    "refused": 22
-   },
-   "staff.raise": {
-    "ok": 8,
-    "refused": 35
-   },
-   "build.redo-move": {
-    "ok": 0,
-    "refused": 6
-   },
-   "staff.fire": {
-    "ok": 16,
-    "refused": 32
-   },
-   "price.set": {
-    "ok": 35,
-    "refused": 1
+   "expansion.buy": {
+    "ok": 11,
+    "refused": 24
    },
    "build.sell-move": {
     "ok": 4,
-    "refused": 6
+    "refused": 12
    },
    "build.redo": {
     "ok": 0,
-    "refused": 4
+    "refused": 2
    },
    "build.E": {
-    "ok": 2,
-    "refused": 8
+    "ok": 3,
+    "refused": 2
    },
-   "build.undo": {
+   "build.undo-move": {
     "ok": 1,
-    "refused": 0
+    "refused": 7
    },
    "build.sell": {
+    "ok": 0,
+    "refused": 2
+   },
+   "build.redo-move": {
     "ok": 0,
     "refused": 3
    }
   }
  },
  {
-  "seed": 90,
-  "days": 5,
-  "actions": 1311,
-  "saves": 124,
-  "defeat": false,
+  "seed": 89,
+  "days": 3,
+  "actions": 825,
+  "saves": 74,
+  "defeat": true,
   "problem": null,
   "stats": {
    "day.toggle": {
+    "ok": 6,
+    "refused": 0
+   },
+   "staff.rename": {
+    "ok": 8,
+    "refused": 26
+   },
+   "expansion.buy": {
+    "ok": 1,
+    "refused": 27
+   },
+   "discount.cancel": {
+    "ok": 1,
+    "refused": 23
+   },
+   "discount.apply": {
     "ok": 10,
+    "refused": 17
+   },
+   "build.enter": {
+    "ok": 24,
+    "refused": 12
+   },
+   "staff.hire": {
+    "ok": 12,
+    "refused": 11
+   },
+   "build.E-move": {
+    "ok": 28,
+    "refused": 6
+   },
+   "build.undo-move": {
+    "ok": 0,
+    "refused": 4
+   },
+   "staff.role": {
+    "ok": 5,
+    "refused": 24
+   },
+   "price.percent": {
+    "ok": 32,
+    "refused": 3
+   },
+   "order.place": {
+    "ok": 19,
+    "refused": 9
+   },
+   "staff.raise": {
+    "ok": 6,
+    "refused": 22
+   },
+   "build.redo-move": {
+    "ok": 0,
+    "refused": 7
+   },
+   "staff.fire": {
+    "ok": 12,
+    "refused": 20
+   },
+   "price.set": {
+    "ok": 18,
+    "refused": 0
+   },
+   "build.sell-move": {
+    "ok": 2,
+    "refused": 8
+   },
+   "build.E": {
+    "ok": 2,
+    "refused": 4
+   },
+   "build.undo": {
+    "ok": 1,
+    "refused": 0
+   },
+   "build.redo": {
+    "ok": 0,
+    "refused": 2
+   },
+   "build.sell": {
+    "ok": 0,
+    "refused": 1
+   }
+  }
+ },
+ {
+  "seed": 90,
+  "days": 4,
+  "actions": 1030,
+  "saves": 91,
+  "defeat": true,
+  "problem": null,
+  "stats": {
+   "day.toggle": {
+    "ok": 8,
     "refused": 0
    },
    "staff.role": {
-    "ok": 20,
-    "refused": 30
+    "ok": 21,
+    "refused": 21
    },
    "expansion.buy": {
-    "ok": 13,
-    "refused": 31
-   },
-   "order.place": {
-    "ok": 21,
+    "ok": 10,
     "refused": 25
    },
+   "order.place": {
+    "ok": 19,
+    "refused": 18
+   },
    "discount.apply": {
-    "ok": 15,
-    "refused": 34
+    "ok": 12,
+    "refused": 17
    },
    "staff.fire": {
-    "ok": 18,
-    "refused": 26
+    "ok": 22,
+    "refused": 16
    },
    "staff.hire": {
-    "ok": 18,
-    "refused": 28
+    "ok": 23,
+    "refused": 14
    },
    "price.set": {
-    "ok": 47,
+    "ok": 46,
     "refused": 1
    },
    "staff.raise": {
-    "ok": 12,
-    "refused": 33
+    "ok": 14,
+    "refused": 20
    },
    "build.enter": {
-    "ok": 40,
-    "refused": 21
+    "ok": 30,
+    "refused": 13
    },
    "build.E-move": {
-    "ok": 35,
-    "refused": 10
+    "ok": 28,
+    "refused": 8
    },
    "staff.rename": {
-    "ok": 23,
-    "refused": 27
+    "ok": 19,
+    "refused": 21
    },
    "price.percent": {
-    "ok": 35,
+    "ok": 23,
     "refused": 0
    },
    "discount.cancel": {
-    "ok": 3,
-    "refused": 42
+    "ok": 4,
+    "refused": 32
    },
    "build.redo-move": {
     "ok": 0,
@@ -8039,23 +7951,23 @@
    },
    "build.sell-move": {
     "ok": 1,
-    "refused": 11
+    "refused": 7
    },
    "build.sell": {
     "ok": 0,
-    "refused": 6
+    "refused": 3
    },
    "build.E": {
     "ok": 1,
-    "refused": 15
+    "refused": 8
    },
    "build.undo": {
     "ok": 0,
-    "refused": 3
+    "refused": 4
    },
    "build.undo-move": {
-    "ok": 1,
-    "refused": 5
+    "ok": 0,
+    "refused": 6
    },
    "build.redo": {
     "ok": 0,
@@ -8160,8 +8072,8 @@
  {
   "seed": 92,
   "days": 5,
-  "actions": 1314,
-  "saves": 130,
+  "actions": 1308,
+  "saves": 128,
   "defeat": false,
   "problem": null,
   "stats": {
@@ -8170,68 +8082,68 @@
     "refused": 0
    },
    "price.percent": {
-    "ok": 46,
-    "refused": 3
+    "ok": 44,
+    "refused": 4
    },
    "discount.cancel": {
-    "ok": 5,
-    "refused": 39
+    "ok": 3,
+    "refused": 44
    },
    "staff.hire": {
-    "ok": 11,
-    "refused": 38
+    "ok": 15,
+    "refused": 32
    },
    "staff.rename": {
-    "ok": 15,
-    "refused": 37
-   },
-   "order.place": {
-    "ok": 22,
-    "refused": 33
-   },
-   "price.set": {
-    "ok": 46,
-    "refused": 1
-   },
-   "build.enter": {
-    "ok": 29,
-    "refused": 15
-   },
-   "build.E-move": {
-    "ok": 26,
-    "refused": 3
-   },
-   "staff.role": {
-    "ok": 11,
-    "refused": 28
-   },
-   "expansion.buy": {
-    "ok": 6,
-    "refused": 35
-   },
-   "discount.apply": {
-    "ok": 16,
+    "ok": 21,
     "refused": 27
    },
+   "order.place": {
+    "ok": 25,
+    "refused": 30
+   },
+   "price.set": {
+    "ok": 47,
+    "refused": 3
+   },
+   "build.enter": {
+    "ok": 27,
+    "refused": 16
+   },
+   "build.E-move": {
+    "ok": 22,
+    "refused": 2
+   },
+   "staff.role": {
+    "ok": 18,
+    "refused": 25
+   },
+   "expansion.buy": {
+    "ok": 7,
+    "refused": 32
+   },
+   "discount.apply": {
+    "ok": 15,
+    "refused": 28
+   },
    "staff.raise": {
-    "ok": 4,
-    "refused": 47
+    "ok": 7,
+    "refused": 45
    },
    "staff.fire": {
-    "ok": 11,
-    "refused": 35
+    "ok": 15,
+    "refused": 28
    },
    "build.undo-move": {
     "ok": 0,
-    "refused": 3
+    "refused": 4
    },
    "build.sell-move": {
     "ok": 1,
-    "refused": 8
+    "refused": 9
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 7
+    "refused": 6
    },
    "build.redo": {
     "ok": 0,
@@ -8243,14 +8155,14 @@
    },
    "build.sell": {
     "ok": 0,
-    "refused": 3
+    "refused": 2
    }
   }
  },
  {
   "seed": 93,
   "days": 5,
-  "actions": 1356,
+  "actions": 1354,
   "saves": 131,
   "defeat": false,
   "problem": null,
@@ -8261,7 +8173,7 @@
    },
    "staff.role": {
     "ok": 8,
-    "refused": 45
+    "refused": 46
    },
    "discount.cancel": {
     "ok": 4,
@@ -8269,15 +8181,15 @@
    },
    "build.enter": {
     "ok": 31,
-    "refused": 13
+    "refused": 14
    },
    "discount.apply": {
     "ok": 16,
     "refused": 31
    },
    "staff.hire": {
-    "ok": 5,
-    "refused": 32
+    "ok": 6,
+    "refused": 30
    },
    "order.place": {
     "ok": 13,
@@ -8288,15 +8200,15 @@
     "refused": 44
    },
    "staff.raise": {
-    "ok": 4,
-    "refused": 31
+    "ok": 5,
+    "refused": 30
    },
    "expansion.buy": {
-    "ok": 2,
-    "refused": 44
+    "ok": 1,
+    "refused": 45
    },
    "price.percent": {
-    "ok": 59,
+    "ok": 58,
     "refused": 0
    },
    "build.E-move": {
@@ -8304,11 +8216,11 @@
     "refused": 13
    },
    "staff.fire": {
-    "ok": 5,
+    "ok": 6,
     "refused": 38
    },
    "price.set": {
-    "ok": 47,
+    "ok": 46,
     "refused": 1
    },
    "build.sell-move": {
@@ -8344,7 +8256,7 @@
  {
   "seed": 94,
   "days": 5,
-  "actions": 1301,
+  "actions": 1305,
   "saves": 120,
   "defeat": false,
   "problem": null,
@@ -8354,60 +8266,60 @@
     "refused": 0
    },
    "staff.role": {
-    "ok": 8,
-    "refused": 42
+    "ok": 5,
+    "refused": 47
    },
    "expansion.buy": {
-    "ok": 4,
-    "refused": 37
+    "ok": 2,
+    "refused": 42
    },
    "price.set": {
-    "ok": 53,
+    "ok": 52,
     "refused": 1
    },
    "price.percent": {
-    "ok": 35,
+    "ok": 33,
     "refused": 2
    },
    "order.place": {
-    "ok": 10,
-    "refused": 50
+    "ok": 6,
+    "refused": 48
    },
    "build.enter": {
-    "ok": 24,
+    "ok": 26,
     "refused": 18
    },
    "build.E-move": {
-    "ok": 21,
-    "refused": 10
+    "ok": 25,
+    "refused": 11
    },
    "discount.apply": {
-    "ok": 16,
-    "refused": 20
+    "ok": 14,
+    "refused": 21
    },
    "staff.rename": {
     "ok": 3,
     "refused": 43
    },
    "staff.fire": {
-    "ok": 6,
-    "refused": 37
+    "ok": 4,
+    "refused": 39
    },
    "discount.cancel": {
-    "ok": 5,
-    "refused": 38
+    "ok": 4,
+    "refused": 42
    },
    "staff.hire": {
-    "ok": 6,
+    "ok": 4,
     "refused": 37
    },
    "build.sell-move": {
     "ok": 3,
-    "refused": 8
+    "refused": 9
    },
    "staff.raise": {
-    "ok": 2,
-    "refused": 35
+    "ok": 1,
+    "refused": 37
    },
    "build.redo-move": {
     "ok": 0,
@@ -8418,23 +8330,27 @@
     "refused": 1
    },
    "build.E": {
-    "ok": 1,
-    "refused": 3
+    "ok": 0,
+    "refused": 6
    },
    "build.undo-move": {
     "ok": 2,
-    "refused": 2
+    "refused": 3
    },
    "build.sell": {
     "ok": 0,
     "refused": 2
+   },
+   "build.undo": {
+    "ok": 0,
+    "refused": 1
    }
   }
  },
  {
   "seed": 95,
   "days": 5,
-  "actions": 1371,
+  "actions": 1374,
   "saves": 126,
   "defeat": false,
   "problem": null,
@@ -8444,64 +8360,64 @@
     "refused": 0
    },
    "expansion.buy": {
-    "ok": 4,
-    "refused": 44
+    "ok": 2,
+    "refused": 38
    },
    "staff.hire": {
-    "ok": 8,
-    "refused": 33
+    "ok": 9,
+    "refused": 32
    },
    "staff.fire": {
-    "ok": 8,
-    "refused": 37
+    "ok": 9,
+    "refused": 36
    },
    "staff.raise": {
     "ok": 4,
-    "refused": 46
+    "refused": 45
    },
    "discount.cancel": {
-    "ok": 3,
-    "refused": 53
+    "ok": 2,
+    "refused": 50
    },
    "price.set": {
-    "ok": 42,
-    "refused": 1
+    "ok": 43,
+    "refused": 2
    },
    "discount.apply": {
-    "ok": 15,
+    "ok": 16,
     "refused": 34
    },
    "order.place": {
-    "ok": 18,
-    "refused": 25
+    "ok": 20,
+    "refused": 29
    },
    "build.enter": {
     "ok": 26,
-    "refused": 28
+    "refused": 24
    },
    "build.sell-move": {
-    "ok": 3,
-    "refused": 2
+    "ok": 1,
+    "refused": 1
    },
    "build.E-move": {
     "ok": 20,
-    "refused": 5
+    "refused": 6
    },
    "staff.role": {
-    "ok": 8,
-    "refused": 40
+    "ok": 12,
+    "refused": 38
    },
    "staff.rename": {
-    "ok": 6,
-    "refused": 31
+    "ok": 15,
+    "refused": 35
    },
    "build.E": {
     "ok": 3,
-    "refused": 5
+    "refused": 6
    },
    "price.percent": {
-    "ok": 39,
-    "refused": 2
+    "ok": 42,
+    "refused": 1
    },
    "build.undo-move": {
     "ok": 0,
@@ -8509,15 +8425,15 @@
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 6
+    "refused": 5
+   },
+   "build.undo": {
+    "ok": 0,
+    "refused": 2
    },
    "build.sell": {
     "ok": 0,
     "refused": 2
-   },
-   "build.undo": {
-    "ok": 0,
-    "refused": 1
    }
   }
  },
@@ -8618,7 +8534,7 @@
  {
   "seed": 97,
   "days": 5,
-  "actions": 1383,
+  "actions": 1373,
   "saves": 138,
   "defeat": false,
   "problem": null,
@@ -8628,60 +8544,60 @@
     "refused": 0
    },
    "staff.rename": {
-    "ok": 30,
-    "refused": 22
+    "ok": 23,
+    "refused": 28
    },
    "build.enter": {
-    "ok": 25,
-    "refused": 20
+    "ok": 29,
+    "refused": 23
    },
    "build.E-move": {
-    "ok": 15,
-    "refused": 8
+    "ok": 24,
+    "refused": 9
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 3
+    "refused": 5
    },
    "price.percent": {
-    "ok": 50,
+    "ok": 51,
     "refused": 4
    },
    "discount.apply": {
-    "ok": 15,
-    "refused": 31
+    "ok": 17,
+    "refused": 21
    },
    "order.place": {
-    "ok": 20,
-    "refused": 14
+    "ok": 14,
+    "refused": 22
    },
    "staff.role": {
-    "ok": 31,
-    "refused": 20
+    "ok": 29,
+    "refused": 23
    },
    "discount.cancel": {
-    "ok": 1,
-    "refused": 42
+    "ok": 3,
+    "refused": 47
    },
    "expansion.buy": {
-    "ok": 6,
-    "refused": 52
-   },
-   "staff.raise": {
-    "ok": 15,
+    "ok": 7,
     "refused": 45
    },
+   "staff.raise": {
+    "ok": 12,
+    "refused": 46
+   },
    "staff.fire": {
-    "ok": 26,
-    "refused": 19
+    "ok": 20,
+    "refused": 26
    },
    "price.set": {
-    "ok": 51,
+    "ok": 46,
     "refused": 2
    },
    "staff.hire": {
-    "ok": 26,
-    "refused": 40
+    "ok": 20,
+    "refused": 38
    },
    "build.E": {
     "ok": 3,
@@ -8689,15 +8605,15 @@
    },
    "build.undo": {
     "ok": 1,
-    "refused": 1
+    "refused": 2
    },
    "build.undo-move": {
     "ok": 0,
-    "refused": 10
+    "refused": 9
    },
    "build.sell-move": {
     "ok": 3,
-    "refused": 7
+    "refused": 4
    },
    "build.redo": {
     "ok": 0,
@@ -8705,15 +8621,15 @@
    },
    "build.sell": {
     "ok": 0,
-    "refused": 2
+    "refused": 3
    }
   }
  },
  {
   "seed": 98,
   "days": 5,
-  "actions": 1312,
-  "saves": 135,
+  "actions": 1307,
+  "saves": 133,
   "defeat": false,
   "problem": null,
   "stats": {
@@ -8722,56 +8638,56 @@
     "refused": 0
    },
    "price.set": {
-    "ok": 53,
+    "ok": 55,
     "refused": 0
    },
    "expansion.buy": {
     "ok": 2,
-    "refused": 47
+    "refused": 46
    },
    "staff.fire": {
-    "ok": 12,
-    "refused": 34
+    "ok": 15,
+    "refused": 31
    },
    "staff.role": {
-    "ok": 7,
-    "refused": 54
+    "ok": 13,
+    "refused": 47
    },
    "discount.cancel": {
-    "ok": 2,
-    "refused": 52
+    "ok": 3,
+    "refused": 51
    },
    "order.place": {
-    "ok": 17,
-    "refused": 26
+    "ok": 15,
+    "refused": 28
    },
    "discount.apply": {
-    "ok": 15,
+    "ok": 18,
     "refused": 13
    },
    "staff.hire": {
-    "ok": 12,
-    "refused": 32
+    "ok": 15,
+    "refused": 27
    },
    "price.percent": {
-    "ok": 35,
+    "ok": 33,
     "refused": 1
    },
    "build.enter": {
-    "ok": 27,
-    "refused": 11
+    "ok": 25,
+    "refused": 13
    },
    "staff.raise": {
-    "ok": 5,
-    "refused": 44
+    "ok": 6,
+    "refused": 42
    },
    "build.E-move": {
-    "ok": 21,
+    "ok": 19,
     "refused": 4
    },
    "staff.rename": {
-    "ok": 9,
-    "refused": 35
+    "ok": 13,
+    "refused": 33
    },
    "build.undo-move": {
     "ok": 2,
@@ -8779,97 +8695,97 @@
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 3
+    "refused": 4
    },
    "build.redo": {
     "ok": 0,
     "refused": 2
    },
    "build.E": {
-    "ok": 2,
+    "ok": 1,
     "refused": 6
    },
    "build.sell-move": {
-    "ok": 4,
-    "refused": 2
+    "ok": 3,
+    "refused": 3
    },
    "build.undo": {
-    "ok": 2,
+    "ok": 1,
     "refused": 1
    }
   }
  },
  {
   "seed": 99,
-  "days": 5,
-  "actions": 1303,
-  "saves": 131,
-  "defeat": false,
+  "days": 3,
+  "actions": 759,
+  "saves": 76,
+  "defeat": true,
   "problem": null,
   "stats": {
    "day.toggle": {
-    "ok": 10,
+    "ok": 6,
     "refused": 0
    },
    "discount.apply": {
-    "ok": 17,
-    "refused": 31
+    "ok": 10,
+    "refused": 12
    },
    "staff.fire": {
-    "ok": 16,
-    "refused": 39
+    "ok": 8,
+    "refused": 28
    },
    "build.enter": {
-    "ok": 35,
-    "refused": 18
+    "ok": 21,
+    "refused": 7
    },
    "build.undo-move": {
     "ok": 0,
-    "refused": 5
+    "refused": 3
    },
    "build.E-move": {
-    "ok": 29,
-    "refused": 7
+    "ok": 9,
+    "refused": 6
    },
    "staff.role": {
-    "ok": 7,
-    "refused": 31
+    "ok": 2,
+    "refused": 18
    },
    "staff.hire": {
-    "ok": 16,
-    "refused": 31
+    "ok": 8,
+    "refused": 21
    },
    "discount.cancel": {
-    "ok": 5,
-    "refused": 38
+    "ok": 2,
+    "refused": 22
    },
    "price.percent": {
-    "ok": 45,
+    "ok": 23,
     "refused": 1
    },
    "staff.raise": {
-    "ok": 8,
-    "refused": 34
+    "ok": 4,
+    "refused": 26
    },
    "order.place": {
-    "ok": 23,
-    "refused": 30
+    "ok": 13,
+    "refused": 15
    },
    "price.set": {
-    "ok": 48,
+    "ok": 26,
     "refused": 1
    },
    "expansion.buy": {
-    "ok": 6,
-    "refused": 40
+    "ok": 2,
+    "refused": 25
    },
    "staff.rename": {
-    "ok": 13,
-    "refused": 27
+    "ok": 3,
+    "refused": 16
    },
    "build.sell-move": {
-    "ok": 2,
-    "refused": 9
+    "ok": 3,
+    "refused": 5
    },
    "build.E": {
     "ok": 0,
@@ -8889,16 +8805,16 @@
    },
    "build.redo-move": {
     "ok": 0,
-    "refused": 4
+    "refused": 1
    }
   }
  },
  {
   "seed": 100,
   "days": 5,
-  "actions": 1365,
+  "actions": 1383,
   "saves": 132,
-  "defeat": false,
+  "defeat": true,
   "problem": null,
   "stats": {
    "day.toggle": {
@@ -8906,76 +8822,80 @@
     "refused": 0
    },
    "staff.rename": {
-    "ok": 15,
-    "refused": 39
+    "ok": 4,
+    "refused": 55
    },
    "staff.fire": {
-    "ok": 10,
-    "refused": 34
+    "ok": 5,
+    "refused": 47
    },
    "expansion.buy": {
     "ok": 2,
-    "refused": 50
+    "refused": 51
    },
    "price.percent": {
-    "ok": 47,
-    "refused": 3
+    "ok": 42,
+    "refused": 2
    },
    "staff.role": {
-    "ok": 18,
-    "refused": 42
+    "ok": 7,
+    "refused": 53
    },
    "price.set": {
-    "ok": 35,
+    "ok": 41,
     "refused": 0
    },
    "discount.apply": {
     "ok": 14,
-    "refused": 32
+    "refused": 31
    },
    "build.enter": {
-    "ok": 22,
-    "refused": 21
+    "ok": 23,
+    "refused": 19
    },
    "discount.cancel": {
-    "ok": 3,
-    "refused": 43
+    "ok": 6,
+    "refused": 41
    },
    "staff.raise": {
-    "ok": 6,
-    "refused": 46
+    "ok": 2,
+    "refused": 52
    },
    "staff.hire": {
-    "ok": 11,
-    "refused": 35
+    "ok": 5,
+    "refused": 38
    },
    "build.redo": {
     "ok": 0,
-    "refused": 3
+    "refused": 4
    },
    "build.sell": {
     "ok": 0,
-    "refused": 5
-   },
-   "build.E": {
-    "ok": 3,
     "refused": 4
    },
+   "build.E": {
+    "ok": 1,
+    "refused": 6
+   },
    "order.place": {
-    "ok": 18,
-    "refused": 39
+    "ok": 11,
+    "refused": 47
    },
    "build.E-move": {
-    "ok": 6,
-    "refused": 11
+    "ok": 4,
+    "refused": 14
    },
    "build.sell-move": {
-    "ok": 6,
-    "refused": 2
+    "ok": 4,
+    "refused": 3
+   },
+   "build.undo": {
+    "ok": 0,
+    "refused": 1
    },
    "build.undo-move": {
     "ok": 1,
-    "refused": 4
+    "refused": 2
    }
   }
  }

@@ -264,7 +264,7 @@ async function screensPart() {
     await b.shot(join(OUT, 'phone-portrait.png'));
     check('screens', 'Ошибок страницы нет', b.errors.length === 0, b.errors.slice(0, 5).join(' | '));
   } finally {
-    b.close();
+    await b.close();
   }
 }
 
@@ -498,7 +498,7 @@ async function padPart() {
     check('pad', 'Главное меню: «Продолжить» кнопкой A', await b.waitFor(`!__vis(document.getElementById('main-menu'))`, 2000));
     check('pad', 'Ошибок страницы нет', b.errors.length === 0, b.errors.slice(0, 5).join(' | '));
   } finally {
-    b.close();
+    await b.close();
   }
 }
 
@@ -555,7 +555,7 @@ async function perfPart() {
     await b.throttle(1);
     check('perf', 'Ошибок страницы нет', b.errors.length === 0, b.errors.slice(0, 5).join(' | '));
   } finally {
-    b.close();
+    await b.close();
   }
 }
 

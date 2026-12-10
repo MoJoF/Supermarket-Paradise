@@ -1,6 +1,9 @@
 import { GAME_CONFIG } from './core/config.js';
 import { GameLoop } from './core/game-loop.js';
-import { installGlobalErrorHandlers, reportError } from './core/error-reporter.js';
+import { installGlobalErrorHandlers, onError, reportError } from './core/error-reporter.js';
+import { ErrorWatch, isUnexpectedError } from './core/error-watch.js';
+import { FatalErrorScreen } from './core/fatal-error-screen.js';
+import { USER_MESSAGES } from './core/user-messages.js';
 import { applyUpdate, registerServiceWorker } from './core/service-worker-register.js';
 import { BUILD } from './core/build-info.js';
 import { LoadingScreen } from './core/loading-screen.js';
@@ -52,7 +55,34 @@ import { ChatBox, isChatOpenKey } from './ui/chat.js';
 import { INDICATOR_SIZE, RESTART_BUTTON_Y, drawConnectionDetails, drawConnectionState, drawPingIndicator } from './ui/connection-indicator.js';
 import { restoreGame, serializeGame } from './game/save/save-format.js';
 
+// Старый браузер (S17г-2а): loading-boot.js уже показал «Браузер не поддерживается» — игру не запускать.
+if (window.spBrowserUnsupported) throw new Error('Браузер не поддерживается');
+
 installGlobalErrorHandlers(window);
+
+// ---------- Неожиданные ошибки кода (этап 17в, S17в-1а) ----------
+// Отдельная ошибка — уведомление не чаще раза в 30 с, игра идёт; ошибки без перерыва 3 с — игра остановлена:
+// цикл стоит, автосохранение не пишет (магазин мог испортиться), окно с «Перезагрузить» — последнее целое сохранение.
+const errorWatch = new ErrorWatch();
+/** Игра остановлена из-за ошибки: цикл и автосохранение больше не запускаются. */
+let fatalStopped = false;
+const fatalScreen = new FatalErrorScreen(document.getElementById('fatal-error'), {
+  reload: () => window.location.reload(),
+  getGamepads: () => navigator.getGamepads?.() ?? [],
+});
+onError((source, error) => {
+  if (!isUnexpectedError(source, error)) return;
+  const verdict = errorWatch.record(performance.now());
+  if (verdict === 'notice') game.notifications.push(USER_MESSAGES.internalNotice, 'error');
+  if (verdict === 'fatal') stopOnFatalError();
+});
+function stopOnFatalError() {
+  fatalStopped = true;
+  loop?.stop();
+  audio.setHidden(true);
+  loading.finish();
+  fatalScreen.show();
+}
 
 // Экран загрузки (этап 17б): код уже загружен, дальше — шрифт и листы текстур.
 const loading = new LoadingScreen(document.getElementById('loading-screen'), { sheets: Object.keys(SHEET_FILES).length });
@@ -157,8 +187,13 @@ function applySettings(profile) {
   }
   applyTouchLayout(settings.touch, touchElements, window);
   const saved = saveProfile(storage, settings, profile);
-  if (!saved.ok) reportError('settings', new Error(`Не удалось сохранить настройки (${profile}): ${saved.reason}`));
+  if (saved.ok) return;
+  reportError('settings', new Error(`Не удалось сохранить настройки (${profile}): ${saved.reason}`));
+  // Один раз за запуск (S17в-4а).
+  if (!settingsWarningShown) game.notifications.push(USER_MESSAGES.settingsNotSaved, 'warning');
+  settingsWarningShown = true;
 }
+let settingsWarningShown = false;
 
 const pointer = new PointerInput(view.canvas, GAME_CONFIG);
 /** Камера последнего кадра: по ней мышь и касание находят полку на экране. */
@@ -448,7 +483,7 @@ let saveErrorShown = false;
 /** Сохраняет магазин; ошибка — уведомление (один раз подряд) и запись в журнал ошибок. */
 function saveNow({ rotate = false } = {}) {
   // Гость мультиплеера ничего не сохраняет; Host сохраняет присланное сервером (пользователь 2026-12-08).
-  if (devSession || net.isGuest || net.status === 'pending') return;
+  if (devSession || fatalStopped || net.isGuest || net.status === 'pending') return;
   lastSaveAt = performance.now();
   const result = writeSave(storage, game, { rotate });
   if (result.ok) {
@@ -456,7 +491,7 @@ function saveNow({ rotate = false } = {}) {
     return;
   }
   reportError('save', new Error(`Не удалось сохранить: ${result.reason}`));
-  if (!saveErrorShown) game.notifications.push(`Не удалось сохранить: ${result.reason}`, 'error');
+  if (!saveErrorShown) game.notifications.push(result.message, 'error');
   saveErrorShown = true;
 }
 
@@ -945,6 +980,7 @@ async function start() {
   // Одиночная игра: при смене вкладки симуляция останавливается; после возвращения — меню паузы,
   // мир стоит до «Продолжить» (docs/10 §5; решение пользователя 2026-12-07, S12а-8).
   document.addEventListener('visibilitychange', () => {
+    if (fatalStopped) return;
     audio.setHidden(document.hidden);
     if (document.hidden) {
       if (!mainMenu.isOpen) saveNow();

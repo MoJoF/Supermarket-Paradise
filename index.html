@@ -27,6 +27,13 @@
     </div>
   </div>
 
+  <!-- Игра остановлена из-за ошибки (этап 17в, S17в-1а): тексты — core/user-messages.js, поведение — core/fatal-error-screen.js. -->
+  <div id="fatal-error" role="alertdialog" aria-labelledby="fatal-error-title" hidden>
+    <p class="fatal-title" id="fatal-error-title">Игра остановлена из-за ошибки</p>
+    <p class="fatal-hint">После перезагрузки загрузится последнее сохранение</p>
+    <button type="button" data-fatal="reload">Перезагрузить</button>
+  </div>
+
   <canvas id="game-canvas"></canvas>
 
   <!-- Сенсорное управление: показывается на устройствах с тачскрином (см. main.css). -->

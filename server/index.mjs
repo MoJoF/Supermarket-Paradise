@@ -15,6 +15,7 @@ import { MAX_CATCH_UP_STEPS, Room, TICK_SECONDS, cleanRestore, cleanSettings } f
 import { ShopStore, hashToken } from './shop-store.mjs';
 import { restoreGame } from '../client/src/game/save/save-format.js';
 import { makeRecord, parseRecord } from '../client/src/game/save/save-store.js';
+import { USER_MESSAGES } from '../client/src/core/user-messages.js';
 import {
   OVERLOAD_PAUSE_SECONDS,
   PROTOCOL_VERSION,
@@ -280,7 +281,9 @@ export function startServer({
           if (source === 'server') log(`Снимок магазина ${hash.slice(0, 8)} не загрузился: ${error.message}`);
         }
       }
-      return { ok: false, bad: true, code: 'BAD_SAVE', message: `Магазин не принят: ${lastError?.message ?? 'нет данных'}` };
+      // Причина — в журнал сервера, игроку — понятный текст (этап 17в, ERROR_HANDLING §2.4).
+      log(`Магазин не принят: ${lastError?.message ?? 'нет данных'}`);
+      return { ok: false, bad: true, code: 'BAD_SAVE', message: USER_MESSAGES.serverBadSave };
     };
 
     ws.on('message', (data) => {

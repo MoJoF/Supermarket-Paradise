@@ -18,8 +18,8 @@ export const DIRT_CHANCE = 0.1;
 export const DIRT_DELAY_MAX = 20;
 /** Уборка одного пятна игроком — 3 с (docs/08 §8). Уборщику — столько же, делённое на скорость задач. ВРЕМЕННО для уборщика. */
 export const CLEAN_SECONDS = 3;
-/** Место швабры в кабинете (клетка). ВРЕМЕННО: в docs «в кабинете», клетка не задана. */
-export const MOP_HOME = Object.freeze({ sceneId: SCENE_ID.OFFICE, col: 8, row: 4 });
+/** Место швабры в кабинете (клетка): (7, 4) — пользователь 2026-12-10 (было 8, 4). */
+export const MOP_HOME = Object.freeze({ sceneId: SCENE_ID.OFFICE, col: 7, row: 4 });
 
 /** Пятна сцены (массив создаётся при первом пятне). */
 export function dirtOf(scene) {

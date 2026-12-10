@@ -16,6 +16,7 @@
 
 import { applyNetState } from '../game/save/net-state.js';
 import { setCommandTransport } from './command-bus.js';
+import { USER_MESSAGES } from '../core/user-messages.js';
 import { patch } from './delta.js';
 import {
   CHAT_BUBBLE_SECONDS,
@@ -277,7 +278,8 @@ export class NetClient {
     });
     if (!opened || this.ws !== ws) {
       if (this.ws === ws) this.ws = null;
-      return { ok: false, reason: `Нет связи с сервером (${this.url})` };
+      console.warn('Нет связи с сервером', this.url);
+      return { ok: false, reason: USER_MESSAGES.serverUnreachable };
     }
     ws.onmessage = (event) => this.#onMessage(ws, JSON.parse(event.data));
     ws.onclose = (event) => this.#onClose(ws, event?.code);
@@ -475,7 +477,8 @@ export class NetClient {
     const lister = this.lister;
     if (!(await lister.ready)) {
       this.closeList();
-      return { ok: false, reason: `Нет связи с сервером (${this.url})` };
+      console.warn('Нет связи с сервером', this.url);
+      return { ok: false, reason: USER_MESSAGES.serverUnreachable };
     }
     const reply = await new Promise((resolve) => {
       const timer = setTimeout(() => resolve({ type: 'timeout' }), 10000);

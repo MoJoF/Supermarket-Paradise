@@ -78,12 +78,17 @@ test('index.html: экран загрузки виден сразу, текст 
   assert.ok(html.indexOf('id="loading-screen"') < html.indexOf('id="game-canvas"'));
 });
 
-/** Запускает loading-boot.js с поддельными window и document. */
-function runBoot() {
+/**
+ * Запускает loading-boot.js с поддельными window и document.
+ * missing — чего нет у «браузера»: 'modules', 'structuredClone' (этап 17г, S17г-2а).
+ */
+function runBoot({ missing = [] } = {}) {
   const listeners = { window: {}, document: {} };
   const timers = [];
   const loadingRoot = { hidden: false };
-  const errorBox = { hidden: true };
+  const errorText = { textContent: 'Не удалось загрузить игру. Проверьте подключение к интернету' };
+  const retryButton = { hidden: false };
+  const errorBox = { hidden: true, querySelector: (s) => ({ p: errorText, '[data-loading="retry"]': retryButton })[s] ?? null };
   let reloaded = 0;
   class ErrorEvent {}
   const window = {
@@ -93,11 +98,35 @@ function runBoot() {
   const document = {
     getElementById: (id) => ({ 'loading-screen': loadingRoot, 'loading-error': errorBox })[id] ?? null,
     addEventListener: (type, fn) => { listeners.document[type] = fn; },
+    createElement: () => (missing.includes('modules') ? {} : { noModule: false }),
   };
-  const context = vm.createContext({ window, document, ErrorEvent, setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; } });
+  const globals = { window, document, ErrorEvent, setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; } };
+  if (!missing.includes('structuredClone')) globals.structuredClone = structuredClone;
+  const context = vm.createContext(globals);
   vm.runInContext(read('client/src/core/loading-boot.js'), context);
-  return { window, listeners, timers, loadingRoot, errorBox, ErrorEvent, reloads: () => reloaded };
+  return { window, listeners, timers, loadingRoot, errorBox, errorText, retryButton, ErrorEvent, reloads: () => reloaded };
 }
+
+test('старый браузер: сразу «Браузер не поддерживается», без «Повторить» и отсчёта; ошибки загрузки не перебивают текст (S17г-2а)', () => {
+  const ok = runBoot();
+  assert.equal(ok.window.spBrowserUnsupported, false);
+  assert.equal(ok.errorBox.hidden, true);
+  for (const missing of [['structuredClone'], ['modules']]) {
+    const old = runBoot({ missing });
+    assert.equal(old.window.spBrowserUnsupported, true, missing[0]);
+    assert.equal(old.errorBox.hidden, false);
+    assert.equal(old.errorText.textContent, 'Браузер не поддерживается. Обновите Chrome, Firefox или Edge');
+    assert.equal(old.retryButton.hidden, true);
+    assert.equal(old.timers.length, 0);
+    assert.equal(old.listeners.window.error, undefined);
+  }
+});
+
+test('main.js не запускается в неподдерживаемом браузере', () => {
+  const source = read('client/src/main.js');
+  const guard = source.indexOf('if (window.spBrowserUnsupported) throw');
+  assert.ok(guard > 0 && guard < source.indexOf('installGlobalErrorHandlers(window);'));
+});
 
 test('запасной скрипт: не загрузился скрипт или ошибка в коде — сообщение; картинка — нет', () => {
   const boot = runBoot();
